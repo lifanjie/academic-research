@@ -54,7 +54,7 @@ node tools/academic_data_ops.js check --json
 - **来源**：`synthetic`、`akshare`（全部 92 能力，AKShare 1.20.81，仅本人非商业学术研究）、`easyquotation`（aShareSpot 备用/补充通道，MIT 代码许可 + 用户确认范围，见 `licenses/easyquotation/LICENSE.md`）以及已启用的多个开放许可宏观/金融源；其他来源见 `docs/source-coverage.md`、`config/data_sources.json`。
 - **archive 基线**（`check --json` 最近复核 exit 0、ok=true）：archive caps 90（有归档记录的能力；≠ catalog 能力数）、files 116、parsed 9827、schema_v2 9774、legacy 53、duplicate_snapshots 2722、errors 0、provider checks 92、open-licensed 9659、synthetic 168、akshare 5275。
 - **测试基线**：`npm test` **326/326 通过**；api:docs:check、data:docs:check exit 0。
-- **覆盖矩阵（权威）**：`reports/ashareapi-pro-field-coverage-20261218.json`；当前 endpoints 91、fields **1367**、mapped **802**、unmapped **565**（derived/platform 199 非外部数据源；数据源型约 366）。干净摘要：`reports/round129-coverage-summary-20261219.md`；全端点台账：`reports/round131-clean-endpoint-ledger-20261219.md`。`docs/ashareapi-pro-field-coverage.md` 已重建为摘要，不再保存逐年历史数字。
+- **覆盖矩阵（权威）**：`reports/ashareapi-pro-field-coverage-20261218.json`；当前 endpoints 91、fields **1367**、mapped **803**、unmapped **564**（derived/platform 199 非外部数据源；数据源型约 365）。干净摘要：`reports/round129-coverage-summary-20261219.md`；全端点台账：`reports/round131-clean-endpoint-ledger-20261219.md`。`docs/ashareapi-pro-field-coverage.md` 已重建为摘要，不再保存逐年历史数字。
 
 ### 最近落地要点（round 108–135）
 

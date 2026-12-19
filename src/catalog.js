@@ -2254,6 +2254,7 @@ const CAPABILITY_CATALOG = [
       field("nav_per_unit", "number", "申赎单位净值", "元"),
       field("cash_difference", "number", "现金差额", "元"),
       field("estimated_cash_difference", "number", "预估现金差额", "元"),
+      field("component_market_value", "number", "成分证券市值（派生：申赎单位净值 - 现金差额，元；需核对）", "元"),
       field("security_code", "string", "成分证券代码"),
       field("security_name", "string", "成分证券简称"),
       field("market_code", "string", "市场代码（源值）"),

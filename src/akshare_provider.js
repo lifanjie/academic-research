@@ -180,7 +180,7 @@ const MINUTE_FIELDS = ["code", "time", "price", "volume", "amount"];
 const SECTOR_LIST_FIELDS = ["code", "name", "categories"];
 const FLASH_FIELDS = ["id", "time", "title", "content", "url"];
 const FINANCE_INDICATOR_FIELDS = ["report_date", "diluted_eps", "weighted_eps", "adjusted_eps", "deducted_eps", "bvps_before_adjustment", "bvps_after_adjustment", "operating_cashflow_per_share", "capital_reserve_per_share", "undistributed_profit_per_share", "gross_margin", "net_margin", "weighted_roe", "roe", "dividend_payout_ratio", "main_profit_proportion", "total_asset_turnover", "inventory_turnover", "receivables_turnover", "current_ratio", "quick_ratio", "debt_to_assets", "total_assets"];
-const ETF_PCF_FIELDS = ["fund_code", "trade_date", "creation_unit", "nav_per_unit", "cash_difference", "estimated_cash_difference", "security_code", "security_name", "market_code", "quantity", "cash_substitute_flag", "purchase_premium_rate", "redemption_discount_rate", "purchase_substitute_amount", "redemption_substitute_amount", "creation_redemption_cash"];
+const ETF_PCF_FIELDS = ["fund_code", "trade_date", "creation_unit", "nav_per_unit", "cash_difference", "estimated_cash_difference", "component_market_value", "security_code", "security_name", "market_code", "quantity", "cash_substitute_flag", "purchase_premium_rate", "redemption_discount_rate", "purchase_substitute_amount", "redemption_substitute_amount", "creation_redemption_cash"];
 const FINANCE_SHEET_FIELDS = ["report_date", "report_name", "report_period", "quarter_name", "metric_name", "value", "single", "yoy", "mom", "single_yoy"];
 const INDUSTRY_PE_FIELDS = ["change_date", "industry_classification", "industry_level", "industry_code", "industry_name", "company_count", "included_company_count", "total_market_cap_static", "net_profit_static", "static_pe_weighted", "static_pe_median", "static_pe_arithmetic"];
 const SEARCH_FIELDS = ["code", "name", "type"];
@@ -1291,6 +1291,7 @@ class AKShareProvider extends DataProvider {
         nav_per_unit: num(row["申赎单位净值"]),
         cash_difference: num(row["现金差额"]),
         estimated_cash_difference: num(row["预估现金差额"]),
+        component_market_value: (num(row["申赎单位净值"]) !== null && num(row["现金差额"]) !== null) ? Math.round((num(row["申赎单位净值"]) - num(row["现金差额"])) * 100) / 100 : null,
         security_code: securityCode,
         security_name: textOrNull(row["证券简称"]),
         market_code: textOrNull(row["市场代码"]),

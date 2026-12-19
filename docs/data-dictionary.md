@@ -2037,6 +2037,7 @@
 | `nav_per_unit` | number | 元 | 申赎单位净值 |
 | `cash_difference` | number | 元 | 现金差额 |
 | `estimated_cash_difference` | number | 元 | 预估现金差额 |
+| `component_market_value` | number | 元 | 成分证券市值（派生：申赎单位净值 - 现金差额，元；需核对） |
 | `security_code` | string | - | 成分证券代码 |
 | `security_name` | string | - | 成分证券简称 |
 | `market_code` | string | - | 市场代码（源值） |

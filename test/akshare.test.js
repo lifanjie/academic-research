@@ -4465,10 +4465,11 @@ test("akshare provider maps AKShare ETF PCF rows for etfPcf capability", async (
   const result = await provider.fetch("etfPcf", { code: "sh510300", limit: 1 });
   assert.equal(requests[0].action, "etf_pcf");
   assert.deepEqual(requests[0].params, { symbol: "510300" });
-  assert.equal(result.data.fields.length, 16);
+  assert.equal(result.data.fields.length, 17);
   assert.equal(result.data.rows[0].fund_code, "510300");
   assert.equal(result.data.rows[0].trade_date, "2026-12-18");
   assert.equal(result.data.rows[0].cash_difference, 36131);
+  assert.equal(result.data.rows[0].component_market_value, 3625491);
   assert.equal(result.data.rows[0].creation_redemption_cash, false);
   assert.equal(result.data.units.cash_difference, "元");
   assert.equal(result.meta.data_status, "open-licensed");

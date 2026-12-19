@@ -7494,6 +7494,12 @@
           "unit": "元"
         },
         {
+          "name": "component_market_value",
+          "type": "number",
+          "description": "成分证券市值（派生：申赎单位净值 - 现金差额，元；需核对）",
+          "unit": "元"
+        },
+        {
           "name": "security_code",
           "type": "string",
           "description": "成分证券代码"

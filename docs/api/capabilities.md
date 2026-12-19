@@ -100,7 +100,7 @@
 | `stockList` | A股股票清单（交易所列表） | 参考数据 | 6 | `code` | `{"limit":50}` |
 | `industryPe` | 行业市盈率（巨潮行业分类） | 市场估值 | 12 | `change_date|industry_classification|industry_code` | `{"symbol":"证监会行业分类","date":"20261218","limit":500}` |
 | `financeSheet` | 三表指标（同花顺长表） | 公司财务 | 10 | `code|report_date|metric_name` | `{"code":"sh600519","statement":"profit","indicator":"按报告期","limit":120}` |
-| `etfPcf` | ETF 申购赎回清单（PCF） | 基金 | 16 | `fund_code|trade_date|security_code|market_code` | `{"code":"sh510300","limit":300}` |
+| `etfPcf` | ETF 申购赎回清单（PCF） | 基金 | 17 | `fund_code|trade_date|security_code|market_code` | `{"code":"sh510300","limit":300}` |
 | `financeIndicator` | 财务分析指标（AKShare stock_financial_analysis_indicator） | 公司财务 | 23 | `code|report_date` | `{"code":"sh600519","start_year":"2024","limit":20}` |
 
 ## 已启用 Provider 覆盖
@@ -2411,6 +2411,7 @@ ETF 每日申购赎回清单（PCF，对应 etf 的 prlistDate/prlistCashBalance
 | `nav_per_unit` | number | 元 | 申赎单位净值 |
 | `cash_difference` | number | 元 | 现金差额 |
 | `estimated_cash_difference` | number | 元 | 预估现金差额 |
+| `component_market_value` | number | 元 | 成分证券市值（派生：申赎单位净值 - 现金差额，元；需核对） |
 | `security_code` | string | - | 成分证券代码 |
 | `security_name` | string | - | 成分证券简称 |
 | `market_code` | string | - | 市场代码（源值） |
