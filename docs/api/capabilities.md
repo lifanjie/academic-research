@@ -101,6 +101,7 @@
 | `industryPe` | 行业市盈率（巨潮行业分类） | 市场估值 | 12 | `change_date|industry_classification|industry_code` | `{"symbol":"证监会行业分类","date":"20261218","limit":500}` |
 | `financeSheet` | 三表指标（同花顺长表） | 公司财务 | 10 | `code|report_date|metric_name` | `{"code":"sh600519","statement":"profit","indicator":"按报告期","limit":120}` |
 | `etfPcf` | ETF 申购赎回清单（PCF） | 基金 | 16 | `fund_code|trade_date|security_code|market_code` | `{"code":"sh510300","limit":300}` |
+| `financeIndicator` | 财务分析指标（AKShare stock_financial_analysis_indicator） | 公司财务 | 23 | `code|report_date` | `{"code":"sh600519","start_year":"2024","limit":20}` |
 
 ## 已启用 Provider 覆盖
 
@@ -199,6 +200,7 @@
 | `industryPe` | `synthetic`、`akshare` |
 | `financeSheet` | `synthetic`、`akshare` |
 | `etfPcf` | `synthetic`、`akshare` |
+| `financeIndicator` | `synthetic`、`akshare` |
 
 ## 归档记录字段
 
@@ -2420,6 +2422,41 @@ ETF 每日申购赎回清单（PCF，对应 etf 的 prlistDate/prlistCashBalance
 | `redemption_substitute_amount` | number | 元 | 赎回替代金额 |
 | `creation_redemption_cash` | boolean | - | 申赎现金（源布尔值） |
 
-能力数量：93。
+## financeIndicator · 财务分析指标（AKShare stock_financial_analysis_indicator）
+
+AKShare stock_financial_analysis_indicator(symbol, start_year) 的财务分析指标（对应 finance 剩余 TTM/比例/加权 ROE 等 raw 字段的补充候选，非 ashareapi 官方/非等价）：来源新浪/相关公开接口；字段含摊薄/加权每股收益、每股净资产、每股经营现金流、每股资本公积/未分配利润、毛利率/净利率、加权 ROE/ROE、股息发放率、主营利润比重、周转率、流动/速动比率、资产负债率、总资产等；实测 600519(2024 起) 11 行/86 列；指标单位随列不同（元/元每股/%/次/倍），未统一。
+
+- 域：公司财务
+- 主键：`code|report_date`（code（查询参数）+ report_date 唯一标识一条财务分析指标记录）
+- 默认参数：`{"code":"sh600519","start_year":"2024","limit":20}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `report_date` | string | - | 报告期日期（YYYY-MM-DD） |
+| `diluted_eps` | number | 元 | 摊薄每股收益 |
+| `weighted_eps` | number | 元 | 加权每股收益 |
+| `adjusted_eps` | number | 元 | 每股收益_调整后 |
+| `deducted_eps` | number | 元 | 扣除非经常性损益后的每股收益 |
+| `bvps_before_adjustment` | number | 元 | 每股净资产_调整前 |
+| `bvps_after_adjustment` | number | 元 | 每股净资产_调整后 |
+| `operating_cashflow_per_share` | number | 元 | 每股经营性现金流 |
+| `capital_reserve_per_share` | number | 元 | 每股资本公积金 |
+| `undistributed_profit_per_share` | number | 元 | 每股未分配利润 |
+| `gross_margin` | number | - | 销售毛利率（源为百分数 %） |
+| `net_margin` | number | - | 销售净利率（源为百分数 %） |
+| `weighted_roe` | number | - | 加权净资产收益率（源为百分数 %） |
+| `roe` | number | - | 净资产收益率（源为百分数 %） |
+| `dividend_payout_ratio` | number | - | 股息发放率（源为百分数 %） |
+| `main_profit_proportion` | number | - | 主营利润比重（源值） |
+| `total_asset_turnover` | number | 次 | 总资产周转率 |
+| `inventory_turnover` | number | 次 | 存货周转率 |
+| `receivables_turnover` | number | 次 | 应收账款周转率 |
+| `current_ratio` | number | - | 流动比率（倍） |
+| `quick_ratio` | number | - | 速动比率（倍） |
+| `debt_to_assets` | number | - | 资产负债率（源为百分数 %） |
+| `total_assets` | number | 元 | 总资产 |
+
+能力数量：94。
 
 > 仅为学术研究数据整理，不构成投资建议；已配置 synthetic（sample）、AKShare（全部 83 个能力，open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，请以记录字段为准。

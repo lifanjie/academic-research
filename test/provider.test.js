@@ -200,7 +200,7 @@ test("unsupported capability returns CAPABILITY_NOT_SUPPORTED", async () => {
   assert.equal(res.error.code, "CAPABILITY_NOT_SUPPORTED");
 });
 
-test("synthetic provider implements all 93 capability contracts with sample status", async () => {
+test("synthetic provider implements all 94 capability contracts with sample status", async () => {
   const svc = new ProviderService({ provider: new SyntheticProvider() });
   const cases = [
     ["quote", { code: "sh600519", limit: 2 }],
@@ -279,6 +279,7 @@ test("synthetic provider implements all 93 capability contracts with sample stat
     ["industryPe", { limit: 2 }],
     ["financeSheet", { limit: 2 }],
     ["etfPcf", { limit: 2 }],
+    ["financeIndicator", { limit: 2 }],
     ["newIpo", { limit: 2 }],
     ["southboundStockStats", { limit: 2 }],
     ["marketActivity", {}],

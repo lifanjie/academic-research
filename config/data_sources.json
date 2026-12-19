@@ -106,7 +106,8 @@
         "stockList",
         "industryPe",
         "financeSheet",
-        "etfPcf"
+        "etfPcf",
+        "financeIndicator"
       ],
       "planned_extra_fields": {},
       "terms_url": null,
@@ -442,7 +443,8 @@
         "stockList",
         "industryPe",
         "financeSheet",
-        "etfPcf"
+        "etfPcf",
+        "financeIndicator"
       ],
       "planned_capabilities": [],
       "planned_extra_fields": {
