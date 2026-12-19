@@ -1,0 +1,487 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-17",
+  "description": "多源容灾与交叉校验策略：order 为自动切换候选顺序（第一个成功的源被采用），crosscheck 为交叉校验候选源。名单里的 provider 必须已在 config/data_sources.json 启用并加载成功才会被调用；未配置/未启用/未声明能力的源会被跳过并在 attempts/sources 里记录原因。仅在字段契约与口径可对齐时把同一 capability 配给多个源；指标命名空间不同的能力用 equivalents 定义规范指标投影（只用于交叉校验，不改写归档行），params 指定这些能力的默认取数参数。macro 不配置 order（各官方源的指标集合互不替代，只做逐指标等价校验）。",
+  "defaults": {
+    "abs_tol": 0.000001,
+    "rel_tol": 0.000001,
+    "max_discrepancies": 200
+  },
+  "field_tolerances": {
+    "volume": {
+      "rel_tol": 0.0001
+    },
+    "amount": {
+      "rel_tol": 0.0001
+    },
+    "turnover": {
+      "abs_tol": 0.01
+    },
+    "avg_hold_shares": {
+      "rel_tol": 0.0001,
+      "abs_tol": 0.5
+    },
+    "holder_change_pct": {
+      "abs_tol": 0.01
+    }
+  },
+  "order": {
+    "quote": [
+      "akshare",
+      "akshare_sina",
+      "baostock",
+      "efinance",
+      "adata",
+      "qstock"
+    ],
+    "kline": [
+      "akshare",
+      "akshare_sina",
+      "baostock",
+      "mootdx",
+      "efinance",
+      "adata",
+      "qstock"
+    ],
+    "finance": [
+      "akshare",
+      "akshare_em",
+      "baostock",
+      "adata",
+      "efinance"
+    ],
+    "tradeCalendar": [
+      "akshare",
+      "baostock",
+      "adata"
+    ],
+    "fundFlow": [
+      "akshare",
+      "efinance",
+      "adata"
+    ],
+    "sector": [
+      "akshare",
+      "akshare_sector_sina",
+      "adata",
+      "qstock"
+    ],
+    "indexConstituent": [
+      "akshare",
+      "akshare_csindex",
+      "baostock",
+      "adata"
+    ],
+    "indexMembership": [
+      "akshare",
+      "baostock"
+    ],
+    "valuation": [
+      "akshare",
+      "baostock"
+    ],
+    "companyProfile": [
+      "akshare",
+      "baostock"
+    ],
+    "news": [
+      "akshare",
+      "akshare_news_ths"
+    ],
+    "dividend": [
+      "akshare",
+      "akshare_dividend_cninfo"
+    ],
+    "shareholderCount": [
+      "akshare",
+      "akshare_shareholder_cninfo"
+    ],
+    "aShareSpot": [
+      "akshare",
+      "easyquotation"
+    ],
+    "announcement": [
+      "akshare",
+      "akshare_announcement_cninfo"
+    ],
+    "topShareholders": [
+      "akshare",
+      "akshare_topshareholders_sina"
+    ],
+    "lhb": [
+      "akshare",
+      "akshare_lhb_sina"
+    ],
+    "suspension": [
+      "akshare",
+      "baostock"
+    ],
+    "earningsForecast": [
+      "akshare",
+      "baostock"
+    ],
+    "earningsExpress": [
+      "akshare",
+      "baostock"
+    ]
+  },
+  "crosscheck": {
+    "quote": [
+      "akshare",
+      "akshare_sina",
+      "baostock"
+    ],
+    "kline": [
+      "akshare",
+      "akshare_sina",
+      "baostock",
+      "mootdx"
+    ],
+    "finance": [
+      "akshare",
+      "akshare_em",
+      "baostock",
+      "adata",
+      "efinance"
+    ],
+    "tradeCalendar": [
+      "akshare",
+      "baostock",
+      "adata"
+    ],
+    "fundFlow": [
+      "akshare",
+      "efinance",
+      "adata"
+    ],
+    "indexConstituent": [
+      "akshare",
+      "akshare_csindex",
+      "baostock",
+      "adata"
+    ],
+    "dividend": [
+      "akshare",
+      "akshare_dividend_cninfo"
+    ],
+    "shareholderCount": [
+      "akshare",
+      "akshare_shareholder_cninfo"
+    ],
+    "macro": [
+      "bis",
+      "boe",
+      "ecb",
+      "boc",
+      "norges",
+      "boj",
+      "snb",
+      "akshare"
+    ],
+    "indexMembership": [
+      "akshare",
+      "baostock"
+    ],
+    "companyProfile": [
+      "akshare",
+      "baostock"
+    ],
+    "valuation": [
+      "akshare",
+      "baostock"
+    ],
+    "earningsExpress": [
+      "akshare",
+      "baostock"
+    ],
+    "earningsForecast": [
+      "akshare",
+      "baostock"
+    ],
+    "lhb": [
+      "akshare",
+      "akshare_lhb_sina"
+    ],
+    "topShareholders": [
+      "akshare",
+      "akshare_topshareholders_sina"
+    ],
+    "aShareSpot": [
+      "akshare",
+      "easyquotation"
+    ],
+    "suspension": [
+      "akshare",
+      "baostock"
+    ],
+    "announcement": [
+      "akshare",
+      "akshare_announcement_cninfo"
+    ]
+  },
+  "fields": {
+    "indexConstituent": [
+      "index_code",
+      "code"
+    ],
+    "dividend": [
+      "report_period",
+      "bonus_share_ratio",
+      "transfer_share_ratio",
+      "cash_dividend_ratio",
+      "record_date",
+      "ex_dividend_date",
+      "latest_notice_date"
+    ],
+    "shareholderCount": [
+      "report_period",
+      "holder_count",
+      "prev_holder_count",
+      "holder_change_pct",
+      "avg_hold_shares"
+    ],
+    "indexMembership": [
+      "index_code",
+      "code"
+    ],
+    "companyProfile": [
+      "code",
+      "short_name",
+      "listed_date",
+      "industry"
+    ],
+    "valuation": [
+      "code",
+      "indicator",
+      "date",
+      "value",
+      "unit"
+    ],
+    "earningsExpress": [
+      "report_date",
+      "code",
+      "eps",
+      "roe",
+      "revenue_yoy",
+      "announcement_date"
+    ],
+    "earningsForecast": [
+      "report_date",
+      "code",
+      "indicator",
+      "forecast_change",
+      "forecast_change_pct",
+      "forecast_type",
+      "announcement_date"
+    ],
+    "lhb": [
+      "date",
+      "code",
+      "name",
+      "close"
+    ],
+    "topShareholders": [
+      "report_period",
+      "holder_scope",
+      "rank",
+      "shareholder_name",
+      "share_class"
+    ],
+    "aShareSpot": [
+      "code",
+      "name",
+      "price",
+      "change",
+      "bid",
+      "ask",
+      "prev_close",
+      "open",
+      "high",
+      "low"
+    ],
+    "suspension": [
+      "date",
+      "code"
+    ],
+    "announcement": [
+      "code",
+      "name",
+      "date",
+      "title"
+    ]
+  },
+  "key_fields": {
+    "indexMembership": [
+      "index_code",
+      "code"
+    ]
+  },
+  "params": {
+    "macro": {
+      "limit": 60
+    },
+    "earningsExpress": {
+      "report_date": "20260930",
+      "code": "sh688235",
+      "limit": 50
+    },
+    "earningsForecast": {
+      "report_date": "20260930",
+      "code": "sh688827",
+      "limit": 50
+    },
+    "lhb": {
+      "date": "2026-12-17"
+    },
+    "aShareSpot": {
+      "code": "sh600519"
+    },
+    "suspension": {
+      "date": "2026-12-17",
+      "code": "sh600180"
+    },
+    "announcement": {
+      "date": "2026-12-16",
+      "code": "sz000039",
+      "days": 1,
+      "limit": 20
+    }
+  },
+  "equivalents": {
+    "macro": [
+      {
+        "id": "fx_usd_nok_monthly_avg",
+        "unit": "NOK/美元",
+        "rel_tol": 0.00001,
+        "members": [
+          {
+            "source": "norges",
+            "indicator": "norges:usd_nok",
+            "period_transform": "monthly_average",
+            "min_observations": 15
+          },
+          {
+            "source": "bis",
+            "indicator": "bis:NO:usd_exchange_rate_avg"
+          }
+        ]
+      },
+      {
+        "id": "fx_usd_jpy_monthly_avg",
+        "unit": "JPY/美元",
+        "rel_tol": 0.0005,
+        "members": [
+          {
+            "source": "boj",
+            "indicator": "boj:usd_jpy",
+            "period_transform": "monthly_average",
+            "min_observations": 15
+          },
+          {
+            "source": "bis",
+            "indicator": "bis:JP:usd_exchange_rate_avg"
+          }
+        ]
+      },
+      {
+        "id": "fx_eur_usd_monthly_avg",
+        "unit": "USD/欧元",
+        "rel_tol": 0.0005,
+        "members": [
+          {
+            "source": "ecb",
+            "indicator": "ecb:EUR:USD",
+            "value_transform": "reciprocal"
+          },
+          {
+            "source": "bis",
+            "indicator": "bis:XM:usd_exchange_rate_avg"
+          }
+        ]
+      },
+      {
+        "id": "policy_gb_bank_rate_month_end",
+        "unit": "%",
+        "members": [
+          {
+            "source": "boe",
+            "indicator": "boe:bank_rate",
+            "period_transform": "month_end"
+          },
+          {
+            "source": "bis",
+            "indicator": "bis:GB:policy_rate"
+          }
+        ]
+      },
+      {
+        "id": "policy_ea_deposit_facility_rate_month_end",
+        "unit": "%",
+        "members": [
+          {
+            "source": "ecb",
+            "indicator": "ecb:deposit_facility_rate",
+            "period_transform": "month_end"
+          },
+          {
+            "source": "bis",
+            "indicator": "bis:XM:policy_rate"
+          }
+        ]
+      },
+      {
+        "id": "policy_ca_target_overnight_rate_month_end",
+        "unit": "%",
+        "members": [
+          {
+            "source": "boc",
+            "indicator": "boc:V39079",
+            "period_transform": "month_end"
+          },
+          {
+            "source": "bis",
+            "indicator": "bis:CA:policy_rate"
+          }
+        ]
+      },
+      {
+        "id": "policy_ch_snb_policy_rate_month_end",
+        "unit": "%",
+        "members": [
+          {
+            "source": "snb",
+            "indicator": "snb:policy_rate"
+          },
+          {
+            "source": "bis",
+            "indicator": "bis:CH:policy_rate"
+          }
+        ]
+      },
+      {
+        "id": "policy_cn_lpr_1y_month_end",
+        "unit": "%",
+        "members": [
+          {
+            "source": "akshare",
+            "indicator": "lpr_1y",
+            "period_transform": "month_end"
+          },
+          {
+            "source": "bis",
+            "indicator": "bis:CN:policy_rate"
+          }
+        ]
+      }
+    ]
+  },
+  "normalize": {
+    "announcement": {
+      "name": "fullwidth_to_halfwidth",
+      "title": [
+        "fullwidth_to_halfwidth",
+        "strip_name_colon_prefix"
+      ]
+    }
+  }
+}

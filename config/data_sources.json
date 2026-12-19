@@ -1,0 +1,1334 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-16",
+  "policy": "只允许 synthetic 或 open-licensed（必须有项目内许可文件 authorization_ref）。外部数据源在取得并保存许可/授权条款、确认使用范围并完成 Provider 实现与测试之前，保持 enabled=false；不得抓取未授权站点、绕过访问控制或限流。",
+  "sources": [
+    {
+      "id": "synthetic",
+      "name": "合成样例",
+      "kind": "synthetic",
+      "category": "internal",
+      "access": "本地生成，无网络",
+      "enabled": true,
+      "authorization": "synthetic",
+      "authorization_ref": null,
+      "provider_module": "src/synthetic_provider.js",
+      "provider_class": "SyntheticProvider",
+      "capabilities": [
+        "quote",
+        "kline",
+        "hot",
+        "finance",
+        "sector",
+        "fundFlow",
+        "lhb",
+        "news",
+        "macro",
+        "tradeCalendar",
+        "technical",
+        "shareholderCount",
+        "topShareholders",
+        "dividend",
+        "suspension",
+        "indexConstituent",
+        "buyback",
+        "blockTrade",
+        "limitUp",
+        "brokenBoard",
+        "restrictedRelease",
+        "ipoReview",
+        "lhbAgency",
+        "lhbActiveSeats",
+        "lhbSeats",
+        "lhbSeatRank",
+        "researchReport",
+        "chinaBondYield",
+        "chinaUsYield",
+        "lhbStockStats",
+        "lhbTraderStats",
+        "announcement",
+        "limitDown",
+        "strongPool",
+        "previousLimitUp",
+        "companyProfile",
+        "businessComposition",
+        "etfSpot",
+        "convertibleBond",
+        "convertibleBondTerms",
+        "shareCapital",
+        "valuation",
+        "controllerHoldings",
+        "aShareSpot",
+        "conceptSummary",
+        "boardIndex",
+        "earningsForecast",
+        "disclosureSchedule",
+        "earningsExpress",
+        "earningsReport",
+        "equityPledge",
+        "equityPledgeDetail",
+        "managementHoldings",
+        "managementHoldingsBse",
+        "managementHoldingsThs",
+        "institutionalResearch",
+        "institutionalResearchDetail",
+        "marginTrading",
+        "marginSummary",
+        "northboundFlow",
+        "southboundFlow",
+        "northboundHoldings",
+        "northboundHoldingsDetail",
+        "etfShares",
+        "indexWeights",
+        "newIpo",
+        "southboundStockStats",
+        "marketActivity",
+        "highLowStats",
+        "marketValuation",
+        "marketPb",
+        "indexPe",
+        "indexPb",
+        "marketDividendYield",
+        "institutionRatings",
+        "profitForecast",
+        "profitForecastNet",
+        "esgRating",
+        "fundHoldings",
+        "fundHoldingsDetail",
+        "buffettIndex",
+        "equityBondSpread",
+        "indexList",
+        "etfKlineHistory",
+        "minute",
+        "sectorList",
+        "flash",
+        "search",
+        "stockList",
+        "industryPe",
+        "financeSheet"
+      ],
+      "planned_extra_fields": {},
+      "terms_url": null,
+      "blockers": [],
+      "notes": "当前唯一启用的数据源；全部数据 data_status=sample，不代表真实行情、财务或新闻。"
+    },
+    {
+      "id": "eastmoney",
+      "name": "东方财富",
+      "kind": "external",
+      "category": "market_data",
+      "access": "网站 / 非公开接口（需书面授权与接口说明）",
+      "enabled": false,
+      "authorization": null,
+      "authorization_ref": "",
+      "provider_module": null,
+      "provider_class": null,
+      "capabilities": [
+        "quote",
+        "kline",
+        "finance",
+        "fundFlow",
+        "lhb",
+        "sector",
+        "hot",
+        "news"
+      ],
+      "planned_extra_fields": {
+        "quote": [
+          "name",
+          "change_pct",
+          "turnover_rate",
+          "pe_ttm",
+          "pb",
+          "total_market_cap",
+          "float_market_cap",
+          "volume_ratio"
+        ],
+        "kline": [
+          "adj",
+          "trade_status"
+        ],
+        "finance": [
+          "roe",
+          "eps",
+          "revenue",
+          "net_profit"
+        ]
+      },
+      "terms_url": "https://about.eastmoney.com/home/protocol",
+      "blockers": [
+        "条款复核 2026-12-17：《东方财富用户服务协议》（生效/更新 2025-07-18）第三条六：内容/行情数据的知识产权归东方财富或相关权利人/交易所，未经事先书面许可不得使用或创造衍生作品、不得复制行情数据（摘录见 licenses/eastmoney/TERMS.md）",
+        "未发现允许程序化访问、本地缓存、归档的开放许可；需取得东方财富（及条款要求的交易所）书面授权或官方开放数据服务，并由用户确认范围",
+        "Provider 尚未实现与测试（许可确认前不实现、不抓取）"
+      ],
+      "notes": "商业化财经网站数据，未取得授权；2026-12-17 条款复核：需事先书面许可，保持 authorization=null、enabled=false，禁止抓取或绕过访问限制。"
+    },
+    {
+      "id": "sina_finance",
+      "name": "新浪财经",
+      "kind": "external",
+      "category": "market_data",
+      "access": "网站 / 非公开接口（需书面授权）",
+      "enabled": false,
+      "authorization": null,
+      "authorization_ref": "",
+      "provider_module": null,
+      "provider_class": null,
+      "capabilities": [
+        "quote",
+        "kline",
+        "news",
+        "hot"
+      ],
+      "planned_extra_fields": {
+        "quote": [
+          "name",
+          "change_pct",
+          "turnover_rate",
+          "pe_ttm",
+          "pb"
+        ],
+        "news": [
+          "url",
+          "source",
+          "published_at"
+        ]
+      },
+      "terms_url": "https://finance.sina.cn/app/SFAuser.shtml",
+      "blockers": [
+        "条款复核 2026-12-17：《新浪财经用户协议》2.x/6.1/10.1：未经新浪公司事先书面授权/许可，不得复制、读取、采用信息内容，不得通过机器人、蜘蛛等程序监视、复制、传播、镜像、下载（摘录见 licenses/sina_finance/TERMS.md）",
+        "需取得新浪公司书面许可（明确学术研究、本地缓存/归档、不再分发范围），并由用户确认",
+        "Provider 尚未实现与测试（许可确认前不实现、不抓取）"
+      ],
+      "notes": "财经资讯与行情网站；2026-12-17 条款复核：需新浪书面许可，保持 authorization=null、enabled=false，不抓取其页面或接口。"
+    },
+    {
+      "id": "tencent_finance",
+      "name": "腾讯财经",
+      "kind": "external",
+      "category": "market_data",
+      "access": "网站 / 非公开接口（需书面授权）",
+      "enabled": false,
+      "authorization": null,
+      "authorization_ref": "",
+      "provider_module": null,
+      "provider_class": null,
+      "capabilities": [
+        "quote",
+        "kline",
+        "hot"
+      ],
+      "planned_extra_fields": {
+        "quote": [
+          "name",
+          "change_pct",
+          "pe_ttm",
+          "pb",
+          "total_market_cap",
+          "turnover_rate"
+        ],
+        "kline": [
+          "adj"
+        ]
+      },
+      "terms_url": "https://rule.tencent.com/rule/202504020001",
+      "blockers": [
+        "条款复核 2026-12-17：腾讯网首页页脚链接的《腾讯新闻软件许可协议》（rule.tencent.com/rule/202504020001，页面显示更新/生效 2026-08-07，引用《腾讯服务协议》 http://www.qq.com/contract.shtml ）：除非腾讯书面许可，不得通过爬虫、蜘蛛、机器人、自动化程序、脚本等访问/读取/复制数据；内容知识产权归腾讯（摘录见 licenses/tencent_finance/TERMS.md）",
+        "未找到腾讯财经行情数据的单独公开数据许可；需腾讯（及适用的交易所/数据权利方）书面许可或官方开放 API，并由用户/许可方确认腾讯财经频道适用协议与范围",
+        "Provider 尚未实现与测试（许可确认前不实现、不抓取）"
+      ],
+      "notes": "未找到允许本项目程序化访问与归档的明确数据许可；2026-12-17 复核腾讯网/腾讯新闻相关服务协议：需书面许可，保持 authorization=null、enabled=false。"
+    },
+    {
+      "id": "baostock",
+      "name": "证券宝（BaoStock）",
+      "kind": "external",
+      "category": "market_data",
+      "access": "本机 Python baostock SDK（0.9.3）经受控 bridge：bs.login() → 白名单查询 → bs.logout()；官方免费、无需注册；访问限制每日 50000 次、不支持并发",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/baostock/TERMS.md",
+      "provider_module": "src/baostock_provider.js",
+      "provider_class": "BaostockProvider",
+      "capabilities": [
+        "quote",
+        "kline",
+        "tradeCalendar",
+        "indexConstituent",
+        "indexMembership",
+        "companyProfile",
+        "valuation",
+        "finance",
+        "suspension",
+        "earningsForecast",
+        "earningsExpress"
+      ],
+      "planned_extra_fields": {},
+      "terms_url": "https://www.baostock.com/mainContent?file=home.md",
+      "blockers": [],
+      "notes": "BaoStock 官方说明：免费、开源、无需注册的证券数据平台（home.md）；官方 K 线示例演示本地 CSV 保存；访问限制（blacklist）：每日 API 请求总量上限 5 万次、不支持并发，超限 IP 自动拉黑（错误码 10001011）。项目自我约束：仅本人非商业学术研究、本地缓存/归档不再分发；src/baostock_bridge.js 严格串行（队列）、默认最小间隔 1000ms、每日预算默认 40000 次（预留 10000），黑名单 fail-closed 写 logs/baostock_block.json 停用直至人工处理。当前仅实现 quote/kline/tradeCalendar；其他候选能力暂未实现。条款与出处记录见 licenses/baostock/TERMS.md。 2026-12-17 追加 indexConstituent（降级）：BaoStock query_hs300_stocks / query_zz500_stocks / query_sz50_stocks 仅返回 updateDate/code/code_name → index_code/code/name，行情快照字段为 null（与 akshare_csindex 同类的成员级备用，用于与官方名单/新浪名单交叉校验）。 2026-12-17 追加 finance（降级）：BaoStock query_profit_data + query_growth_data 按季度循环取最近 limit 个报告期；仅映射 4 个与主通道口径一致的指标（gross_margin、net_margin、total_revenue、net_profit_total）；不映射 roeAvg（平均 ROE 口径不同）与 YOYNI（净利润同比与归母净利润增长率口径不同）；其余主通道指标不在本通道输出。 第 44 轮起新增 suspension（降级 failover-only 备份：query_history_k_data_plus 日线 tradestatus=0 推导停牌交易日；仅 date/code 有值，其余 NULL；order.suspension=[akshare,baostock]）。 第 45 轮起新增 earningsForecast（降级 failover-only 备份：query_forecast_report 业绩预告，仅归母净利润预告、forecast_change_pct 上下限中点、forecast_reason 摘要；order.earningsForecast=[akshare,baostock]）。 第 46 轮起新增 earningsExpress（降级 failover-only 备份：query_performance_express_report 业绩快报，仅 eps/roe/revenue_yoy/report_date/announcement_date/code；revenue_yoy 由比率×100 转 %；order.earningsExpress=[akshare,baostock]）。",
+      "access_rules": {
+        "official_daily_limit": 50000,
+        "concurrency_allowed": false,
+        "project_daily_cap_default": 40000,
+        "min_interval_ms_default": 1000,
+        "blacklist_error_code": "10001011",
+        "rules_url": "https://www.baostock.com/blacklist"
+      }
+    },
+    {
+      "id": "tushare",
+      "name": "Tushare",
+      "kind": "external",
+      "category": "market_data",
+      "access": "HTTP API（账号 + token；需确认用户协议与数据许可）",
+      "enabled": false,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/tushare/LICENSE.md",
+      "provider_module": "src/tushare_provider.js",
+      "provider_class": "TushareProvider",
+      "credential_env": null,
+      "priority": null,
+      "excluded": true,
+      "exclusion_reason": "用户 2026-12-16 决定排除 Tushare（收费贵），不再作为当前接入目标",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发",
+      "capabilities": [
+        "quote",
+        "finance",
+        "fundFlow",
+        "lhb"
+      ],
+      "planned_capabilities": [
+        "kline",
+        "macro",
+        "news"
+      ],
+      "planned_extra_fields": {
+        "quote": [
+          "name",
+          "pe_ttm",
+          "pb",
+          "total_mv",
+          "circ_mv",
+          "turnover_rate"
+        ],
+        "finance": [
+          "roe",
+          "eps",
+          "revenue",
+          "net_profit",
+          "gross_margin"
+        ],
+        "fundFlow": [
+          "main_net",
+          "small_net",
+          "medium_net",
+          "large_net",
+          "super_large_net"
+        ]
+      },
+      "terms_url": "https://tushare.pro/document/1?doc_id=409",
+      "blockers": [],
+      "notes": "用户 2026-12-16 决定排除 Tushare（收费贵），不再作为当前接入目标；许可文件与 Provider 代码保留作历史记录，保持 enabled=false。"
+    },
+    {
+      "id": "akshare",
+      "name": "AKShare",
+      "kind": "external",
+      "category": "multi_source",
+      "access": "Python 开源库（底层数据来自多个网站/接口；需逐源确认数据许可）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareProvider",
+      "priority": "user-selected-2026-12-16",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；通过本机 Python akshare 调用并遵守底层来源条款与限流",
+      "capabilities": [
+        "quote",
+        "kline",
+        "finance",
+        "fundFlow",
+        "lhb",
+        "macro",
+        "news",
+        "sector",
+        "hot",
+        "tradeCalendar",
+        "technical",
+        "shareholderCount",
+        "topShareholders",
+        "dividend",
+        "suspension",
+        "indexConstituent",
+        "buyback",
+        "blockTrade",
+        "limitUp",
+        "brokenBoard",
+        "restrictedRelease",
+        "ipoReview",
+        "lhbAgency",
+        "lhbActiveSeats",
+        "lhbSeats",
+        "lhbSeatRank",
+        "researchReport",
+        "chinaBondYield",
+        "chinaUsYield",
+        "lhbStockStats",
+        "lhbTraderStats",
+        "announcement",
+        "limitDown",
+        "strongPool",
+        "previousLimitUp",
+        "companyProfile",
+        "businessComposition",
+        "etfSpot",
+        "convertibleBond",
+        "convertibleBondTerms",
+        "shareCapital",
+        "valuation",
+        "controllerHoldings",
+        "aShareSpot",
+        "conceptSummary",
+        "boardIndex",
+        "earningsForecast",
+        "disclosureSchedule",
+        "earningsExpress",
+        "earningsReport",
+        "equityPledge",
+        "equityPledgeDetail",
+        "managementHoldings",
+        "managementHoldingsBse",
+        "managementHoldingsThs",
+        "institutionalResearch",
+        "institutionalResearchDetail",
+        "marginTrading",
+        "marginSummary",
+        "northboundFlow",
+        "southboundFlow",
+        "northboundHoldings",
+        "northboundHoldingsDetail",
+        "etfShares",
+        "indexWeights",
+        "newIpo",
+        "southboundStockStats",
+        "marketActivity",
+        "highLowStats",
+        "marketValuation",
+        "marketPb",
+        "indexPe",
+        "indexPb",
+        "marketDividendYield",
+        "institutionRatings",
+        "profitForecast",
+        "profitForecastNet",
+        "esgRating",
+        "fundHoldings",
+        "fundHoldingsDetail",
+        "buffettIndex",
+        "equityBondSpread",
+        "indexMembership",
+        "indexList",
+        "etfKlineHistory",
+        "minute",
+        "sectorList",
+        "flash",
+        "search",
+        "stockList",
+        "industryPe",
+        "financeSheet"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "quote": [
+          "name",
+          "change_pct",
+          "pe_ttm",
+          "pb",
+          "market_cap",
+          "turnover_rate"
+        ],
+        "finance": [
+          "roe",
+          "eps",
+          "revenue",
+          "net_profit",
+          "debt_ratio"
+        ],
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit"
+        ]
+      },
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "用户 2026-12-16 决定优先使用 AKShare（排除 Tushare），并确认仅本人非商业学术研究、本地缓存/归档、不公开不再分发。AKShare 代码为 MIT，数据声明仅限学术研究、不可商用；本机 Python 包 akshare 已升级到 1.20.81。已实现全部 80 个能力（详见 akshare 能力列表与 catalog）；早期能力：quote/kline（腾讯）、finance（新浪）、fundFlow（东方财富）、lhb（东方财富）、macro（GDP/CPI，东方财富）、news（东方财富全球快讯）、sector（同花顺行业板块）、hot（东方财富人气榜）。其中 quote/kline/finance/lhb/macro/news/sector 已小流量验证；fundFlow 与 hot 的接口探测成功，但 Provider 复验分别触发 Eastmoney push2 临时限流，已停止重试，待恢复后复验；字段映射由 mock 测试覆盖。2026-12-16 macro 扩展为 25 个中国宏观指标（GDP/CPI/PMI/PPI/M2/M1/M0/新增信贷），小流量验证返回 50 行/25 指标，正式聚合新增 300 条（batch-20261216T041029278Z-df4f2a4f）。新增 tradeCalendar 能力（AKShare 新浪交易日历，字段 date/is_open/is_last_of_week/is_last_of_month/is_last_of_quarter/is_last_of_year）。finance 指标由 8 个扩展为 28 个（新增营业成本/净利润/扣非净利润/净资产/经营现金流/每股指标/ROA/净利率/费用率/营业利润率/增长率/权益乘数/产权比率/周转率等；商誉为空时不写入），2026-12-16 小流量验证返回 54 行/27 个非空指标，正式聚合新增 108 条（batch-20261216T042440616Z-29b168c5）。新增 technical 能力（基于 AKShare 腾讯前复权日线派生 MA/EMA/MACD/KDJ/RSI/BOLL/BIAS/WR 共 25 个字段；非数据源直接提供）。新增 shareholderCount 能力（AKShare stock_zh_a_gdhs_detail_em，东方财富数据中心，13 个字段；对应 ashareapi /v1/shareholder 的 holder_count 表；不含十大股东明细）；2026-12-16 小流量验证 sh600519 limit=2 返回 2 行，正式聚合新增 8 条（batch-20261216T043614690Z-86420f09）。新增 topShareholders 能力（AKShare stock_gdfx_top_10_em / stock_gdfx_free_top_10_em，东方财富 emweb，11 个字段；对应 ashareapi /v1/shareholder 的 top10_holders / top10_float_holders 表；默认取最近已结束季度报告期）；2026-12-16 小流量验证 sh600519 返回 20 行，正式聚合新增 20 条（batch-20261216T044223237Z-03c9280f）。新增 dividend 能力（AKShare stock_fhps_detail_em，东方财富数据中心，19 个字段；对应 ashareapi /v1/dividend）；2026-12-16 小流量验证 sh600519 limit=2 返回 2 行，正式聚合新增 8 条（batch-20261216T044859129Z-1fc70cd9）。新增 suspension 能力（AKShare stock_tfp_em，东方财富数据中心，9 个字段；对应 ashareapi /v1/suspension）；2026-12-16 小流量验证默认当前日期返回 6 行，正式聚合新增 6 条（batch-20261216T045347427Z-5d738851）。macro 指标由 25 扩至 46（新增 LPR 1Y/5Y、财政收支、税收、固定资产投资、社会消费品零售、工业增加值；AKShare 东方财富数据中心）；小流量 limit=2 返回 92 行/46 指标，正式聚合新增 552 条（batch-20261216T050018924Z-40648b11）。新增 indexConstituent 能力（AKShare index_stock_cons_sina，新浪指数成分，10 个字段；对应 ashareapi /v1/index-constituent；不含权重）；2026-12-16 小流量验证 sh000300 limit=5 返回 5 行，正式聚合新增 300 条（batch-20261216T050540657Z-d7402be5）。新增 buyback 能力（AKShare stock_repurchase_em，东方财富数据中心全市场回购列表，17 个字段；对应 ashareapi /v1/buyback；支持 code 筛选，按最新公告日期倒序）；2026-12-16 小流量验证 limit=2 返回 2 行，正式聚合新增 10 条（batch-20261216T051116120Z-1e25f32d）。新增 blockTrade 能力（AKShare stock_dzjy_detail_em，东方财富数据中心，12 个字段；对应 ashareapi /v1/block-trade；按交易日期倒序、默认 sh600519 limit=20）；2026-12-16 小流量验证 limit=2 返回 2 行，正式聚合新增 20 条（batch-20261216T051803521Z-b185f32c）。新增 limitUp 能力（AKShare stock_zt_pool_em，东方财富涨停板池 push2ex，16 个字段；对应 ashareapi /v1/limit-up 涨停池方向；默认当前 UTC 日期）；2026-12-16 小流量验证 limit=5 返回 5 行，正式聚合新增 33 条（batch-20261216T052349730Z-78dd1259）。新增 brokenBoard 能力（AKShare stock_zt_pool_zbgc_em，东方财富涨停板池 push2ex，16 个字段；对应 ashareapi /v1/broken-board；默认当前 UTC 日期）；2026-12-16 小流量验证 limit=5 返回 5 行，正式聚合新增 18 条（batch-20261216T052851400Z-cc89cd7f）。新增 restrictedRelease 能力（AKShare stock_restricted_release_queue_em，东方财富数据中心，13 个字段；对应 ashareapi /v1/events 解禁事件方向；默认 sh600000）；2026-12-16 小流量验证 limit=2 返回 2 行，正式聚合新增 4 条（batch-20261216T053415053Z-2dd7caf5）。新增 ipoReview 能力（AKShare stock_ipo_review_em，东方财富数据中心，12 个字段；对应 ashareapi /v1/ipo 新股审核方向；按上会日期倒序，默认 limit=20）；2026-12-16 小流量验证 limit=2 返回 2 行，正式聚合新增 20 条（batch-20261216T053949259Z-a42569a0）。新增 lhbAgency 能力（AKShare stock_lhb_jgmmtj_em，东方财富数据中心，15 个字段；对应 ashareapi /v1/lhb-agency；默认最近 7 天、按上榜日期倒序、limit=100）；2026-12-16 小流量验证 date=2026-12-15 limit=2 返回 2 行，正式聚合新增 100 条（batch-20261216T054522885Z-3a634979）。新增 lhbActiveSeats 能力（AKShare stock_lhb_hyyyb_em，东方财富数据中心，9 个字段；对应 ashareapi /v1/lhb 活跃席位方向；默认最近 7 天、按上榜日期倒序、limit=100）；2026-12-16 小流量验证 date=2026-12-15 limit=2 返回 2 行，正式聚合新增 100 条（batch-20261216T055020795Z-5fde2b50）。新增 lhbSeats 能力（AKShare stock_lhb_stock_detail_em，东方财富数据中心，11 个字段；对应 ashareapi /v1/lhb-seats 方向；默认 sh603991 2026-12-15 买卖两侧前五席位、limit=10；ratio 源比例 ×100）；2026-12-16 小流量验证 limit=10 返回 10 行，正式聚合新增 10 条（batch-20261216T055619931Z-f10574ee）。新增 lhbSeatRank 能力（AKShare stock_lhb_yybph_em，东方财富数据中心，17 个字段；对应 ashareapi /v1/lhb 高胜率席位方向；默认 period=近一月、按1日上涨概率倒序、limit=20）；2026-12-16 小流量验证 limit=5 返回 5 行，正式聚合新增 20 条（batch-20261216T060215231Z-488d5093）。新增 researchReport 能力（AKShare stock_research_report_em，东方财富数据中心，18 个字段；对应 ashareapi /v1/reports 与 /v1/consensus 方向；默认 sh600519、按日期倒序、limit=20）；2026-12-16 小流量验证 limit=2 返回 2 行，正式聚合新增 20 条（batch-20261216T103148285Z-37f7ae45）。新增 chinaBondYield 能力（AKShare bond_china_yield，中央结算公司中债收益率曲线，10 个字段；对应宏观利率/国债收益率方向；默认最近 30 天、按日期倒序、limit=100）；2026-12-16 小流量验证 limit=5 返回 5 行，正式聚合新增 66 条（batch-20261216T104110533Z-b7c49620）。新增 chinaUsYield 能力（AKShare bond_zh_us_yield_em，东方财富数据中心，13 个字段；对应宏观利率/中美利差方向；默认最近 30 天、limit=100）；2026-12-16 小流量验证 limit=5 返回 5 行，正式聚合新增 22 条（batch-20261216T104614689Z-e33f2d64）。新增 lhbStockStats 能力（AKShare stock_lhb_jgstatistic_em，东方财富数据中心，16 个字段；对应 /v1/lhb 机构榜历史统计方向；默认 period=近一月、按机构净买额倒序、limit=20）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 20 条（batch-20261216T105108866Z-a1c84b38）。新增 lhbTraderStats 能力（AKShare stock_lhb_traderstatistic_em，东方财富数据中心，8 个字段；对应 /v1/lhb 活跃席位历史统计方向；默认 period=近一月、按营业部成交金额倒序、limit=20）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 20 条（batch-20261216T105555865Z-4554d12e）。新增 announcement 能力（AKShare stock_notice_report，东方财富公告接口，6 个字段；仅公告元数据与链接，不抓取正文/PDF；默认最近一个完整 UTC 日、limit=50）；2026-12-16 小流量验证 date=2026-12-15 limit=3 返回 3 行，正式聚合共新增 100 条（两批各 50，batch-20261216T110133764Z-499e8dad / batch-20261216T110225179Z-ad7bbcb2，第二批为按代码数字顺序修正后）。新增 limitDown 能力（AKShare stock_zt_pool_dtgc_em，东方财富 push2ex 跌停板池，15 个字段；默认当前 UTC 日期、limit=500）；2026-12-16 小流量验证 limit=5 返回 5 行，正式聚合新增 25 条（batch-20261216T110850101Z-3ce952d6）。新增 strongPool 能力（AKShare stock_zt_pool_strong_em，东方财富 push2ex 强势股池，15 个字段；默认当前 UTC 日期、limit=500）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 97 条（batch-20261216T111357940Z-5a731427）。新增 previousLimitUp 能力（AKShare stock_zt_pool_previous_em，东方财富 push2ex 昨日涨停池，15 个字段；默认当前 UTC 日期、limit=500）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 40 条（batch-20261216T111919314Z-f00dde4a）。新增 companyProfile 能力（AKShare stock_profile_cninfo，巨潮资讯公司资料，26 个字段；仅公司基本资料，不含行情估值/公告正文；默认 code=sh600519）；2026-12-16 小流量验证 sh600519 返回 1 行，正式聚合新增 1 条（batch-20261216T112501522Z-c04e5d6a）。新增 businessComposition 能力（AKShare stock_zygc_em，东方财富主营构成，11 个字段；默认 code=sh600519、最新报告期、按主营收入倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行（按收入倒序），正式聚合新增 4 条（batch-20261216T113106163Z-da1baab0）。新增 etfSpot 能力（AKShare fund_etf_category_sina，新浪 ETF 列表，13 个字段；按成交额倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T113746265Z-ae47e9b9）。新增 convertibleBond 能力（AKShare bond_cb_realtime_sina，新浪可转债实时行情，14 个字段；按成交额倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T114405011Z-fd03ed15）。新增 convertibleBondTerms 能力（AKShare bond_cb_list_em，东方财富可转债列表，19 个字段：转股价/转股价值/转股溢价率/债现价/正股/发行规模/评级等；默认源顺序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T115017265Z-30ef8a25）。新增 shareCapital 能力（AKShare stock_share_change_cninfo，巨潮资讯股本变动，21 个字段；默认近 10 年、按变动日期倒序、limit=20）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 20 条（batch-20261216T115701089Z-a44ffd4b）。新增 valuation 能力（AKShare stock_zh_valuation_baidu，百度股市通估值历史，5 个字段：代码/指标/日期/数值/单位；指标限 总市值/市盈率(TTM)/市盈率(静)/市净率，默认市盈率(TTM)、近一年、limit=30）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 30 条（batch-20261216T120329265Z-a12615aa）。新增 controllerHoldings 能力（AKShare stock_hold_control_cninfo，巨潮资讯实际控制人持股变动，8 个字段；控制类型 全部/单独控制/实际控制人/一致行动人/家族控制；默认 limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合分两批共新增 100 条（首批 50，修正控制类型空值后重跑追加 50；batch-20261216T121252981Z-3e4b0aca / batch-20261216T121335398Z-7c6bb820）。新增 aShareSpot 能力（AKShare stock_zh_a_spot_sina，新浪 A 股实时行情，14 个字段；默认按成交额倒序、limit=50；成交量单位股）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T122031483Z-c41e8e1b）。新增 conceptSummary 能力（AKShare stock_board_concept_summary_ths，同花顺概念板块题材概念动态，5 个字段：日期/概念名称/驱动事件/龙头股/成分股数量；默认 limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T122616456Z-097239b2）。新增 boardIndex 能力（AKShare stock_board_industry_index_ths / stock_board_concept_index_ths，同花顺板块指数历史，9 个字段：板块类型/名称/日期/开高低收/成交量/成交额；默认行业“半导体”、近 60 天、limit=30）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 30 条（batch-20261216T123158544Z-1e021ea9）。新增 earningsForecast 能力（AKShare stock_yjyg_em，东方财富业绩预告，11 个字段；默认报告期 20260930、按公告日期倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T123745826Z-65b5bc8c）。新增 disclosureSchedule 能力（AKShare stock_yysj_em，东方财富预约披露时间，9 个字段：报告期/市场/代码/简称/首次预约/一次二次三次变更/实际披露；默认沪深A股、报告期 20260930、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T124324000Z-3f30edd6）。新增 earningsExpress 能力（AKShare stock_yjkb_em，东方财富业绩快报，16 个字段；默认报告期 20260930、按公告日期倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 12 条（batch-20261216T124844705Z-ec9a327e）。新增 earningsReport 能力（AKShare stock_yjbb_em，东方财富业绩报表，16 个字段；默认报告期 20260930、按最新公告日期倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T125433009Z-9b63a618）。新增 equityPledge 能力（AKShare stock_gpzy_profile_em，东方财富股权质押市场概况，8 个字段；默认最近 30 期、limit=30）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 30 条（batch-20261216T130351261Z-ab8c5964）。新增 equityPledgeDetail 能力（AKShare stock_gpzy_individual_pledge_ratio_detail_em，东方财富个股股权质押明细，14 个字段；默认 sz002008、按公告日期倒序、limit=30）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 30 条（batch-20261216T131054623Z-aca24dc5）。新增 managementHoldings 能力（AKShare stock_share_hold_change_sse，上交所董监高持股变动，13 个字段；默认 sh600000、按变动日期倒序、limit=50；仅沪市）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 33 条（batch-20261216T132525495Z-c89cff4d）。新增 managementHoldingsBse 能力（AKShare stock_share_hold_change_bse，北交所董监高持股变动，10 个字段；默认 bj430489、按变动日期倒序、limit=50；仅北交所）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 8 条（batch-20261216T133052326Z-2cb7fca7）。新增 managementHoldingsThs 能力（AKShare stock_management_change_ths，同花顺高管持股变动，10 个字段；默认 sz002008、按变动日期倒序、limit=50；覆盖深市，含关系与变动途径，文本数量换算为万股/元）；2026-12-16 小流量验证 limit=5 返回 5 行，正式聚合新增 50 条（batch-20261216T133607962Z-155be527）。新增 institutionalResearch 能力（AKShare stock_jgdy_tj_em，东方财富机构调研统计，10 个字段；默认起始日期 20261201、按接待日期倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T134114400Z-d854f1a9）。新增 institutionalResearchDetail 能力（AKShare stock_jgdy_detail_em，东方财富机构调研明细，12 个字段；默认起始日期 20261201、按调研日期倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T134649269Z-d222c8f8）。新增 marginTrading 能力（AKShare stock_margin_detail_sse，上交所融资融券明细，9 个字段；默认 20261215、按融资余额倒序、limit=50；仅沪市）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T135145006Z-135c86bd）。新增 marginSummary 能力（AKShare stock_margin_sse，上交所融资融券汇总，7 个字段；默认区间 20261201–20261215、按交易日倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 11 条（batch-20261216T135515569Z-b60cfec5）。新增 northboundFlow 能力（AKShare stock_hsgt_hist_em，北向资金历史，13 个字段；默认按交易日倒序、limit=50；仅保留当日成交净买额非空交易日；累计净买额万亿元、持股市值元）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T140045702Z-93484ef7）。新增 southboundFlow 能力（AKShare stock_hsgt_hist_em，南向资金历史，13 个字段；默认按交易日倒序、limit=50；仅保留净买额非空交易日；源基准列名沪深300实为恒生指数、持股市值币种源未标注）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T140455877Z-86a0dbfa）。新增 northboundHoldings 能力（AKShare stock_hsgt_individual_em，北向个股持股，9 个字段；默认 sh600519、按持股日期倒序、limit=50；源日度数据止于 2024-08-16）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T140857495Z-0288e98b）。新增 northboundHoldingsDetail 能力（AKShare stock_hsgt_individual_detail_em，北向个股持股机构明细，10 个字段；默认 sh600519、区间 20240801–20240816、按持股日期倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T141246962Z-5860d5c3）。新增 etfShares 能力（AKShare fund_etf_scale_sse，上交所 ETF 份额，5 个字段；默认 20261215、按份额倒序、limit=50；仅沪市、仅份额）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T141727907Z-a5a9b3df）。新增 indexWeights 能力（AKShare index_stock_cons_weight_csindex，中证指数样本权重，10 个字段；默认 000300、按权重倒序、limit=50；源日期 2026-11-30）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T142133426Z-cf86154f）。新增 newIpo 能力（AKShare stock_new_ipo_cninfo，巨潮资讯新股发行，13 个字段；默认按申购日期倒序、limit=50）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T142622075Z-5051ea1a）。新增 southboundStockStats 能力（AKShare stock_hsgt_stock_statistics_em，南向持股每日个股统计，11 个字段；默认 20261215、按持股市值倒序、limit=50；港股 hk 前缀；北向每日持股自 2024-08-19 停止披露）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T143040415Z-3603c0ba）。新增 marketActivity 能力（AKShare stock_market_activity_legu，乐咕乐股市场活跃度，12 个字段；当前交易日 15:00 快照，不支持历史）；2026-12-16 快照聚合 1 条（batch-20261216T143530036Z-da340ac3）。新增 highLowStats 能力（AKShare stock_a_high_low_statistics，乐咕乐股新高新低统计，9 个字段；默认 all、按日期倒序、limit=50；源 500 行）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T143930870Z-07ba5210）。新增 marketValuation 能力（AKShare stock_a_ttm_lyr，乐咕乐股 A 股市盈率，14 个字段；月度序列 2005-01-31 起、源 264 行；默认按日期倒序、limit=50；仅市盈率）；2026-12-16 小流量验证 limit=2 返回 2 行，正式聚合新增 50 条（batch-20261216T144335624Z-bf8d32d0）。新增 marketPb 能力（AKShare stock_a_all_pb，乐咕乐股 A 股市净率，8 个字段；源 264 行自 2005-01-31；默认按日期倒序、limit=50）；2026-12-16 小流量验证 limit=2 返回 2 行，正式聚合新增 50 条（batch-20261216T144706684Z-ba53df03）。新增 indexPe 能力（AKShare stock_index_pe_lg，乐咕乐股指数市盈率，9 个字段；默认沪深300、按日期倒序、limit=50；支持 12 个指数）；2026-12-16 小流量验证 limit=2 返回 2 行，正式聚合新增 50 条（batch-20261216T145109323Z-68b41d5c）。新增 indexPb 能力（AKShare stock_index_pb_lg，乐咕乐股指数市净率，6 个字段；默认沪深300、按日期倒序、limit=50；支持 12 个指数）；2026-12-16 小流量验证 limit=2 返回 2 行，正式聚合新增 50 条（batch-20261216T145442666Z-708f30c7）。新增 marketDividendYield 能力（AKShare stock_a_gxl_lg，乐咕乐股 A 股股息率，3 个字段；日度 2005-01-04 起、源 5332 行；默认上证A股、按日期倒序、limit=50；4 个样本）；2026-12-16 小流量验证 limit=2 返回 2 行，正式聚合新增 50 条（batch-20261216T145831859Z-a04c2b02）。新增 institutionRatings 能力（AKShare stock_institute_recommend_detail，东方财富机构评级明细，8 个字段；默认 sh600519、按评级日期倒序、limit=50；源 1223 行）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T150228388Z-e69cb07e）。新增 profitForecast 能力（AKShare stock_profit_forecast_ths，同花顺盈利预测，7 个字段；默认 sh600519、按年度倒序、limit=50；仅 EPS 口径、源 3 行）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 3 条（batch-20261216T150602534Z-01fe1b7c）。新增 profitForecastNet 能力（AKShare stock_profit_forecast_ths，同花顺净利润预测，7 个字段；默认 sh600519、按年度倒序、limit=50；源 3 行）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 3 条（batch-20261216T150939917Z-93b2dd12）。新增 esgRating 能力（AKShare stock_esg_msci_sina，新浪财经 MSCI ESG 评级，7 个字段；源 5383 行 CN/HK/US，默认 market=CN、按评级日期倒序、limit=50；调用约 22 秒）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T151726859Z-112251ea）。2026-12-16 晚升级 AKShare：本机 akshare 1.20.78 → 1.20.81（pip install --upgrade akshare==1.20.81，仅 akshare 包变化；官方文档站与 PyPI 最新版均为 1.20.81）。1.20.79 仅文档说明；1.20.80 修 fund_reits_spot_em 分页与 futures_roll_yield 合约参数；1.20.81 新增 stock_gpzy_pledge_ratio_chinaclear（未接入：实测 KeyError 股票代码，上游 Excel 表头多一空行）。bridge 用到的 89 个 AKShare 函数升级后全部存在且签名一致；小流量复验 quote/finance/lhb/fundHoldings 成功；未写入归档。详见 reports/akshare-upgrade-20261216.md。新增 fundHoldings 能力（AKShare stock_report_fund_hold，东方财富基金持仓统计，9 个字段；默认报告期 2026-09-30、按持股市值倒序、limit=50；源 3863 行）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 50 条（batch-20261216T152202412Z-2ec41561）。2026-12-16 限流防护：src/akshare_bridge.js 增加进程内串行队列、最小请求间隔（默认 250ms，AKSHARE_MIN_INTERVAL_MS）、限流冷却（默认 300s，AKSHARE_COOLDOWN_MS；push2 冷却仅作用于 fund_flow_individual/hot_rank，其它限流按全局冷却）与跨进程冷却状态（logs/akshare_rate_limit.json，AKSHARE_RATE_LIMIT_STATE 可覆盖/关闭）；识别到限流不自动重试、不绕过，直接返回 AKSHARE_RATE_LIMITED 与剩余秒数。新增 test/akshare_bridge.test.js（当时 5 项测试，后续又加 1 项相同请求在途合并）；2026-12-17 开发优化：相同 action+params 的并发在途 bridge 调用合并为同一个 Promise，只 spawn 一次 Python，减少重复外部请求（不缓存已完成结果，不改变 TTL 语义）；不发起任何东财调用。新增 fundHoldingsDetail 能力（AKShare stock_report_fund_hold_detail，东方财富单只基金持仓明细，8 个字段；默认基金 008286、报告期 2026-09-30、按持股市值倒序、limit=50；源 7 行）；2026-12-16 小流量验证 limit=3 返回 3 行，正式聚合新增 7 条（batch-20261216T155125770Z-b3ec3723）；该聚合在 push2 冷却期内成功，验证 push2 作用域隔离。2026-12-17 开发优化（东财调用收缩）：限流冷却作用域由 push2 的 fund_flow_individual/hot_rank 扩大为全部东方财富 action（45 个，含东财数据中心接口），非东财 action 继续可用；旧 push2 冷却状态文件按 eastmoney 兼容读取；同时相同 action+params 在途请求合并、无自动重试、无任何新增东财调用。2026-12-17 开发模式开关：AKSHARE_SKIP_EASTMONEY=1（或 true；options.skipEastmoney）时全部 45 个东方财富 action 快速返回 AKSHARE_EASTMONEY_DISABLED，不启动 Python；非东财 action 不受影响；默认关闭。新增 1 项离线测试，npm test 171/171。2026-12-17 进一步减少东财调用：东方财富 action 在全局最小间隔 250ms 之外增加额外默认启动间隔 1000ms（AKSHARE_EASTMONEY_MIN_INTERVAL_MS，0–60000ms）；非东财 action 不受该额外间隔影响。新增离线间隔测试，npm test 172/172；本轮未发起任何外部请求。新增 buffettIndex 能力（AKShare stock_buffett_index_lg，乐咕乐股巴菲特指标，4 个字段；日度 5269 行；默认按日期倒序、limit=50；收盘价点、总市值与 GDP 亿元；非东财、非 push2）；2026-12-17 小流量验证 limit=2 返回 2 行，正式聚合新增 50 条（batch-20261216T161522505Z-e0da1865）。本轮未调用任何东财接口。新增 equityBondSpread 能力（AKShare stock_ebs_lg，乐咕乐股股债利差，4 个字段；日度 5266 行；默认按日期倒序、limit=50；指数点、股债利差与均线为比例 0-1；非东财、非 push2）；2026-12-17 小流量验证 limit=2 返回 2 行，正式聚合新增 50 条（batch-20261216T161939064Z-ed7a28d4）。本轮未调用任何东财接口。"
+    },
+    {
+      "id": "akshare_sina",
+      "name": "AKShare 新浪历史行情通道",
+      "kind": "external",
+      "category": "market_data",
+      "access": "本机 Python akshare.stock_zh_a_hist_sina（经 AKShare 受控 bridge；新浪财经 A 股历史行情）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareSinaProvider",
+      "priority": "backup-channel-for-akshare",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；AKShare 受控调用（stock_zh_a_hist_sina），遵守底层来源条款与限流",
+      "capabilities": [
+        "quote",
+        "kline"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "AKShare 备用上游通道（新浪 stock_zh_a_hist_sina；日线，周/月线由日线本地按自然周/月聚合；支持 adjust=qfq/不复权）；与 akshare（腾讯 stock_zh_a_hist_tx）同属 AKShare 1.20.81 受控调用和同一学术许可范围 licenses/akshare/LICENSE.md；用于 SourceRouter 自动切换与交叉校验（quote/kline）。新浪文档提示大量抓取易封 IP：仅小流量、按需调用，不重试不绕过限流。"
+    },
+    {
+      "id": "akshare_em",
+      "name": "AKShare 东方财富财务指标备用通道",
+      "kind": "external",
+      "category": "fundamental_data",
+      "access": "本机 Python akshare.stock_financial_analysis_indicator_em（经 AKShare 受控 bridge；东方财富 F10 财务分析主要指标）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareEmProvider",
+      "priority": "backup-channel-for-akshare-finance",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；AKShare 受控调用（stock_financial_analysis_indicator_em），遵守底层来源条款与限流",
+      "capabilities": [
+        "finance"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "AKShare 财务指标备用通道（东方财富 F10 stock_financial_analysis_indicator_em，按报告期；与主通道新浪 stock_financial_abstract 口径一致的 18 个通用指标：eps/diluted_eps/bvps/ocf_per_share/undistributed_profit_per_share/total_revenue/net_profit/net_profit_deducted/revenue_growth/net_profit_growth/roe/net_margin/gross_margin/current_ratio/quick_ratio/debt_to_assets/asset_turnover/inventory_turnover；不覆盖 net_profit_total/total_equity/operating_cash_flow/operating_cost/roa/period_expense_ratio/operating_margin/equity_multiplier/debt_to_equity/goodwill）。用于 finance 的 SourceRouter 自动切换与交叉校验；与 akshare 同属 AKShare 学术许可范围 licenses/akshare/LICENSE.md；东财域 action，受 bridge 限流冷却约束，仅小流量按需调用。"
+    },
+    {
+      "id": "akshare_csindex",
+      "name": "AKShare 中证指数成分备用通道",
+      "kind": "external",
+      "category": "index_data",
+      "access": "本机 Python akshare.index_stock_cons_csindex（经 AKShare 受控 bridge；中证指数官网指数成分）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareCsindexProvider",
+      "priority": "backup-channel-for-akshare-index-constituent",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；AKShare 受控调用（index_stock_cons_csindex），遵守底层来源条款与限流",
+      "capabilities": [
+        "indexConstituent"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "AKShare 指数成分备用通道（中证指数官网 index_stock_cons_csindex；仅成分成员：指数代码/成分券代码/名称/日期；price/change_pct/pe_ttm/pb/market_cap/float_market_cap/turnover_rate 为 null，降级备用）。用于 indexConstituent 的自动切换与成员交叉校验（source_policy.fields 配置仅比较 index_code/code/name）；与 akshare 同属 AKShare 学术许可范围 licenses/akshare/LICENSE.md；仅小流量按需调用。"
+    },
+    {
+      "id": "akshare_news_ths",
+      "name": "AKShare 同花顺全球财经直播备用频道",
+      "kind": "external",
+      "category": "news",
+      "access": "本机 Python akshare.stock_news_global_ths（经 AKShare 受控 bridge；同花顺-财经直播-全球财经直播）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareNewsProvider",
+      "priority": "backup-channel-for-akshare-news",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；AKShare 受控调用（stock_news_global_ths），遵守底层来源条款与限流",
+      "capabilities": [
+        "news"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "AKShare 新闻备用频道（同花顺全球财经直播 stock_news_global_ths；列：标题/内容/发布时间/链接 → time/title/source/url/summary，source=ths）；与 akshare 主通道（东财 stock_news_global_em）同属 AKShare 学术许可范围 licenses/akshare/LICENSE.md。不同媒体快讯条目通常不同（键 time|title 几乎不重叠），因此只配置 order 做失败自动切换，不配置 crosscheck（不做逐条一致性比对）；仅小流量按需调用。"
+    },
+    {
+      "id": "akshare_dividend_cninfo",
+      "name": "AKShare 巨潮资讯分红派息备用通道",
+      "kind": "external",
+      "category": "dividend",
+      "access": "本机 Python akshare.stock_dividend_cninfo（经 AKShare 受控 bridge；巨潮资讯-分红派息-实施方案）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareDividendCninfoProvider",
+      "priority": "backup-channel-for-akshare-dividend",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；AKShare 受控调用（stock_dividend_cninfo），遵守底层来源条款与限流",
+      "capabilities": [
+        "dividend"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "AKShare 分红备用/交叉校验通道（巨潮资讯 official 分红派息实施方案 stock_dividend_cninfo；列：实施方案公告日期/分红类型/送股比例/转增比例/派息比例/股权登记日/除权日/派息日/股份到账日/实施方案分红说明/报告时间）；与 akshare 主通道（东财 stock_fhps_detail_em）同属 AKShare 学术许可范围 licenses/akshare/LICENSE.md。report_period 由「报告时间」（如 2025年报/2025三季报）解析为期末日期；仅实施方案字段有值，其余为 null 的降级通道；crosscheck 仅比较 fields.dividend 列出的共同字段；仅小流量按需调用。"
+    },
+    {
+      "id": "akshare_shareholder_cninfo",
+      "name": "AKShare 巨潮资讯股东户数备用通道",
+      "kind": "external",
+      "category": "shareholder_data",
+      "access": "本机 Python akshare.stock_hold_num_cninfo（经 AKShare 受控 bridge；巨潮资讯-股东户数，按变动日期取全市场后 Provider 内过滤个股）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareShareholderCninfoProvider",
+      "priority": "backup-channel-for-akshare-shareholder-count",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；AKShare 受控调用（stock_hold_num_cninfo），遵守底层来源条款与限流",
+      "capabilities": [
+        "shareholderCount"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "AKShare 股东户数备用/交叉校验通道（巨潮资讯 stock_hold_num_cninfo；列：证券代码/证券简称/变动日期/本期股东人数/上期股东人数/股东人数增幅/本期人均持股数量/上期人均持股数量/人均持股数量增幅）；与 akshare 主通道（东财 stock_zh_a_gdhs_detail_em）同属 AKShare 学术许可范围 licenses/akshare/LICENSE.md。每次按 date（YYYYMMDD，缺省最近已结束季度末）取全市场后过滤个股，只返回该变动日期的 1 条；仅本期/上期股东人数、股东人数增幅、本期人均持股数量有值（其余为 null，degraded=true）；crosscheck 仅比较 fields.shareholderCount 列出的共同字段；仅小流量按需调用。"
+    },
+    {
+      "id": "akshare_sector_sina",
+      "name": "AKShare 新浪行业板块备用频道",
+      "kind": "external",
+      "category": "sector",
+      "access": "本机 Python akshare.stock_sector_spot(indicator=新浪行业)（经 AKShare 受控 bridge；新浪行业板块实时快照）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareSectorSinaProvider",
+      "priority": "backup-channel-for-akshare-sector",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；AKShare 受控调用（stock_sector_spot），遵守底层来源条款与限流",
+      "capabilities": [
+        "sector"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "AKShare 新浪行业板块备用频道（stock_sector_spot indicator=新浪行业；49 个新浪行业板块；列：label/板块/公司家数/平均价格/涨跌额/涨跌幅/总成交量/总成交额/股票代码/个股-涨跌幅/个股-当前价/个股-涨跌额/股票名称）；与 akshare 主通道（同花顺行业 stock_board_industry_summary_ths）同属 AKShare 学术许可范围 licenses/akshare/LICENSE.md。行业分类与主通道不同、code 为新浪 label、无主力资金（main_flow/main_flow_pct null）、无涨跌家数；仅配置 order 做失败自动切换（failover-only），不配置 crosscheck；仅小流量按需调用。"
+    },
+    {
+      "id": "easyquotation",
+      "name": "easyquotation（腾讯实时行情）",
+      "kind": "external",
+      "category": "market_data",
+      "access": "本机 Python easyquotation 0.7.7（MIT）受控 bridge：easyquotation.use('tencent') 实时快照（q.all 全市场 / q.stocks(codes) 指定代码）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/easyquotation/LICENSE.md",
+      "provider_module": "src/easyquotation_provider.js",
+      "provider_class": "EasyQuotationProvider",
+      "priority": "independent-library-realtime-backup",
+      "capabilities": [
+        "aShareSpot"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://github.com/shidenggui/easyquotation",
+      "blockers": [],
+      "notes": "独立候选库 easyquotation（MIT）腾讯实时行情源：用户 2026-12-17 确认候选独立库允许接入（仅限非商业研究、本地缓存/归档、不再分发）；仅实现 aShareSpot（实时快照，volume 股、amount 元、ticktime HH:MM:SS；amount 源端按万元取整显示存在小数舍入）；仅作 aShareSpot 失败自动切换备用（failover-only，不配置 crosscheck：实时快照随行情变动且与主榜新浪源略有差异）；不声称腾讯/交易所官方授权。"
+    },
+    {
+      "id": "worldbank",
+      "name": "世界银行开放数据",
+      "kind": "external",
+      "category": "macro",
+      "access": "World Bank Data API v2（HTTP GET；无 API Key）；使用 Node fetch，不绕过访问控制",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/worldbank/LICENSE.md",
+      "provider_module": "src/worldbank_provider.js",
+      "provider_class": "WorldBankProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；仅使用 World Bank 自产 WDI 指标并遵守 CC BY 4.0 署名要求",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution",
+          "country"
+        ]
+      },
+      "terms_url": "https://datacatalog.worldbank.org/public-licenses",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 World Bank WDI API（CC BY 4.0）。通过 Node fetch 读取最近若干年、15 个指标（GDP 增长、GDP 当前美元、人均 GDP、人均 GDP PPP、CPI 通胀、人口、人口增长率、预期寿命、生育率、城镇人口占比、出口占 GDP、人均 GDP 增长率、工业增加值占比、服务业增加值占比、失业率）；默认五国 CHN/USA/JPN/DEU/IND，也支持 country 单值/数组；无 API Key、无登录。"
+    },
+    {
+      "id": "bis",
+      "name": "国际清算银行 BIS 统计",
+      "kind": "external",
+      "category": "macro",
+      "access": "BIS SDMX API v2（HTTP GET；无 API Key；WS_XRU 月度汇率）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/bis/LICENSE.md",
+      "provider_module": "src/bis_provider.js",
+      "provider_class": "BisProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；使用 BIS 统计须注明 BIS 来源、不得暗示 BIS 认可；API 按 as-is 使用",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://data.bis.org/help/legal",
+      "api_url": "https://stats.bis.org/api-doc/v2/",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 BIS WS_XRU 月度汇率（CN/JP/GB/XM，4 个本币/美元序列）、WS_CBPOL 月度政策利率（CN/US/JP/GB/XM，5 个序列）与 WS_LONG_CPI 年度 CPI 指数（CN/US/JP/GB/XM，5 个序列），通过 SDMX API 的 CSV 响应读取；无 API Key、无登录。"
+    },
+    {
+      "id": "ecb",
+      "name": "欧洲央行 ECB 统计",
+      "kind": "external",
+      "category": "macro",
+      "access": "ECB Data Portal SDMX API（HTTP GET；无 API Key；EXR 月度参考汇率）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/ecb/LICENSE.md",
+      "provider_module": "src/ecb_provider.js",
+      "provider_class": "EcbProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；复用 ESCB 统计须注明来源且不得修改统计内容",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html",
+      "api_url": "https://data-api.ecb.europa.eu/",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 ECB EXR 月度参考汇率（USD/GBP/JPY/CNY 对欧元）与 FM 每日政策利率（MRR_FR/DFR/MLFR），通过 ECB Data Portal SDMX API 的 csvdata 响应读取；无 API Key、无登录。"
+    },
+    {
+      "id": "eurostat",
+      "name": "欧盟统计局 Eurostat",
+      "kind": "external",
+      "category": "macro",
+      "access": "Eurostat SDMX 2.1 API（HTTP GET；无 API Key；une_rt_m 月度失业率）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/eurostat/LICENSE.md",
+      "provider_module": "src/eurostat_provider.js",
+      "provider_class": "EurostatProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；复用 Eurostat 数据须注明来源，如修改须说明",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice",
+      "api_url": "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 Eurostat une_rt_m 月度季调失业率、nama_10_gdp 年度现价 GDP 与 prc_hicp_manr HICP 年度变化率（EU27_2020/DE/FR/IT/ES，共 15 个序列），通过 SDMX 2.1 的 SDMX-CSV 响应读取；无 API Key、无登录。"
+    },
+    {
+      "id": "oecd",
+      "name": "经济合作与发展组织 OECD",
+      "kind": "external",
+      "category": "macro",
+      "access": "OECD SDMX API（HTTP GET；无 API Key；SDD.STES / DSD_STES@DF_CLI 复合领先指标）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/oecd/LICENSE.md",
+      "provider_module": "src/oecd_provider.js",
+      "provider_class": "OecdProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；OECD 数据须按引用格式署名，特定数据集/第三方可能另有附加限制",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://www.oecd.org/en/about/terms-conditions.html",
+      "api_url": "https://sdmx.oecd.org/public/rest/",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 OECD SDD.STES Composite leading indicators（CLI）月度序列（G20 及主要国家共 20 个代码，当前 17 个有数据），通过 SDMX API 的 csvfilewithlabels 响应读取；无 API Key、无登录。OECD API 对 startPeriod/endPeriod 敏感，当前固定 startPeriod=2025-01 且不传 endPeriod。"
+    },
+    {
+      "id": "boe",
+      "name": "英格兰银行统计数据",
+      "kind": "external",
+      "category": "macro",
+      "access": "Bank of England IADB CSV（HTTP GET；无 API Key；IUDBEDR Bank Rate 与 IUDSOIA SONIA 日度）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/boe/LICENSE.md",
+      "provider_module": "src/boe_provider.js",
+      "provider_class": "BoeProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；Bank of England Database 数据适用 UK Open Government Licence v3.0；SONIA 按官方要求署名；不使用被排除的汇率/第三方序列",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://www.bankofengland.co.uk/legal",
+      "api_url": "https://www.bankofengland.co.uk/boeapps/database/",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 Bank of England IADB Bank Rate（IUDBEDR）与 SONIA（IUDSOIA，日度），通过 CSV 端点读取；无 API Key、无登录；仅使用 OGL 覆盖的序列，不使用被排除的汇率/第三方序列。"
+    },
+    {
+      "id": "treasury",
+      "name": "美国财政部 Fiscal Data",
+      "kind": "external",
+      "category": "macro",
+      "access": "U.S. Treasury Fiscal Data API（HTTP GET；无 API Key；avg_interest_rates）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/treasury/LICENSE.md",
+      "provider_module": "src/treasury_provider.js",
+      "provider_class": "TreasuryProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；Treasury Fiscal Data 数据可自由复制/适配/再分发及用于非商业或商业用途，API 无需 token",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://fiscaldata.treasury.gov/about-us/",
+      "api_url": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 Treasury Fiscal Data avg_interest_rates（Treasury Bills/Notes/Bonds/TIPS/FRN，月度）、debt_to_penny（总债务/公众持有/政府内部持有，日度）、daily_treasury_yield_curve（3 Mo/2 Yr/10 Yr，日度）与 daily_treasury_bill_rates（4W/13W/26W 国库券，日度），通过 JSON/CSV API 读取；无 API Key、无登录。"
+    },
+    {
+      "id": "boc",
+      "name": "加拿大央行 Bank of Canada",
+      "kind": "external",
+      "category": "macro",
+      "access": "Bank of Canada Valet API（HTTP GET；无 API Key；FXUSDCAD/V39079/V122514）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/boc/LICENSE.md",
+      "provider_module": "src/boc_provider.js",
+      "provider_class": "BocProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；Bank of Canada 内容须注明来源并说明是否修改；Valet API 无需注册或访问密钥",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://www.bankofcanada.ca/terms/",
+      "api_url": "https://www.bankofcanada.ca/valet/docs",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 Bank of Canada Valet FXUSDCAD（USD/CAD 日度汇率）、V39079（目标隔夜利率日度）、V122514（隔夜利率月度），通过 JSON API 读取；无 API Key、无登录。"
+    },
+    {
+      "id": "rba",
+      "name": "澳洲联储 Reserve Bank of Australia",
+      "kind": "external",
+      "category": "macro",
+      "access": "RBA 统计表 CSV（HTTP GET；无 API Key；F1.1 Cash Rate Target，Series ID FIRMMCRT）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/rba/LICENSE.md",
+      "provider_module": "src/rba_provider.js",
+      "provider_class": "RbaProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；仅使用 RBA 自编 Cash Rate Target 月均序列；RBA 材料除 Excluded Material 外 CC BY 4.0；Cash Rate 另受 RBA Copyright Notice 第 4 节特别条款约束，须署名且不得暗示 RBA 认可",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://www.rba.gov.au/copyright/",
+      "api_url": "https://www.rba.gov.au/statistics/tables/",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 RBA F1.1 Cash Rate Target（月均，Series ID FIRMMCRT），通过 CSV 表读取；无 API Key、无登录。仅使用 RBA 自编 Cash Rate 列，不使用表中 ASX/FENICS 等其他来源列。"
+    },
+    {
+      "id": "snb",
+      "name": "瑞士央行 Swiss National Bank",
+      "kind": "external",
+      "category": "macro",
+      "access": "SNB data portal REST/JSON（HTTP GET；无 API Key；snboffzisa/devkum）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/snb/LICENSE.md",
+      "provider_module": "src/snb_provider.js",
+      "provider_class": "SnbProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；SNB 数据用于非商业目的须注明来源；不得商业使用",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://www.snb.ch/en/srv/disclaimer_copyright",
+      "api_url": "https://data.snb.ch/en/help_api",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 SNB data portal 的 snboffzisa（SNB policy rate，月频）与 devkum（USD/CHF 月均汇率），通过 JSON API 读取；无 API Key、无登录。仅用于非商业学术研究，须注明来源。"
+    },
+    {
+      "id": "boj",
+      "name": "日本银行 Bank of Japan",
+      "kind": "external",
+      "category": "macro",
+      "access": "BOJ Time-Series Data Search API（HTTP GET；无 API Key；FM08/FXERD04 与 FM01/STRDCLUCON）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/boj/LICENSE.md",
+      "provider_module": "src/boj_provider.js",
+      "provider_class": "BojProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；BOJ 网站信息除商业用途等例外外可复制/转载，须注明来源 Bank of Japan",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://www.stat-search.boj.or.jp/info/notice_en.html",
+      "api_url": "https://www.stat-search.boj.or.jp/info/nme_aphelp_en.html",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 BOJ 时间序列 FM08/FXERD04（USD/JPY 即期，日度）与 FM01/STRDCLUCON（无担保隔夜拆借利率，日度），通过 JSON API 读取；无 API Key、无登录。仅用于非商业学术研究，须注明来源。"
+    },
+    {
+      "id": "fed",
+      "name": "美联储理事会 Federal Reserve Board",
+      "kind": "external",
+      "category": "macro",
+      "access": "Federal Reserve Board H.15 数据下载包 CSV（HTTP GET；无 API Key；RIFSPFF_N.M 月度联邦基金有效利率）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/fed/LICENSE.md",
+      "provider_module": "src/fed_provider.js",
+      "provider_class": "FedProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；Board 网站信息除另有说明外为 public domain，可复制/分发，须注明来源；不暗示 Board 认可",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://www.federalreserve.gov/disclaimer.htm",
+      "api_url": "https://www.federalreserve.gov/datadownload/",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 Federal Reserve Board H.15 DDP package，读取 RIFSPFF_N.M（Federal funds effective rate，月度平均）；无 API Key、无登录。仅用于非商业学术研究，须注明来源。"
+    },
+    {
+      "id": "norges",
+      "name": "挪威央行 Norges Bank",
+      "kind": "external",
+      "category": "macro",
+      "access": "Norges Bank open data API（HTTP GET；无 API Key；EXR B.USD.NOK.SP / B.EUR.NOK.SP）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/norges/LICENSE.md",
+      "provider_module": "src/norges_provider.js",
+      "provider_class": "NorgesProvider",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；Norges Bank 开放数据适用 NLOD 2.0，须注明来源",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://www.norges-bank.no/en/topics/statistics/open-data/",
+      "api_url": "https://data.norges-bank.no/api/data",
+      "blockers": [],
+      "notes": "用户 2026-12-16 要求持续收集公开免费数据源并聚合；本轮接入 Norges Bank EXR 数据流 B.USD.NOK.SP 与 B.EUR.NOK.SP（即期汇率，日度），通过 SDMX-JSON 读取；无 API Key、无登录。仅用于非商业学术研究，须注明来源。"
+    },
+    {
+      "id": "nbs",
+      "name": "国家统计局",
+      "kind": "external",
+      "category": "macro",
+      "access": "官方网站 / 数据查询接口（需确认服务条款与批量使用要求）",
+      "enabled": false,
+      "authorization": null,
+      "authorization_ref": "",
+      "provider_module": null,
+      "provider_class": null,
+      "capabilities": [
+        "macro"
+      ],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "yoy",
+          "mom",
+          "source_url"
+        ]
+      },
+      "terms_url": "https://www.stats.gov.cn/wzgl/202302/t20230217_1912857.html",
+      "blockers": [
+        "条款复核 2026-12-17：《国家统计局网站服务条款》三.1 用户可以在本网站下载和使用国家统计局发布的统计数据；一 转载/引用须注明转自国家统计局网站（中国统计信息网）并标明 www.stats.gov.cn；二.2 有排除项（特别授权或注册用户资格内容、图形/标志/页面风格/编排方式/程序等）；四 安全要求（摘录见 licenses/nbs/TERMS.md）",
+        "未明确允许程序化批量取数、长期本地归档与再分发；需用户确认是否接受该条款范围用于本人非商业学术研究本地缓存/归档（不再分发）",
+        "Provider 尚未实现与测试；用户确认前保持不启用、不抓取"
+      ],
+      "notes": "官方统计网站；2026-12-17 条款复核：条款允许下载和使用官方发布的统计数据并要求署名，但批量自动化/缓存归档范围需用户确认；保持 authorization=null、enabled=false，是 7 个待授权源中优先候选。"
+    },
+    {
+      "id": "pbc",
+      "name": "中国人民银行",
+      "kind": "external",
+      "category": "macro",
+      "access": "官方网站 / 数据页面（需许可确认）",
+      "enabled": false,
+      "authorization": null,
+      "authorization_ref": "",
+      "provider_module": null,
+      "provider_class": null,
+      "capabilities": [
+        "macro"
+      ],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator",
+          "period",
+          "value",
+          "unit",
+          "source_url"
+        ]
+      },
+      "terms_url": "https://www.pbc.gov.cn/rmyh/109345/index.html",
+      "blockers": [
+        "条款复核 2026-12-17：中国人民银行网站《法律声明》：版权归中国人民银行所有；已经中国人民银行许可的媒体、网站在下载使用时必须注明“稿件来源：中国人民银行网站”；未见开放许可或程序化访问/缓存/归档许可（摘录见 licenses/pbc/TERMS.md）",
+        "需取得中国人民银行书面许可或使用其官方开放数据渠道，并由用户确认范围",
+        "Provider 尚未实现与测试；许可确认前不抓取"
+      ],
+      "notes": "官方宏观/金融数据；2026-12-17 条款复核：需许可确认，保持 authorization=null、enabled=false，不抓取网站内容。"
+    },
+    {
+      "id": "sse",
+      "name": "上海证券交易所",
+      "kind": "external",
+      "category": "exchange",
+      "access": "官方网站 / 官方数据接口（需确认法律声明与授权范围）",
+      "enabled": false,
+      "authorization": null,
+      "authorization_ref": "",
+      "provider_module": null,
+      "provider_class": null,
+      "capabilities": [
+        "quote",
+        "kline",
+        "sector",
+        "lhb"
+      ],
+      "planned_extra_fields": {
+        "quote": [
+          "name",
+          "pe_ttm",
+          "pb",
+          "market_cap",
+          "turnover_rate"
+        ],
+        "lhb": [
+          "reason",
+          "net_buy",
+          "seat_count"
+        ]
+      },
+      "terms_url": "https://www.sse.com.cn/home/legal/",
+      "blockers": [
+        "条款复核 2026-12-17：上海证券交易所《法律声明》（https://www.sse.com.cn/home/legal/）：可在非商业目的下浏览、下载网站内容；未经上海证券交易所书面许可，不得以向他人出售牟利为目的使用（含拷贝、下载、存贮、通过电子抓取系统获取、转载、复制、传播等）；行情信息/上市公司信息/市场统计信息等可能另行授权（摘录见 licenses/sse/TERMS.md）",
+        "程序化批量取数、长期缓存归档与再分发未获明文许可；需交易所书面许可（官方授权数据渠道）或由用户/许可方基于非商业目的确认范围并记录在案",
+        "Provider 尚未实现与测试；不得宣称交易所官方授权；确认前保持不启用、不抓取"
+      ],
+      "notes": "交易所网站法律声明允许非商业目的浏览/下载，但自动化采集/归档/再分发需书面许可或用户确认；2026-12-17 条款复核后保持 authorization=null、enabled=false。"
+    },
+    {
+      "id": "szse",
+      "name": "深圳证券交易所",
+      "kind": "external",
+      "category": "exchange",
+      "access": "官方网站 / 官方数据接口（需确认法律声明与授权范围）",
+      "enabled": false,
+      "authorization": null,
+      "authorization_ref": "",
+      "provider_module": null,
+      "provider_class": null,
+      "capabilities": [
+        "quote",
+        "kline",
+        "finance",
+        "sector",
+        "lhb"
+      ],
+      "planned_extra_fields": {
+        "quote": [
+          "name",
+          "pe_ttm",
+          "pb",
+          "market_cap",
+          "turnover_rate"
+        ],
+        "finance": [
+          "revenue",
+          "net_profit",
+          "roe"
+        ]
+      },
+      "terms_url": "https://www.szse.cn/application/laws/",
+      "blockers": [
+        "条款复核 2026-12-17：深圳证券交易所《法律声明》（https://www.szse.cn/application/laws/）：可在非商业目的下浏览、下载网站内容；未经深圳证券交易所书面许可，不得以向他人出售牟利为目的使用（含拷贝、下载、存贮、通过电子抓取系统获取、转载、复制、传播等）；行情信息/上市公司信息/市场统计信息等可能另行授权（摘录见 licenses/szse/TERMS.md）",
+        "程序化批量取数、长期缓存归档与再分发未获明文许可；需交易所书面许可（官方授权数据渠道）或由用户/许可方基于非商业目的确认范围并记录在案",
+        "Provider 尚未实现与测试；不得宣称交易所官方授权；确认前保持不启用、不抓取"
+      ],
+      "notes": "交易所网站法律声明允许非商业目的浏览/下载，但自动化采集/归档/再分发需书面许可或用户确认；2026-12-17 条款复核后保持 authorization=null、enabled=false。"
+    },
+    {
+      "id": "statcan",
+      "name": "加拿大统计局 Statistics Canada",
+      "kind": "external",
+      "category": "macro",
+      "access": "Statistics Canada WDS REST API（HTTP POST JSON；无 API Key；getDataFromVectorsAndLatestNPeriods；vectors 41690973 / 2062815）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/statcan/LICENSE.md",
+      "provider_module": "src/statcan_provider.js",
+      "provider_class": "StatcanProvider",
+      "license_confirmed_at": "2026-12-17",
+      "license_scope": "Statistics Canada Open Licence：允许使用/复制/发布/分发（须署名、不得暗示 Statistics Canada 认可）；本项目仅用于本人非商业学术研究、本地缓存/归档、不公开不再分发",
+      "capabilities": [
+        "macro"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {
+        "macro": [
+          "indicator_name",
+          "attribution"
+        ]
+      },
+      "terms_url": "https://www.statcan.gc.ca/en/reference/licence",
+      "api_url": "https://www150.statcan.gc.ca/t1/wds/rest",
+      "blockers": [],
+      "notes": "2026-12-17 新增公开开放许可源：Statistics Canada Open Licence；仅用 2 个月度序列：CPI all-items（41690973，2002=100，未季调）与失业率 15 岁及以上（2062815，%，季调）；WDS 公开 REST，无 Key；单次 POST、超时 20s、不重试、不绕过访问控制。"
+    },
+    {
+      "id": "akshare_announcement_cninfo",
+      "name": "AKShare 巨潮资讯公告备用通道（公告）",
+      "kind": "external",
+      "category": "announcement",
+      "access": "本机 Python akshare.stock_zh_a_disclosure_report_cninfo（经 AKShare 受控 bridge；巨潮资讯→公告；单只股票 + 日期窗口）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareAnnouncementCninfoProvider",
+      "priority": "backup-channel-for-akshare-announcement",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；AKShare 受控调用（stock_zh_a_disclosure_report_cninfo），遵守底层来源条款与限流",
+      "capabilities": [
+        "announcement"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "AKShare 公告备用通道（巨潮资讯公告 stock_zh_a_disclosure_report_cninfo；列：代码/简称/公告标题/公告时间/公告链接）：按单只股票 + 日期窗口（默认截至 date 的近 30 天，days 1–365 默认 30；code 默认 sh600519；category 仅支持 全部/缺省）返回 code/name/title/date/url，notice_type 为 null；与主通道（东财 stock_notice_report 按日全市场公告）覆盖口径不同，仅用于 failover（order.announcement 为 akshare → akshare_announcement_cninfo），不配置 crosscheck、不做等价声明；同属 AKShare 学术许可 licenses/akshare/LICENSE.md。"
+    },
+    {
+      "id": "akshare_topshareholders_sina",
+      "name": "AKShare 新浪十大股东备用通道（topShareholders）",
+      "kind": "external",
+      "category": "topShareholders",
+      "access": "本机 Python akshare.stock_main_stock_holder（经 AKShare 受控 bridge；新浪财经→主要股东/十大股东，按股票代码返回历史各期）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareTopShareholdersSinaProvider",
+      "priority": "backup-channel-for-akshare-topshareholders",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；AKShare 受控调用（stock_main_stock_holder），遵守底层来源条款与限流",
+      "capabilities": [
+        "topShareholders"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "AKShare 十大股东备用通道（新浪财经 stock_main_stock_holder；列：编号/股东名称/持股数量/持股比例/股本性质/截至日期/公告日期/股东说明/股东总数/平均持股数）：仅映射 holder_scope=top10_holders（十大股东），holder_nature/share_change/share_change_text/change_ratio 为 null，share_class 取股本性质；按 截至日期=report_period 过滤（未给 date 取返回数据中最新报告期）；与主通道（东财 top10_holders + top10_float_holders，含变动数据）口径不同，仅用于 failover（order.topShareholders 为 akshare → akshare_topshareholders_sina），不配置 crosscheck、不做等价声明；同属 AKShare 学术许可 licenses/akshare/LICENSE.md。"
+    },
+    {
+      "id": "akshare_lhb_sina",
+      "name": "AKShare 新浪龙虎榜备用通道（lhb）",
+      "kind": "external",
+      "category": "lhb",
+      "access": "本机 Python akshare.stock_lhb_detail_daily_sina（经 AKShare 受控 bridge；新浪财经→龙虎榜每日明细，按单日）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/akshare/LICENSE.md",
+      "provider_module": "src/akshare_provider.js",
+      "provider_class": "AKShareLhbSinaProvider",
+      "priority": "backup-channel-for-akshare-lhb",
+      "python_package": "akshare",
+      "python_version_installed": "1.20.81",
+      "license_confirmed_at": "2026-12-16",
+      "license_scope": "仅用户本人非商业学术研究使用；允许本项目本地缓存/归档；不公开、不再分发；AKShare 受控调用（stock_lhb_detail_daily_sina），遵守底层来源条款与限流",
+      "capabilities": [
+        "lhb"
+      ],
+      "planned_capabilities": [],
+      "planned_extra_fields": {},
+      "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html",
+      "blockers": [],
+      "notes": "AKShare 龙虎榜备用通道（新浪财经 stock_lhb_detail_daily_sina；列：序号/股票代码/股票名称/收盘价/对应值/成交量/成交额/指标）：按单日返回上榜个股，映射 date/code/name/reason(指标)/close 五个字段；net_buy/lhb_buy/lhb_sell/lhb_amount/market_amount/各比率/换手率/流通市值/解读/上榜后表现均为 null（对应值、成交量、成交额单位/口径不确定未映射）；与主通道（东财 stock_lhb_detail_em，按日期区间、含龙虎榜买卖额/净买额/上榜后表现）口径不同，仅用于 failover（order.lhb 为 akshare → akshare_lhb_sina），不配置 crosscheck、不做等价声明；同属 AKShare 学术许可 licenses/akshare/LICENSE.md。"
+    }
+  ]
+}

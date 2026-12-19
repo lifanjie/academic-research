@@ -1,0 +1,1783 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "学术研究数据 API",
+    "version": "0.4.0",
+    "summary": "学术研究数据的只读数据访问 API（HTTP REST + MCP）",
+    "description": "本地只读数据访问 API：数据目录、归档查询、provider 样例取数与状态检查。 已配置 synthetic（data_status=sample）、AKShare（全部 83 个能力，data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，provider 样例取数端点仍返回合成样例。AKShare 数据仅限学术研究、不可商用，不得公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB), EXR`；Eurostat 数据须注明 Eurostat 来源。 仅为学术研究数据整理，不构成投资建议。 写归档操作不在本 API 内，请使用受控的运维 CLI 或后台管理端。"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8787",
+      "description": "默认本地回环服务（仅监听回环地址）"
+    }
+  ],
+  "security": [
+    {},
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "meta",
+      "description": "健康检查、OpenAPI 与运行状态"
+    },
+    {
+      "name": "catalog",
+      "description": "数据目录（能力/字段/单位/主键）"
+    },
+    {
+      "name": "archive",
+      "description": "本地归档查询（只读）"
+    },
+    {
+      "name": "provider",
+      "description": "provider 样例取数（只读、无网络）"
+    }
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "getHealth",
+        "tags": [
+          "meta"
+        ],
+        "summary": "健康检查",
+        "description": "不需要 Bearer token。",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "服务可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "operationId": "getOpenApi",
+        "tags": [
+          "meta"
+        ],
+        "summary": "获取本 OpenAPI 规范",
+        "description": "不需要 Bearer token。",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 JSON",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/v1/catalog": {
+      "get": {
+        "operationId": "getCatalog",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "获取数据目录与记录结构",
+        "responses": {
+          "200": {
+            "description": "83 个能力的字段、单位、主键、默认参数、归档计数与记录结构",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "operationId": "getStatus",
+        "tags": [
+          "meta"
+        ],
+        "summary": "获取归档状态与完整性摘要",
+        "responses": {
+          "200": {
+            "description": "归档统计、质量摘要、日志摘要与声明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "operationId": "listSources",
+        "tags": [
+          "meta"
+        ],
+        "summary": "获取配置的数据源与覆盖摘要",
+        "description": "只读；不访问网络、不加载 Provider 代码；返回启用/待授权/排除状态、授权、能力与阻塞项。",
+        "responses": {
+          "200": {
+            "description": "数据源配置摘要与条目",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/data-dictionary": {
+      "get": {
+        "operationId": "getDataDictionary",
+        "tags": [
+          "meta"
+        ],
+        "summary": "获取机器可读数据字典",
+        "description": "只读；返回 docs/data-dictionary.json（由 src/catalog.js 与 config/data_sources.json 生成）。",
+        "responses": {
+          "200": {
+            "description": "数据字典 JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataDictionaryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/archive": {
+      "get": {
+        "operationId": "queryArchive",
+        "tags": [
+          "archive"
+        ],
+        "summary": "查询本地归档记录",
+        "description": "按能力、来源、状态、授权、关键词筛选并分页；默认 latest=true，同一 source+key 只返回最新快照。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CapabilityQuery"
+          },
+          {
+            "$ref": "#/components/parameters/SourceQuery"
+          },
+          {
+            "$ref": "#/components/parameters/DataStatusQuery"
+          },
+          {
+            "$ref": "#/components/parameters/AuthorizationQuery"
+          },
+          {
+            "$ref": "#/components/parameters/QQuery"
+          },
+          {
+            "$ref": "#/components/parameters/LatestQuery"
+          },
+          {
+            "$ref": "#/components/parameters/OrderQuery"
+          },
+          {
+            "$ref": "#/components/parameters/LimitQuery"
+          },
+          {
+            "$ref": "#/components/parameters/OffsetQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "归档查询结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/archive/{capability}": {
+      "get": {
+        "operationId": "queryArchiveByCapability",
+        "tags": [
+          "archive"
+        ],
+        "summary": "按能力查询本地归档记录",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CapabilityPath"
+          },
+          {
+            "$ref": "#/components/parameters/SourceQuery"
+          },
+          {
+            "$ref": "#/components/parameters/DataStatusQuery"
+          },
+          {
+            "$ref": "#/components/parameters/AuthorizationQuery"
+          },
+          {
+            "$ref": "#/components/parameters/QQuery"
+          },
+          {
+            "$ref": "#/components/parameters/LatestQuery"
+          },
+          {
+            "$ref": "#/components/parameters/OrderQuery"
+          },
+          {
+            "$ref": "#/components/parameters/LimitQuery"
+          },
+          {
+            "$ref": "#/components/parameters/OffsetQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "归档查询结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/provider/{capability}": {
+      "get": {
+        "operationId": "fetchProviderData",
+        "tags": [
+          "provider"
+        ],
+        "summary": "调用 provider 取数（当前仅 synthetic）",
+        "description": "按能力传递参数，直接调用当前合规 provider；不访问外部网络，仅返回合成样例。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CapabilityPath"
+          },
+          {
+            "$ref": "#/components/parameters/CodeQuery"
+          },
+          {
+            "$ref": "#/components/parameters/ProviderLimitQuery"
+          },
+          {
+            "$ref": "#/components/parameters/PeriodQuery"
+          },
+          {
+            "$ref": "#/components/parameters/CountQuery"
+          },
+          {
+            "$ref": "#/components/parameters/CategoryQuery"
+          },
+          {
+            "$ref": "#/components/parameters/DateQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "provider 统一响应信封",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "可选。仅当服务启动时配置了 token（ACADEMIC_DATA_API_TOKEN 或 --token）才需要；格式为 Authorization: Bearer <token>。"
+      }
+    },
+    "parameters": {
+      "CapabilityPath": {
+        "name": "capability",
+        "in": "path",
+        "required": true,
+        "description": "数据能力标识",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "quote",
+            "kline",
+            "hot",
+            "finance",
+            "sector",
+            "fundFlow",
+            "lhb",
+            "news",
+            "macro",
+            "tradeCalendar",
+            "technical",
+            "shareholderCount",
+            "topShareholders",
+            "dividend",
+            "suspension",
+            "indexConstituent",
+            "buyback",
+            "blockTrade",
+            "limitUp",
+            "brokenBoard",
+            "restrictedRelease",
+            "ipoReview",
+            "lhbAgency",
+            "lhbActiveSeats",
+            "lhbSeats",
+            "lhbSeatRank",
+            "researchReport",
+            "chinaBondYield",
+            "chinaUsYield",
+            "lhbStockStats",
+            "lhbTraderStats",
+            "announcement",
+            "limitDown",
+            "strongPool",
+            "previousLimitUp",
+            "companyProfile",
+            "businessComposition",
+            "etfSpot",
+            "convertibleBond",
+            "convertibleBondTerms",
+            "shareCapital",
+            "valuation",
+            "controllerHoldings",
+            "aShareSpot",
+            "conceptSummary",
+            "boardIndex",
+            "earningsForecast",
+            "disclosureSchedule",
+            "earningsExpress",
+            "earningsReport",
+            "equityPledge",
+            "equityPledgeDetail",
+            "managementHoldings",
+            "managementHoldingsBse",
+            "managementHoldingsThs",
+            "institutionalResearch",
+            "institutionalResearchDetail",
+            "marginTrading",
+            "marginSummary",
+            "northboundFlow",
+            "southboundFlow",
+            "northboundHoldings",
+            "northboundHoldingsDetail",
+            "etfShares",
+            "indexWeights",
+            "indexMembership",
+            "newIpo",
+            "southboundStockStats",
+            "marketActivity",
+            "highLowStats",
+            "marketValuation",
+            "marketPb",
+            "indexPe",
+            "indexPb",
+            "marketDividendYield",
+            "institutionRatings",
+            "profitForecast",
+            "profitForecastNet",
+            "esgRating",
+            "fundHoldings",
+            "fundHoldingsDetail",
+            "buffettIndex",
+            "equityBondSpread",
+            "indexList",
+            "etfKlineHistory",
+            "minute",
+            "sectorList",
+            "flash",
+            "search",
+            "stockList",
+            "industryPe",
+            "financeSheet"
+          ]
+        }
+      },
+      "CapabilityQuery": {
+        "name": "capability",
+        "in": "query",
+        "required": false,
+        "description": "只查询某个能力；缺省返回全部能力",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "quote",
+            "kline",
+            "hot",
+            "finance",
+            "sector",
+            "fundFlow",
+            "lhb",
+            "news",
+            "macro",
+            "tradeCalendar",
+            "technical",
+            "shareholderCount",
+            "topShareholders",
+            "dividend",
+            "suspension",
+            "indexConstituent",
+            "buyback",
+            "blockTrade",
+            "limitUp",
+            "brokenBoard",
+            "restrictedRelease",
+            "ipoReview",
+            "lhbAgency",
+            "lhbActiveSeats",
+            "lhbSeats",
+            "lhbSeatRank",
+            "researchReport",
+            "chinaBondYield",
+            "chinaUsYield",
+            "lhbStockStats",
+            "lhbTraderStats",
+            "announcement",
+            "limitDown",
+            "strongPool",
+            "previousLimitUp",
+            "companyProfile",
+            "businessComposition",
+            "etfSpot",
+            "convertibleBond",
+            "convertibleBondTerms",
+            "shareCapital",
+            "valuation",
+            "controllerHoldings",
+            "aShareSpot",
+            "conceptSummary",
+            "boardIndex",
+            "earningsForecast",
+            "disclosureSchedule",
+            "earningsExpress",
+            "earningsReport",
+            "equityPledge",
+            "equityPledgeDetail",
+            "managementHoldings",
+            "managementHoldingsBse",
+            "managementHoldingsThs",
+            "institutionalResearch",
+            "institutionalResearchDetail",
+            "marginTrading",
+            "marginSummary",
+            "northboundFlow",
+            "southboundFlow",
+            "northboundHoldings",
+            "northboundHoldingsDetail",
+            "etfShares",
+            "indexWeights",
+            "indexMembership",
+            "newIpo",
+            "southboundStockStats",
+            "marketActivity",
+            "highLowStats",
+            "marketValuation",
+            "marketPb",
+            "indexPe",
+            "indexPb",
+            "marketDividendYield",
+            "institutionRatings",
+            "profitForecast",
+            "profitForecastNet",
+            "esgRating",
+            "fundHoldings",
+            "fundHoldingsDetail",
+            "buffettIndex",
+            "equityBondSpread",
+            "indexList",
+            "etfKlineHistory",
+            "minute",
+            "sectorList",
+            "flash",
+            "search",
+            "stockList",
+            "industryPe",
+            "financeSheet"
+          ]
+        }
+      },
+      "SourceQuery": {
+        "name": "source",
+        "in": "query",
+        "required": false,
+        "description": "按来源过滤（如 synthetic）",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "DataStatusQuery": {
+        "name": "data_status",
+        "in": "query",
+        "required": false,
+        "description": "按 data_status 过滤（当前为 sample）",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "AuthorizationQuery": {
+        "name": "authorization",
+        "in": "query",
+        "required": false,
+        "description": "按授权类型过滤",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "synthetic",
+            "open-licensed"
+          ]
+        }
+      },
+      "QQuery": {
+        "name": "q",
+        "in": "query",
+        "required": false,
+        "description": "关键词，匹配 key / source / batch_id / 授权 / data_status / value JSON",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "LatestQuery": {
+        "name": "latest",
+        "in": "query",
+        "required": false,
+        "description": "true（默认）：同一 source+key 只返回最新快照；false：返回全部追加快照",
+        "schema": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "OrderQuery": {
+        "name": "order",
+        "in": "query",
+        "required": false,
+        "description": "按 archived_at 排序，默认 desc（最新在前）",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ],
+          "default": "desc"
+        }
+      },
+      "LimitQuery": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "返回条数，默认 100，最大 500",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 100
+        }
+      },
+      "OffsetQuery": {
+        "name": "offset",
+        "in": "query",
+        "required": false,
+        "description": "偏移量，默认 0",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      "CodeQuery": {
+        "name": "code",
+        "in": "query",
+        "required": false,
+        "description": "股票代码（带市场前缀或 6 位），quote/kline/finance/fundFlow 使用；默认 sh600519",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "ProviderLimitQuery": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "返回行数上限；provider 会按能力校验范围（quote ≤30，news ≤50 等）",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "PeriodQuery": {
+        "name": "period",
+        "in": "query",
+        "required": false,
+        "description": "kline 周期",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month"
+          ],
+          "default": "day"
+        }
+      },
+      "CountQuery": {
+        "name": "count",
+        "in": "query",
+        "required": false,
+        "description": "kline 返回条数（1–100）",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "CategoryQuery": {
+        "name": "category",
+        "in": "query",
+        "required": false,
+        "description": "hot 榜单类型",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "stock",
+            "article",
+            "sector"
+          ],
+          "default": "stock"
+        }
+      },
+      "DateQuery": {
+        "name": "date",
+        "in": "query",
+        "required": false,
+        "description": "lhb 上榜日期（YYYY-MM-DD）",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "参数错误",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "未授权（仅在服务启用 token 时）",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "接口不存在，或路径中的 capability 不存在",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "方法不允许（本 API 只读，仅支持 GET）",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "服务内部错误或归档不可用",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "BadGateway": {
+        "description": "provider 调用失败且并非客户端参数错误",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "ok",
+          "error"
+        ],
+        "properties": {
+          "ok": {
+            "const": false
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      },
+      "Record": {
+        "type": "object",
+        "required": [
+          "capability",
+          "key",
+          "source",
+          "authorization",
+          "data_status",
+          "archived_at",
+          "value"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "description": "归档记录结构版本；当前新写入为 2，历史 legacy 记录可能缺省"
+          },
+          "capability": {
+            "type": "string",
+            "enum": [
+              "quote",
+              "kline",
+              "hot",
+              "finance",
+              "sector",
+              "fundFlow",
+              "lhb",
+              "news",
+              "macro",
+              "tradeCalendar",
+              "technical",
+              "shareholderCount",
+              "topShareholders",
+              "dividend",
+              "suspension",
+              "indexConstituent",
+              "buyback",
+              "blockTrade",
+              "limitUp",
+              "brokenBoard",
+              "restrictedRelease",
+              "ipoReview",
+              "lhbAgency",
+              "lhbActiveSeats",
+              "lhbSeats",
+              "lhbSeatRank",
+              "researchReport",
+              "chinaBondYield",
+              "chinaUsYield",
+              "lhbStockStats",
+              "lhbTraderStats",
+              "announcement",
+              "limitDown",
+              "strongPool",
+              "previousLimitUp",
+              "companyProfile",
+              "businessComposition",
+              "etfSpot",
+              "convertibleBond",
+              "convertibleBondTerms",
+              "shareCapital",
+              "valuation",
+              "controllerHoldings",
+              "aShareSpot",
+              "conceptSummary",
+              "boardIndex",
+              "earningsForecast",
+              "disclosureSchedule",
+              "earningsExpress",
+              "earningsReport",
+              "equityPledge",
+              "equityPledgeDetail",
+              "managementHoldings",
+              "managementHoldingsBse",
+              "managementHoldingsThs",
+              "institutionalResearch",
+              "institutionalResearchDetail",
+              "marginTrading",
+              "marginSummary",
+              "northboundFlow",
+              "southboundFlow",
+              "northboundHoldings",
+              "northboundHoldingsDetail",
+              "etfShares",
+              "indexWeights",
+              "indexMembership",
+              "newIpo",
+              "southboundStockStats",
+              "marketActivity",
+              "highLowStats",
+              "marketValuation",
+              "marketPb",
+              "indexPe",
+              "indexPb",
+              "marketDividendYield",
+              "institutionRatings",
+              "profitForecast",
+              "profitForecastNet",
+              "esgRating",
+              "fundHoldings",
+              "fundHoldingsDetail",
+              "buffettIndex",
+              "equityBondSpread",
+              "indexList",
+              "etfKlineHistory",
+              "minute",
+              "sectorList",
+              "flash",
+              "search",
+              "stockList",
+              "industryPe",
+              "financeSheet"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "description": "能力内业务主键"
+          },
+          "source": {
+            "type": "string",
+            "description": "来源 provider 名称"
+          },
+          "authorization": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "open-licensed"
+            ]
+          },
+          "authorization_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "open-licensed 的许可文件相对路径；synthetic 为 null；历史记录可能缺省"
+          },
+          "data_status": {
+            "type": "string",
+            "examples": [
+              "sample",
+              "open-licensed"
+            ],
+            "description": "数据状态；当前归档为 sample"
+          },
+          "archived_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "归档时间（UTC ISO 8601）"
+          },
+          "batch_id": {
+            "type": "string",
+            "description": "同一次聚合的批次标识（v2 新写入）"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "取数参数（v2 新写入）"
+          },
+          "value": {
+            "description": "归一化数据行；字段与单位见能力目录"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ArchiveMeta": {
+        "type": "object",
+        "required": [
+          "record_schema_version",
+          "data_status",
+          "generated_at",
+          "disclaimer"
+        ],
+        "properties": {
+          "record_schema_version": {
+            "type": "integer",
+            "const": 2
+          },
+          "data_status": {
+            "type": "string",
+            "enum": [
+              "sample",
+              "open-licensed",
+              "mixed",
+              "none"
+            ]
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disclaimer": {
+            "type": "string"
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "service",
+          "api_version",
+          "version"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "service": {
+            "type": "string"
+          },
+          "api_version": {
+            "const": "v1"
+          },
+          "version": {
+            "type": "string"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "capabilities": {
+            "type": "integer"
+          },
+          "links": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "disclaimer": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "record_schema",
+          "provider",
+          "capabilities",
+          "disclaimer"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "api_version": {
+            "const": "v1"
+          },
+          "record_schema": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "const": 2
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "provider": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "label",
+                "description",
+                "fields",
+                "key",
+                "defaultParams"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "quote",
+                    "kline",
+                    "hot",
+                    "finance",
+                    "sector",
+                    "fundFlow",
+                    "lhb",
+                    "news",
+                    "macro",
+                    "tradeCalendar",
+                    "technical",
+                    "shareholderCount",
+                    "topShareholders",
+                    "dividend",
+                    "suspension",
+                    "indexConstituent",
+                    "buyback",
+                    "blockTrade",
+                    "limitUp",
+                    "brokenBoard",
+                    "restrictedRelease",
+                    "ipoReview",
+                    "lhbAgency",
+                    "lhbActiveSeats",
+                    "lhbSeats",
+                    "lhbSeatRank",
+                    "researchReport",
+                    "chinaBondYield",
+                    "chinaUsYield",
+                    "lhbStockStats",
+                    "lhbTraderStats",
+                    "announcement",
+                    "limitDown",
+                    "strongPool",
+                    "previousLimitUp",
+                    "companyProfile",
+                    "businessComposition",
+                    "etfSpot",
+                    "convertibleBond",
+                    "convertibleBondTerms",
+                    "shareCapital",
+                    "valuation",
+                    "controllerHoldings",
+                    "aShareSpot",
+                    "conceptSummary",
+                    "boardIndex",
+                    "earningsForecast",
+                    "disclosureSchedule",
+                    "earningsExpress",
+                    "earningsReport",
+                    "equityPledge",
+                    "equityPledgeDetail",
+                    "managementHoldings",
+                    "managementHoldingsBse",
+                    "managementHoldingsThs",
+                    "institutionalResearch",
+                    "institutionalResearchDetail",
+                    "marginTrading",
+                    "marginSummary",
+                    "northboundFlow",
+                    "southboundFlow",
+                    "northboundHoldings",
+                    "northboundHoldingsDetail",
+                    "etfShares",
+                    "indexWeights",
+                    "indexMembership",
+                    "newIpo",
+                    "southboundStockStats",
+                    "marketActivity",
+                    "highLowStats",
+                    "marketValuation",
+                    "marketPb",
+                    "indexPe",
+                    "indexPb",
+                    "marketDividendYield",
+                    "institutionRatings",
+                    "profitForecast",
+                    "profitForecastNet",
+                    "esgRating",
+                    "fundHoldings",
+                    "fundHoldingsDetail",
+                    "buffettIndex",
+                    "equityBondSpread",
+                    "indexList",
+                    "etfKlineHistory",
+                    "minute",
+                    "sectorList",
+                    "flash",
+                    "search",
+                    "stockList",
+                    "industryPe",
+                    "financeSheet"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "variants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "key": {
+                  "type": "string"
+                },
+                "key_description": {
+                  "type": "string"
+                },
+                "defaultParams": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "partition": {
+                  "type": "string"
+                },
+                "archive": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "authorization": {
+                  "type": "string"
+                },
+                "data_status": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "disclaimer": {
+            "type": "string"
+          }
+        }
+      },
+      "ArchiveResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "api_version",
+          "filters",
+          "total",
+          "total_all",
+          "offset",
+          "limit",
+          "returned",
+          "items",
+          "facets",
+          "meta"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "api_version": {
+            "const": "v1"
+          },
+          "capability": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "quote",
+              "kline",
+              "hot",
+              "finance",
+              "sector",
+              "fundFlow",
+              "lhb",
+              "news",
+              "macro",
+              "tradeCalendar",
+              "technical",
+              "shareholderCount",
+              "topShareholders",
+              "dividend",
+              "suspension",
+              "indexConstituent",
+              "buyback",
+              "blockTrade",
+              "limitUp",
+              "brokenBoard",
+              "restrictedRelease",
+              "ipoReview",
+              "lhbAgency",
+              "lhbActiveSeats",
+              "lhbSeats",
+              "lhbSeatRank",
+              "researchReport",
+              "chinaBondYield",
+              "chinaUsYield",
+              "lhbStockStats",
+              "lhbTraderStats",
+              "announcement",
+              "limitDown",
+              "strongPool",
+              "previousLimitUp",
+              "companyProfile",
+              "businessComposition",
+              "etfSpot",
+              "convertibleBond",
+              "convertibleBondTerms",
+              "shareCapital",
+              "valuation",
+              "controllerHoldings",
+              "aShareSpot",
+              "conceptSummary",
+              "boardIndex",
+              "earningsForecast",
+              "disclosureSchedule",
+              "earningsExpress",
+              "earningsReport",
+              "equityPledge",
+              "equityPledgeDetail",
+              "managementHoldings",
+              "managementHoldingsBse",
+              "managementHoldingsThs",
+              "institutionalResearch",
+              "institutionalResearchDetail",
+              "marginTrading",
+              "marginSummary",
+              "northboundFlow",
+              "southboundFlow",
+              "northboundHoldings",
+              "northboundHoldingsDetail",
+              "etfShares",
+              "indexWeights",
+              "indexMembership",
+              "newIpo",
+              "southboundStockStats",
+              "marketActivity",
+              "highLowStats",
+              "marketValuation",
+              "marketPb",
+              "indexPe",
+              "indexPb",
+              "marketDividendYield",
+              "institutionRatings",
+              "profitForecast",
+              "profitForecastNet",
+              "esgRating",
+              "fundHoldings",
+              "fundHoldingsDetail",
+              "buffettIndex",
+              "equityBondSpread",
+              "indexList",
+              "etfKlineHistory",
+              "minute",
+              "sectorList",
+              "flash",
+              "search",
+              "stockList",
+              "industryPe",
+              "financeSheet",
+              null
+            ]
+          },
+          "filters": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "data_status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "authorization": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "q": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "latest": {
+                "type": "boolean"
+              },
+              "order": {
+                "type": "string",
+                "enum": [
+                  "asc",
+                  "desc"
+                ]
+              }
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "过滤（及 latest 去重）后的总条数"
+          },
+          "total_all": {
+            "type": "integer",
+            "description": "能力范围内过滤前的条数"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Record"
+            }
+          },
+          "facets": {
+            "type": "object",
+            "properties": {
+              "sources": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              "data_statuses": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              "authorizations": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "archive": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "manifest 统计（供核验）"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ArchiveMeta"
+          }
+        }
+      },
+      "ProviderResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "api_version",
+          "capability",
+          "params",
+          "provider",
+          "source",
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "api_version": {
+            "const": "v1"
+          },
+          "capability": {
+            "type": "string",
+            "enum": [
+              "quote",
+              "kline",
+              "hot",
+              "finance",
+              "sector",
+              "fundFlow",
+              "lhb",
+              "news",
+              "macro",
+              "tradeCalendar",
+              "technical",
+              "shareholderCount",
+              "topShareholders",
+              "dividend",
+              "suspension",
+              "indexConstituent",
+              "buyback",
+              "blockTrade",
+              "limitUp",
+              "brokenBoard",
+              "restrictedRelease",
+              "ipoReview",
+              "lhbAgency",
+              "lhbActiveSeats",
+              "lhbSeats",
+              "lhbSeatRank",
+              "researchReport",
+              "chinaBondYield",
+              "chinaUsYield",
+              "lhbStockStats",
+              "lhbTraderStats",
+              "announcement",
+              "limitDown",
+              "strongPool",
+              "previousLimitUp",
+              "companyProfile",
+              "businessComposition",
+              "etfSpot",
+              "convertibleBond",
+              "convertibleBondTerms",
+              "shareCapital",
+              "valuation",
+              "controllerHoldings",
+              "aShareSpot",
+              "conceptSummary",
+              "boardIndex",
+              "earningsForecast",
+              "disclosureSchedule",
+              "earningsExpress",
+              "earningsReport",
+              "equityPledge",
+              "equityPledgeDetail",
+              "managementHoldings",
+              "managementHoldingsBse",
+              "managementHoldingsThs",
+              "institutionalResearch",
+              "institutionalResearchDetail",
+              "marginTrading",
+              "marginSummary",
+              "northboundFlow",
+              "southboundFlow",
+              "northboundHoldings",
+              "northboundHoldingsDetail",
+              "etfShares",
+              "indexWeights",
+              "indexMembership",
+              "newIpo",
+              "southboundStockStats",
+              "marketActivity",
+              "highLowStats",
+              "marketValuation",
+              "marketPb",
+              "indexPe",
+              "indexPb",
+              "marketDividendYield",
+              "institutionRatings",
+              "profitForecast",
+              "profitForecastNet",
+              "esgRating",
+              "fundHoldings",
+              "fundHoldingsDetail",
+              "buffettIndex",
+              "equityBondSpread",
+              "indexList",
+              "etfKlineHistory",
+              "minute",
+              "sectorList",
+              "flash",
+              "search",
+              "stockList",
+              "industryPe",
+              "financeSheet"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "provider": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "source": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "StatusResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "api_version",
+          "archive",
+          "quality",
+          "logs",
+          "disclaimer"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "api_version": {
+            "const": "v1"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "project": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "archive": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "quality": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "logs": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "disclaimer": {
+            "type": "string"
+          }
+        }
+      },
+      "SourcesResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "api_version",
+          "generated_at",
+          "summary",
+          "sources",
+          "disclaimer"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "api_version": {
+            "const": "v1"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "summary": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "disclaimer": {
+            "type": "string"
+          }
+        }
+      },
+      "DataDictionaryResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "api_version",
+          "generated_at",
+          "dictionary",
+          "disclaimer"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "api_version": {
+            "const": "v1"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dictionary": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "disclaimer": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

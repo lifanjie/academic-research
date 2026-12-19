@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>学术研究数据后台</title>
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div id="login-view" class="login-wrap">
+    <form id="login-form" class="card login-card" novalidate>
+      <div class="brand"><span class="brand-mark">A</span><span>学术研究数据后台</span></div>
+      <p class="muted">仅限本地学术研究数据管理登录。</p>
+      <div class="field">
+        <label for="login-password">管理密码</label>
+        <input id="login-password" type="password" autocomplete="current-password" required placeholder="输入管理密码">
+      </div>
+      <button class="btn btn-primary" type="submit" id="login-submit">登录</button>
+      <p id="login-status" class="status" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">A</span><span>学术研究数据后台</span></div>
+      <nav class="tabs" role="tablist" aria-label="管理模块">
+        <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="overview">数据总览</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="catalog">数据目录</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="archive">归档数据</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="quality">数据质量</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="docs">接口文档</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="sources">数据源与聚合</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="logs">日志</button>
+      </nav>
+      <button class="btn btn-ghost btn-sm" type="button" id="logout-btn">退出登录</button>
+    </header>
+
+    <div class="banner" role="note">
+      <strong>学术研究数据</strong> · 仅为学术研究数据整理，不构成投资建议；归档可能包含合成样例与开放许可来源（如 AKShare），请以记录字段为准，不代表真实行情或投资建议。
+    </div>
+
+    <main class="container">
+      <section id="tab-overview" class="tab-panel" role="tabpanel">
+        <div class="section-head">
+          <div>
+            <h1>数据总览</h1>
+            <p class="muted">归档规模、完整性检查摘要与最近一次聚合/管理/调用操作。</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="refresh-overview">刷新</button>
+        </div>
+        <div id="overview-alert" class="alert" role="status"></div>
+        <div id="overview-empty-actions" class="toolbar" hidden>
+          <button class="btn btn-primary btn-sm" type="button" id="goto-sources">去「数据源与聚合」执行聚合</button>
+          <span class="muted">或运行 node tools/academic_data_ops.js aggregate all（会追加归档）</span>
+        </div>
+        <div class="stat-grid" id="overview-stats"></div>
+        <div class="split-grid">
+          <section class="card">
+            <h2>数据流与职责</h2>
+            <ol class="flow">
+              <li><strong>数据源</strong><span>仅接受合成样例与开放许可两类来源；合规校验由数据源服务执行。</span></li>
+              <li><strong>聚合</strong><span>聚合器按能力主键对齐多源；冲突显式列出，不静默覆盖。</span></li>
+              <li><strong>归档</strong><span>本地归档把记录写为 JSONL 并维护归档清单（manifest）；记录带来源、授权、批次与取数参数。</span></li>
+              <li><strong>核验</strong><span>完整性检查覆盖归档清单与 JSONL 一致性、字段契约、授权引用与重复快照。</span></li>
+            </ol>
+          </section>
+          <section class="card">
+            <h2>最近活动</h2>
+            <div class="table-wrap card-table">
+              <table>
+                <thead><tr><th>时间</th><th>类型</th><th>动作</th><th>对象</th><th>说明</th></tr></thead>
+                <tbody id="overview-recent"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        <p class="notice" id="overview-disclaimer"></p>
+      </section>
+
+      <section id="tab-catalog" class="tab-panel" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>数据目录</h1>
+            <p class="muted">能力字典与归档记录结构：字段、单位、主键、默认参数与当前归档规模。</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="refresh-catalog">刷新</button>
+        </div>
+        <p class="notice" id="catalog-summary"></p>
+        <div id="catalog-list" class="cap-grid"></div>
+        <h2>归档记录结构</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+            <tbody id="record-schema-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-archive" class="tab-panel" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>归档数据（本地 JSONL）</h1>
+            <p class="muted" id="archive-summary">读取中…</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="refresh-archive">刷新</button>
+        </div>
+        <div class="toolbar">
+          <label>能力
+            <select id="archive-capability"><option value="">全部</option></select>
+          </label>
+          <label>来源
+            <select id="archive-source"><option value="">全部</option></select>
+          </label>
+          <label>数据状态
+            <select id="archive-status"><option value="">全部</option></select>
+          </label>
+          <label>关键词
+            <input id="archive-q" type="search" placeholder="key / source / 批次 / 值">
+          </label>
+          <button class="btn btn-primary btn-sm" type="button" id="filter-archive">筛选</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="reset-archive">重置</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+          <thead><tr><th>归档时间</th><th>能力</th><th>主键</th><th>来源</th><th>授权</th><th>批次</th><th>数据状态</th><th>值（原始 JSON）</th></tr></thead>
+            <tbody id="archive-body"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button class="btn btn-ghost btn-sm" type="button" id="archive-prev">上一页</button>
+          <span class="muted" id="archive-page">-</span>
+          <button class="btn btn-ghost btn-sm" type="button" id="archive-next">下一页</button>
+        </div>
+      </section>
+
+      <section id="tab-quality" class="tab-panel" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>数据质量与完整性</h1>
+            <p class="muted">与运维 CLI 的 check 同源：manifest/JSONL 一致性、来源合规、字段契约与授权引用。</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="refresh-quality">刷新</button>
+        </div>
+        <div class="stat-grid" id="quality-summary"></div>
+        <div id="quality-alert" class="alert" role="status"></div>
+        <h2>校验问题</h2>
+        <div id="quality-issues" class="issue-list"></div>
+        <h2>归档一致性（按能力）</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>能力</th><th>manifest 声明</th><th>实际解析</th><th>文件</th><th>重复快照</th><th>历史结构</th><th>结构 v2</th><th>来源</th><th>授权</th></tr></thead>
+            <tbody id="quality-archive-body"></tbody>
+          </table>
+        </div>
+      <h2>数据源能力契约</h2>
+        <div class="table-wrap">
+          <table>
+          <thead><tr><th>能力</th><th>状态</th><th>行数</th><th>数据状态</th><th>字段契约</th><th>说明</th></tr></thead>
+            <tbody id="quality-provider-body"></tbody>
+          </table>
+        </div>
+        <h2>日志可解析性</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>日志</th><th>存在</th><th>条目</th><th>非法行</th><th>最后时间</th></tr></thead>
+            <tbody id="quality-log-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-docs" class="tab-panel" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>接口文档</h1>
+      <p class="muted">提供给其他系统调用与查阅：只读 HTTP 接口与 MCP 工具，分开展示；当前启用合成样例与多个开放许可来源（AKShare 全部 83 个能力，以及 BaoStock、World Bank、BIS、ECB、Eurostat 等）。</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="refresh-docs">刷新</button>
+        </div>
+        <div class="alert ok" id="docs-meta"></div>
+        <div class="subtab-bar" role="tablist" aria-label="接口文档类型">
+          <button class="subtab-btn active" type="button" role="tab" aria-selected="true" data-doc-tab="http" id="docs-tab-http">HTTP 接口</button>
+          <button class="subtab-btn" type="button" role="tab" aria-selected="false" data-doc-tab="mcp" id="docs-tab-mcp">MCP 接口</button>
+        </div>
+
+        <div id="docs-http-panel" class="doc-panel">
+          <div class="notice" id="docs-http-summary"></div>
+          <div class="toolbar">
+            <a class="btn btn-ghost btn-sm" id="docs-openapi-link" href="/api/docs/openapi.json" target="_blank" rel="noopener">打开 OpenAPI JSON</a>
+          </div>
+          <h2>HTTP 端点</h2>
+          <div id="docs-http-endpoints" class="doc-grid"></div>
+          <h2>HTTP 原始文档（http-api.md）</h2>
+          <pre id="docs-http-raw" class="doc-raw">加载中…</pre>
+        </div>
+
+        <div id="docs-mcp-panel" class="doc-panel" hidden>
+          <div class="notice" id="docs-mcp-summary"></div>
+          <h2>MCP 工具</h2>
+          <div id="docs-mcp-tools" class="doc-grid"></div>
+          <h2>MCP 接入配置</h2>
+          <div id="docs-mcp-transports" class="cap-grid"></div>
+          <h2>MCP 原始文档（mcp.md）</h2>
+          <pre id="docs-mcp-raw" class="doc-raw">加载中…</pre>
+        </div>
+
+        <h2>更多文档</h2>
+        <div id="docs-files" class="toolbar"></div>
+        <pre id="docs-other-raw" class="doc-raw" hidden></pre>
+        <p class="notice" id="docs-disclaimer"></p>
+      </section>
+
+      <section id="tab-sources" class="tab-panel" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>数据源与聚合</h1>
+            <p class="muted">仅支持合成样例 / 开放许可数据；不访问外部未授权源，不含会员管理。</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="refresh-sources">刷新</button>
+        </div>
+        <h2>数据源列表</h2>
+        <p class="notice" id="open-licensed-note"></p>
+        <div class="table-wrap">
+          <table>
+          <thead><tr><th>名称</th><th>授权类型</th><th>状态</th><th>数据状态</th><th>能力</th><th>说明</th></tr></thead>
+            <tbody id="provider-body"></tbody>
+          </table>
+        </div>
+
+        <h2>外部数据源与授权状态</h2>
+        <p class="notice" id="source-registry-summary"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>来源</th><th>类型</th><th>状态</th><th>授权 / 许可文件</th><th>计划能力</th><th>阻塞项 / 说明</th></tr></thead>
+            <tbody id="source-registry-body"></tbody>
+          </table>
+        </div>
+
+        <h2>多源容灾与交叉校验</h2>
+        <p class="notice" id="resilience-summary"></p>
+          <p class="notice">按多源策略配置：自动切换顺序（order，主源失败才切换）、交叉校验候选源（crosscheck）、等价指标投影（equivalents，仅用于交叉校验、不改写归档行）、对齐键字段（key_fields）；仅「已加载」的数据源会被调用，合成样例不计入备份。</p>
+        <div class="table-wrap">
+          <table>
+          <thead><tr><th>能力</th><th>自动切换顺序（候选 · 已加载）</th><th>交叉校验源（候选 · 已加载）</th><th>比较字段</th><th>等价指标组</th><th>容灾状态</th></tr></thead>
+            <tbody id="resilience-body"></tbody>
+          </table>
+        </div>
+
+        <h2>最近多源健康巡检</h2>
+        <p class="notice" id="healthcheck-summary"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>能力</th><th>状态</th><th>可用源</th><th>重叠主键</th><th>匹配主键</th><th>比较字段</th><th>差异数</th><th>字段过滤</th></tr></thead>
+            <tbody id="healthcheck-body"></tbody>
+          </table>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-ghost btn-sm" type="button" id="run-healthcheck">运行多源健康巡检（只读）</button>
+          <span id="healthcheck-status" class="muted"></span>
+        </div>
+          <p class="notice">巡检只读、不写归档；会按策略向外部开放许可源发起小流量请求（遵守底层限流），较慢（通常约 1–2 分钟，上游超时会更久；实测 1.3–4.6 分钟）。结果另存快照 reports/healthcheck-*.json；若多源校验中部分候选源失败，结果会显式标出「部分源失败」与「失败源」。可用 `node tools/academic_data_ops.js healthcheck --write --json` 手动巡检，或由已配置的定时计划任务每日自动执行。</p>
+
+        <h2>能力清单</h2>
+        <div class="table-wrap">
+          <table>
+          <thead><tr><th>能力标识</th><th>名称</th><th>域</th><th>提供方</th><th>状态</th><th>归档记录数</th></tr></thead>
+            <tbody id="capability-body"></tbody>
+          </table>
+        </div>
+
+        <h2>聚合数据来源</h2>
+        <p class="notice">按能力 × 来源汇总归档记录；“独立 key”为同一 source+key 去重后的最新快照数，记录数包含全部快照。</p>
+        <p class="notice" id="archive-coverage-summary"></p>
+        <div class="table-wrap">
+          <table>
+          <thead><tr><th>能力</th><th>来源</th><th>授权</th><th>记录数</th><th>独立主键数</th><th>数据状态</th><th>最近归档</th><th>结构版本</th></tr></thead>
+            <tbody id="source-breakdown-body"></tbody>
+          </table>
+        </div>
+
+        <h2>最近聚合批次</h2>
+        <p class="notice">来自聚合日志的批次、来源明细、冲突与归档文件；旧日志可能仅有来源名称。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>时间</th><th>能力</th><th>批次</th><th>模式</th><th>记录数</th><th>来源明细 / 尝试</th><th>冲突</th><th>文件</th></tr></thead>
+            <tbody id="recent-batches-body"></tbody>
+          </table>
+        </div>
+
+        <h2>执行聚合（写入归档）</h2>
+          <p class="notice">聚合会通过聚合器追加合规记录（合成样例与已启用的开放许可来源，如 AKShare）、更新归档清单并写聚合日志；AKShare 数据仅限学术研究，不代表真实行情或投资建议。</p>
+        <div class="toolbar">
+          <label>聚合能力
+          <select id="agg-capability"><option value="all">全部能力</option></select>
+          </label>
+          <label class="inline-check"><input type="checkbox" id="agg-failover"> 多源自动切换（按 order 顺序，主源失败才切换）</label>
+          <button class="btn btn-primary btn-sm" type="button" id="run-aggregate">执行合规聚合 → 归档到本地</button>
+          <span id="agg-status" class="muted"></span>
+        </div>
+      </section>
+
+      <section id="tab-logs" class="tab-panel" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>日志</h1>
+            <p class="muted">聚合操作日志、管理端审计日志与数据 API/MCP 调用日志。</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="refresh-logs">刷新</button>
+        </div>
+        <div class="toolbar">
+          <label>类型
+            <select id="log-kind">
+              <option value="">全部</option>
+              <option value="aggregation">聚合</option>
+              <option value="admin">管理端</option>
+              <option value="api_call">调用（API/MCP）</option>
+            </select>
+          </label>
+          <span class="muted" id="log-summary"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>时间</th><th>类型</th><th>动作</th><th>对象</th><th>说明</th></tr></thead>
+            <tbody id="log-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="admin.js" defer></script>
+</body>
+</html>

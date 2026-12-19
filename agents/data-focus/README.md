@@ -1,0 +1,111 @@
+# 数据聚焦 agent preset（data-focus）
+
+一个 DSH agent preset：把「数据聚焦」学术研究数据项目变成可执行的运维循环——先做只读体检，再在合规边界内完成取数/聚合/归档/代码改进，最后用命令与证据汇报。
+
+## 组成
+
+| 文件 | 说明 |
+|---|---|
+| `package.json` | bundle manifest（`dsh.bundle.patch` 指向 `cordis.patch.yml`，包名 `@local/dsh-data-focus`） |
+| `cordis.patch.yml` | preset 声明：id `data-focus`、显示名「数据聚焦」、persona、工具与项目 skill 目录 |
+| `../../AGENTS.md` | 项目运行手册，agent 每次开工自动读取 |
+| `../../.dsh/skills/academic-data-focus/SKILL.md` | 详细操作手册（skill `academic-data-focus`） |
+| `../../tools/academic_data_ops.js` | 运维 CLI：`status` / `check` / `catalog` / `sources` / `aggregate` / `report` |
+| `../../src/catalog.js` | 数据契约唯一来源（能力/字段/单位/主键/记录结构 v2） |
+| `../../src/integrity.js` | 完整性与 provider 字段契约检查（CLI 与后台同源） |
+| `../../src/data_access.js` | 只读数据访问核心（HTTP API / MCP / 后台共用） |
+| `../../src/source_registry.js` | 数据源配置/许可状态检查（外部源启用/待授权/阻塞） |
+| `../../src/provider_loader.js` | 按配置加载已启用 Provider（CLI/后台聚合入口） |
+| `../../src/tushare_provider.js` | Tushare Provider（用户 2026-12-16 已排除；保留 quote/finance/fundFlow/lhb 历史实现） |
+| `../../src/akshare_provider.js` / `../../src/akshare_bridge.js` | 优先源 AKShare（全部 79 个能力；通过受控 Python bridge 调用 akshare 1.20.81） |
+| `../../src/worldbank_provider.js` | World Bank WDI 宏观数据 Provider（`macro`，CC BY 4.0） |
+| `../../src/bis_provider.js` | BIS WS_XRU 汇率 Provider（`macro`，须署名 BIS） |
+| `../../src/ecb_provider.js` | ECB EXR 汇率 Provider（`macro`，须署名 ECB） |
+| `../../src/eurostat_provider.js` | Eurostat 失业率 Provider（`macro`，须注明 Eurostat 来源） |
+| `../../scripts/akshare_bridge.py` | AKShare 白名单桥接（当前仅 `stock_zh_a_hist_tx`） |
+| `../../config/data_sources.json` | 数据源清单与合规状态（10 个外部源待授权） |
+| `../../api/server.js` / `../../api/openapi.js` | HTTP REST + MCP Streamable HTTP 服务与 OpenAPI 3.1 生成器 |
+| `../../mcp/server.js` | MCP server（stdio；与 HTTP 共用处理器） |
+| `../../test/` | 自动化测试（当前 92 项），含 `ops.test.js`、`catalog.test.js`、`admin.test.js`、`http_api.test.js`、`mcp.test.js`、`api_docs.test.js`、`data_docs.test.js`、`sources.test.js`、`tushare.test.js`、`akshare.test.js`、`worldbank.test.js`、`bis_provider.test.js`、`ecb_provider.test.js`、`eurostat_provider.test.js`、`oecd_provider.test.js`、`boe_provider.test.js`、`treasury_provider.test.js`、`boc_provider.test.js`、`rba_provider.test.js`、`snb_provider.test.js`、`boj_provider.test.js`、`fed_provider.test.js`、`norges_provider.test.js` |
+| `../../docs/` | 后台信息/数据架构、`docs/data-sources-akshare.md`、`docs/api/` 数据访问文档 |
+| `../../docs/data-sources.md` / `../../licenses/` | 外部数据源合规说明与许可原文存放位置 |
+
+## 安装状态（本机）
+
+- profile：`desktop`；已用 **Desktop 内置 pnpm 11.28.5**
+  （`resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs`）重装 profile 依赖，
+  `node_modules\.modules.yaml` 显示 `packageManager: pnpm@11.28.5`、
+  `storeDir: C:\Users\lifanjie\.local\share\pnpm\store\v11`，与 plugin_manager 使用的 pnpm 对齐。
+- bundle `@local/dsh-data-focus` 通过官方
+  `plugin_manager install_bundle target=D:\academic-research\agents\data-focus` 安装：
+  `package.json` 依赖写为 `link:D:/academic-research/agents/data-focus`，`pnpm-lock.yaml` 已同步，
+  `dsh.profile.bundles` 末尾已选中该 bundle，`node_modules\@local\dsh-data-focus` 为指向本目录的 junction。
+- 构建脚本：`pnpm-workspace.yaml` 中 `cloudflared@0.7.3`、`cpu-features@0.0.10`、`ssh2@1.17.0`
+  的 `allowBuilds` 明确为 `false`，与重装前 `.modules.yaml` 的 `ignoredBuilds` 一致；
+  本次没有执行这些依赖的 install/postinstall 脚本（如以后要启用 cloudflared 等，需单独确认后改配置）。
+- 重装前的 profile 备份：`C:\Users\lifanjie\.dsh\backups\desktop-profile-pre-pnpm11-20261215-233158`
+  （含当时 `package.json` / `pnpm-lock.yaml` / `pnpm-workspace.yaml` / `node_modules` 等；
+  不含 `.plugin-manager` 日志，junction 目标记录在 `BACKUP-INFO.txt`）。
+
+## 使用
+
+1. 新建会话 → agent 选择「**数据聚焦**」→ 工作区 `D:\academic-research`。
+2. 直接说任务，例如：
+   - 「体检并汇报数据状态」
+   - 「排查 `check` 的告警」
+   - 「查看数据目录与字段契约」
+   - 「检查数据 API / MCP 是否可用并更新文档」
+   - 「为这个项目接入一个开放许可数据源（先确认授权文件）」
+   - 「改完后跑测试并写报告」
+3. 也可用任务板卡片（`mode = data-focus`）运行，例如卡片「数据聚焦 · agent 可用性验证」。
+4. 可核验的固定动作：`status` + `check` → 最小改动 → `npm test` + `api:docs:check` + `check` 复验 → 报告落盘。
+
+## 硬约束
+
+- 仅 `synthetic` / `open-licensed`（必须有 `authorizationRef` 指向项目内许可文件）；
+- 不抓取未授权站点、不绕过访问控制/验证码/限流、不宣称官方授权；
+- 不手改 `data/` 下的 JSONL / manifest / 日志；写入只走 CLI / Aggregator / LocalArchive；
+- 不伪造数据、测试结果、来源或授权；不删断言、不跳过测试；
+- 不提供投资建议；示例数据标 `sample` 且附免责声明；
+- 后台保留密码强制、HttpOnly Cookie、CSRF、CSP，无会员管理；不改监听地址到非回环。
+- 数据访问 API/MCP 只读、仅回环；可选 Bearer token 不写入文件/报告；无写入/聚合/删除工具；查询默认 `latest=true`（仅最新快照），`latest=false` 返回全部快照。
+
+## 验证（本机已做）
+
+- 安装状态（沿用此前 `plugin_manager` / `cordis_inspect` 验证）：`@local/dsh-data-focus`
+  已安装并启用，`preset-data-focus` active；本会话即由 `data-focus` preset 运行，成功加载
+  skill `academic-data-focus` 并读取 `AGENTS.md`。
+- `npm test`：92/92 通过（provider / archive / catalog / admin / ops / http_api / mcp / api_docs / data_docs / sources / tushare / akshare / worldbank / bis / ecb / eurostat / oecd / boe / treasury / boc / rba / snb / boj / fed / norges；`.env.test` 离线模式）。
+- `npm run api:docs:check`：通过（`docs/api/openapi.json`、`docs/api/capabilities.md` 与代码一致）。
+- `node tools/academic_data_ops.js check`：归档 9 文件 / 53 条记录；synthetic 9 项能力与字段契约通过；
+  53 条 legacy、0 条 v2、27 条 append-only 重复告警（WARN，非错误）。
+- `node tools/academic_data_ops.js catalog --json`：记录结构 v2、9 个能力字段目录；
+  `status --json` 含 `record_schema` 与 `catalog`。
+- 后台临时实例验证（上一轮，复制正式 `data/` 到临时目录、回环端口、临时密码；未写正式 `data/`）：
+  6 个模块（总览/目录/归档/质量/数据源与聚合/日志）正常渲染；临时副本聚合、分页与质量页通过。
+- 数据 API / MCP 冒烟（本轮，只读正式 `data/`，进程验证后停止）：
+  - HTTP（回环 8788）：`health` 200、`catalog` 9 能力/结构 v2、`archive/quote?latest=true` 返回 8 条
+    （`total_all=16`）、`provider/quote` 2 行、`status` 53 条/quality ok/legacy 53/v2 0/27 WARN、
+    `openapi.json` 3.1（7 个 path）；
+  - MCP Streamable HTTP：initialize 返回 `2025-03-26`，通知 202，`tools/list` 4 个只读工具，
+    `query_archive` total=8/returned=2/isError=false；
+  - MCP stdio：initialize / tools/list / tools/call 正常，stdout 仅协议 3 行响应，exit 0。
+- 后台 UI 验证（本轮）：7 个模块导航可见；「接口文档」HTTP / MCP 子页签正常渲染端点/工具/参数/原始
+  Markdown；「数据源与聚合」显示聚合数据来源与最近批次；「日志」显示 API/MCP 调用日志；
+  除登录前预期 401 外浏览器控制台无错误；验证后已停止进程并清理临时副本与临时日志。
+- 空归档 UI 验证（本轮，临时空数据目录 + 回环 8791）：总览显示黄色「尚无归档数据」提示与
+  「去数据源与聚合执行合成样例聚合」按钮；质量页显示「未初始化」+ INFO 提示而非红色失败；
+  归档页显示「尚无归档数据」且分页为「暂无记录」；聚合来源/最近批次显示空状态；点击跳转按钮
+  可切换到「数据源与聚合」；控制台除登录前预期 401 外无错误。验证后已停止进程并清理临时目录。
+- 任务板卡片「数据聚焦 · agent 可用性验证」（`75aca6c3-2261-494c-862d-cd237bb2c1cf`）
+  此前已完成只读验证；本次改动不涉及安装方式。
+
+## 调整
+
+- 改 persona / 工具：编辑 `cordis.patch.yml`，HMR 会重载 preset；已有会话保持创建时的版本，
+  新会话生效。
+- 改运维流程：编辑 `AGENTS.md` 与 `.dsh/skills/academic-data-focus/SKILL.md`，skill provider 会自动感知。
+- 改 CLI 行为或校验规则：编辑 `tools/academic_data_ops.js` 并补 `test/ops.test.js`，再跑 `npm test`。
+- 改数据访问 API/MCP：编辑 `src/data_access.js` / `api/server.js` / `mcp/server.js` / `api/openapi.js`，
+  更新 `docs/api/*.md`，运行 `npm run api:docs` 重新生成 `openapi.json` 与 `capabilities.md`，
+  再跑 `npm test` 与 `npm run api:docs:check`。

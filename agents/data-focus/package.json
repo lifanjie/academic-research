@@ -1,0 +1,12 @@
+{
+  "name": "@local/dsh-data-focus",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "数据聚焦 agent preset：学术研究数据项目的合规取数、数据目录、聚合归档、完整性核验、后台与只读 HTTP/MCP 数据访问运维。",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -1,0 +1,468 @@
+#!/usr/bin/env node
+"use strict";
+
+/**
+ * 学术研究数据只读访问 API（零依赖）。
+ *
+ * 形态：
+ *   - HTTP REST：/api/v1/health、/catalog、/status、/archive、/archive/{capability}、
+ *     /provider/{capability}、/openapi.json
+ *   - MCP Streamable HTTP（无状态 JSON 响应模式）：POST /mcp
+ *   - MCP stdio 由 mcp/server.js 提供，共用同一处理器与数据访问核心
+ *
+ * 安全：只允许监听回环地址；可选 Bearer token（ACADEMIC_DATA_API_TOKEN / --token）；
+ * 只读、无写入接口；无 CORS；拒绝非回环 Origin。
+ */
+
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { URL } = require("url");
+
+const {
+  API_VERSION, DISCLAIMER, DataAccessError,
+  queryArchive, catalogPayload, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
+} = require("../src/data_access");
+const { CAPABILITY_IDS } = require("../src/catalog");
+const { createCallLogger, DEFAULT_CALL_LOG_PATH } = require("../src/call_log");
+const { buildOpenApiSpec } = require("./openapi");
+const { createMcpHandler } = require("../mcp/server");
+
+const ROOT = path.resolve(__dirname, "..");
+const DEFAULT_DATA_DIR = path.join(ROOT, "data");
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+const MAX_MCP_BODY = 1024 * 1024;
+const SERVICE_NAME = "academic-research-data-api";
+const JSON_HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+};
+
+function isLoopbackHost(host) {
+  if (typeof host !== "string") return false;
+  const h = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h === "::1") return true;
+  const m = /^127\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  return Boolean(m && m.slice(1).every((o) => Number(o) <= 255));
+}
+
+function isLoopbackOrigin(origin) {
+  if (!origin) return true;
+  try {
+    const u = new URL(origin);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+    return isLoopbackHost(u.hostname);
+  } catch (err) {
+    return false;
+  }
+}
+
+function sha256Buf(s) {
+  return crypto.createHash("sha256").update(String(s)).digest();
+}
+
+function tokenMatches(headerValue, expected) {
+  const m = /^Bearer\s+(.+)$/i.exec(String(headerValue || ""));
+  if (!m) return false;
+  return crypto.timingSafeEqual(sha256Buf(m[1]), sha256Buf(expected));
+}
+
+function writeJson(res, status, payload, extraHeaders) {
+  const raw = Buffer.from(JSON.stringify(payload), "utf8");
+  res.writeHead(status, Object.assign({}, JSON_HEADERS, { "Content-Length": raw.length }, extraHeaders || {}));
+  res.end(raw);
+}
+
+function writeError(res, status, code, message, details, extraHeaders) {
+  const payload = { ok: false, error: { code, message } };
+  if (details !== undefined) payload.error.details = details;
+  writeJson(res, status, payload, extraHeaders);
+}
+
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    let tooLarge = false;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      if (tooLarge) return;
+      size += chunk.length;
+      if (size > limit) {
+        tooLarge = true;
+        reject(Object.assign(new Error("请求体过大"), { status: 413, code: "PAYLOAD_TOO_LARGE" }));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => { if (!tooLarge) resolve(Buffer.concat(chunks).toString("utf8")); });
+    req.on("error", (err) => { if (!tooLarge) reject(err); });
+  });
+}
+
+function archiveQueryFromSearch(searchParams, forcedCapability) {
+  const options = {};
+  for (const key of ["capability", "source", "data_status", "authorization", "q", "order", "limit", "offset"]) {
+    const value = searchParams.get(key);
+    if (value !== null) options[key] = value;
+  }
+  if (forcedCapability) options.capability = forcedCapability;
+  const latestValue = searchParams.get("latest");
+  options.latest = latestValue === null || latestValue === "" ? true : latestValue;
+  return options;
+}
+
+function safeDecode(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch (err) {
+    throw new DataAccessError("INVALID_PARAM", "路径编码不合法", 400);
+  }
+}
+
+function createDataApiServer(opts) {
+  const options = opts || {};
+  const host = options.host ? String(options.host) : "127.0.0.1";
+  if (!isLoopbackHost(host)) {
+    throw new Error("数据 API 只允许绑定回环地址（127.0.0.1 / localhost / ::1）");
+  }
+  const dataDir = path.resolve(options.dataDir || DEFAULT_DATA_DIR);
+  const token = options.token ? String(options.token) : "";
+  const callLogPathRaw = options.callLogPath !== undefined ? options.callLogPath : "";
+  const callLogger = callLogPathRaw ? createCallLogger(path.resolve(String(callLogPathRaw))) : null;
+  const mcpHandler = createMcpHandler({ dataDir, projectRoot: ROOT });
+  const openApi = buildOpenApiSpec();
+
+  function requireToken(req, res) {
+    if (!token) return true;
+    if (tokenMatches(req.headers.authorization, token)) return true;
+    writeError(res, 401, "UNAUTHORIZED", "需要有效的 Authorization: Bearer token", undefined, {
+      "WWW-Authenticate": 'Bearer realm="academic-research-data"',
+    });
+    return false;
+  }
+
+  async function handleMcp(req, res) {
+    const meta = res._afCallMeta;
+    if (meta) meta.transport = "mcp_http";
+    if (req.method !== "POST") {
+      writeError(res, 405, "METHOD_NOT_ALLOWED",
+        "本服务不提供 MCP GET SSE 流或会话删除；请使用 POST /mcp（无状态 JSON 响应模式）", undefined, { Allow: "POST" });
+      return;
+    }
+    if (!requireToken(req, res)) return;
+    const ctype = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    if (ctype !== "application/json") {
+      writeError(res, 415, "UNSUPPORTED_MEDIA_TYPE", "Content-Type 须为 application/json");
+      return;
+    }
+    let body;
+    try {
+      body = await readBody(req, MAX_MCP_BODY);
+    } catch (err) {
+      if (err && err.code === "PAYLOAD_TOO_LARGE") {
+        writeError(res, 413, err.code, err.message);
+      } else {
+        writeError(res, 400, "BAD_REQUEST", "读取请求体失败");
+      }
+      return;
+    }
+    let message;
+    try {
+      message = JSON.parse(body);
+    } catch (err) {
+      if (meta) { meta.action = "MCP parse error"; meta.ok = false; meta.error_code = -32700; }
+      writeJson(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+      return;
+    }
+    if (meta) {
+      const isObject = message && typeof message === "object" && !Array.isArray(message);
+      const rpcMethod = isObject && typeof message.method === "string" ? message.method : null;
+      const tool = isObject && rpcMethod === "tools/call" && message.params && typeof message.params.name === "string"
+        ? message.params.name
+        : null;
+      meta.rpc_method = rpcMethod;
+      meta.tool = tool;
+      meta.action = rpcMethod ? `MCP ${rpcMethod}${tool ? " " + tool : ""}` : "MCP invalid message";
+    }
+    let response;
+    try {
+      response = await mcpHandler.handle(message);
+    } catch (err) {
+      console.error("[data-api] mcp error:", err && err.message);
+      response = { jsonrpc: "2.0", id: null, error: { code: -32603, message: "Internal error" } };
+    }
+    if (meta) {
+      if (!response) {
+        meta.ok = true;
+      } else if (response.error) {
+        meta.ok = false;
+        meta.error_code = response.error.code;
+      } else if (response.result && response.result.isError) {
+        meta.ok = false;
+        const structured = response.result.structuredContent;
+        meta.error_code = structured && structured.error && structured.error.code
+          ? structured.error.code
+          : "TOOL_ERROR";
+      } else {
+        meta.ok = true;
+      }
+    }
+    if (!response) {
+      res.writeHead(202, JSON_HEADERS);
+      res.end();
+      return;
+    }
+    writeJson(res, 200, response);
+  }
+
+  async function handle(req, res) {
+    const parsed = new URL(req.url, "http://localhost");
+    const pathname = (parsed.pathname.replace(/\/+$/, "") || "/");
+    const startedAt = process.hrtime.bigint();
+    const logMeta = {
+      transport: "http",
+      method: req.method,
+      path: pathname,
+      remote: req.socket.remoteAddress || null,
+    };
+    res._afCallMeta = logMeta;
+    res.on("finish", () => {
+      if (!callLogger) return;
+      try {
+        const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+        const ok = logMeta.ok !== undefined ? Boolean(logMeta.ok) : res.statusCode < 400;
+        const entry = {
+          time: new Date().toISOString(),
+          kind: "api_call",
+          transport: logMeta.transport,
+          method: logMeta.method,
+          path: logMeta.path,
+          action: logMeta.action || `${logMeta.method} ${logMeta.path}`,
+          status: res.statusCode,
+          ok,
+          duration_ms: Math.round(elapsedMs * 1000) / 1000,
+          remote: logMeta.remote,
+        };
+        if (logMeta.rpc_method) entry.rpc_method = logMeta.rpc_method;
+        if (logMeta.tool) entry.tool = logMeta.tool;
+        if (logMeta.error_code !== undefined && logMeta.error_code !== null) entry.error_code = logMeta.error_code;
+        callLogger(entry);
+      } catch (err) {
+        console.error("[data-api] 写入调用日志失败：", err && err.message ? err.message : String(err));
+      }
+    });
+    const origin = req.headers.origin;
+    if (origin && !isLoopbackOrigin(origin)) {
+      writeError(res, 403, "FORBIDDEN_ORIGIN", "只允许回环地址的 Origin");
+      return;
+    }
+
+    if (pathname === "/mcp") {
+      await handleMcp(req, res);
+      return;
+    }
+
+    if (!pathname.startsWith("/api/v1/")) {
+      writeError(res, 404, "NOT_FOUND", "接口不存在");
+      return;
+    }
+    if (req.method !== "GET") {
+      writeError(res, 405, "METHOD_NOT_ALLOWED", "本 API 只读，仅支持 GET", undefined, { Allow: "GET" });
+      return;
+    }
+
+    if (pathname === "/api/v1/health") {
+      writeJson(res, 200, {
+        ok: true,
+        service: SERVICE_NAME,
+        api_version: API_VERSION,
+        version: pkg.version,
+        generated_at: new Date().toISOString(),
+        capabilities: CAPABILITY_IDS.length,
+        links: {
+          openapi: "/api/v1/openapi.json",
+          catalog: "/api/v1/catalog",
+          archive: "/api/v1/archive",
+          archive_by_capability: "/api/v1/archive/{capability}",
+          provider: "/api/v1/provider/{capability}",
+          status: "/api/v1/status",
+          sources: "/api/v1/sources",
+          data_dictionary: "/api/v1/data-dictionary",
+          mcp_http: "/mcp",
+        },
+        disclaimer: DISCLAIMER,
+      });
+      return;
+    }
+    if (pathname === "/api/v1/openapi.json") {
+      writeJson(res, 200, openApi);
+      return;
+    }
+    if (!requireToken(req, res)) return;
+
+    if (pathname === "/api/v1/catalog") {
+      writeJson(res, 200, catalogPayload(dataDir));
+      return;
+    }
+    if (pathname === "/api/v1/status") {
+      writeJson(res, 200, await statusPayload(dataDir, { projectRoot: ROOT }));
+      return;
+    }
+    if (pathname === "/api/v1/sources") {
+      writeJson(res, 200, sourcesPayload({ projectRoot: ROOT, dataDir }));
+      return;
+    }
+    if (pathname === "/api/v1/data-dictionary") {
+      writeJson(res, 200, dataDictionaryPayload({ projectRoot: ROOT }));
+      return;
+    }
+    if (pathname === "/api/v1/archive") {
+      const result = queryArchive(dataDir, archiveQueryFromSearch(parsed.searchParams));
+      writeJson(res, 200, result);
+      return;
+    }
+    const archiveMatch = /^\/api\/v1\/archive\/([^/]+)$/.exec(pathname);
+    if (archiveMatch) {
+      const capability = safeDecode(archiveMatch[1]);
+      if (!CAPABILITY_IDS.includes(capability)) {
+        writeError(res, 404, "CAPABILITY_NOT_FOUND", `未知 capability：${capability}`, { allowed: CAPABILITY_IDS });
+        return;
+      }
+      const result = queryArchive(dataDir, archiveQueryFromSearch(parsed.searchParams, capability));
+      writeJson(res, 200, result);
+      return;
+    }
+    const providerMatch = /^\/api\/v1\/provider\/([^/]+)$/.exec(pathname);
+    if (providerMatch) {
+      const capability = safeDecode(providerMatch[1]);
+      if (!CAPABILITY_IDS.includes(capability)) {
+        writeError(res, 404, "CAPABILITY_NOT_FOUND", `未知 capability：${capability}`, { allowed: CAPABILITY_IDS });
+        return;
+      }
+      const params = {};
+      for (const [k, v] of parsed.searchParams) params[k] = v;
+      const result = await fetchProviderData(capability, params);
+      writeJson(res, 200, result);
+      return;
+    }
+    writeError(res, 404, "NOT_FOUND", "接口不存在");
+  }
+
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch((err) => {
+      if (res.headersSent) {
+        try { res.end(); } catch (e) { /* ignore */ }
+        return;
+      }
+      if (err instanceof DataAccessError) {
+        writeError(res, err.status || 400, err.code || "INVALID_PARAM", err.message, err.details);
+        return;
+      }
+      console.error("[data-api] error:", err && err.message);
+      writeError(res, 500, "INTERNAL_ERROR", "服务内部错误");
+    });
+  });
+  server.dataApi = {
+    host, dataDir, tokenConfigured: Boolean(token), apiVersion: API_VERSION,
+    callLogEnabled: Boolean(callLogger),
+  };
+  return server;
+}
+
+function parseArgs(argv) {
+  const out = {
+    host: "127.0.0.1",
+    port: 8787,
+    dataDir: DEFAULT_DATA_DIR,
+    token: process.env.ACADEMIC_DATA_API_TOKEN || "",
+    callLog: process.env.ACADEMIC_API_CALL_LOG || DEFAULT_CALL_LOG_PATH,
+    help: false,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--host") out.host = argv[++i];
+    else if (arg === "--port") out.port = Number(argv[++i]);
+    else if (arg === "--data-dir") out.dataDir = argv[++i];
+    else if (arg === "--token") out.token = argv[++i];
+    else if (arg === "--call-log") out.callLog = argv[++i];
+    else if (arg === "--no-call-log") out.callLog = "";
+    else if (arg === "--help" || arg === "-h") out.help = true;
+    else if (arg.startsWith("--")) throw new Error(`未知参数：${arg}`);
+  }
+  if (!Number.isInteger(out.port) || out.port < 0 || out.port > 65535) {
+    throw new Error("--port 必须是 0–65535 的整数");
+  }
+  if (!isLoopbackHost(out.host)) {
+    throw new Error("--host 只允许回环地址（127.0.0.1 / localhost / ::1）");
+  }
+  return out;
+}
+
+function printHelp() {
+  console.log(`用法：node api/server.js [options]
+
+学术研究数据只读访问 API（HTTP REST + MCP Streamable HTTP POST /mcp）。
+仅允许绑定回环地址；只读；MCP stdio 另见 node mcp/server.js。
+
+选项：
+  --host <host>       监听地址，默认 127.0.0.1（仅允许回环）
+  --port <port>       监听端口，默认 8787
+  --data-dir <dir>    归档数据目录（默认 <project>/data）
+  --token <token>     可选 Bearer token（默认读 ACADEMIC_DATA_API_TOKEN；不设置则不校验）
+  --call-log <file>   调用日志文件（默认 ACADEMIC_API_CALL_LOG 或 <project>/logs/api_calls.jsonl）
+  --no-call-log       关闭调用日志
+  --help, -h          显示帮助
+
+端点：
+  GET  /api/v1/health
+  GET  /api/v1/openapi.json
+  GET  /api/v1/catalog
+  GET  /api/v1/status
+  GET  /api/v1/sources
+  GET  /api/v1/archive
+  GET  /api/v1/archive/{capability}
+  GET  /api/v1/provider/{capability}
+  POST /mcp
+
+已配置 synthetic（data_status=sample）、AKShare（全部 83 个能力，data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，provider 端点仍返回 synthetic；AKShare 数据仅限学术研究、不可公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 European Central Bank (ECB), EXR；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。`);
+}
+
+function main(argv) {
+  let args;
+  try {
+    args = parseArgs(argv || process.argv.slice(2));
+  } catch (err) {
+    console.error(err.message);
+    printHelp();
+    return 1;
+  }
+  if (args.help) { printHelp(); return 0; }
+  let server;
+  try {
+    server = createDataApiServer({
+      host: args.host, dataDir: args.dataDir, token: args.token, callLogPath: args.callLog,
+    });
+  } catch (err) {
+    console.error(err.message);
+    return 1;
+  }
+  server.listen(args.port, args.host, () => {
+    const addr = server.address();
+    const port = addr && typeof addr === "object" ? addr.port : args.port;
+    const displayHost = args.host === "::1" ? "[::1]" : args.host;
+    console.log(`学术研究数据 API 已启动：http://${displayHost}:${port}`
+      + `（data: ${path.resolve(args.dataDir)}；只读；仅回环；Bearer token: ${args.token ? "已启用" : "未启用"}）`);
+  });
+  return 0;
+}
+
+module.exports = { createDataApiServer, isLoopbackHost, isLoopbackOrigin };
+
+if (require.main === module) {
+  const code = main();
+  if (code) process.exitCode = code;
+}

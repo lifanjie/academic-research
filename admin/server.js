@@ -1,0 +1,807 @@
+#!/usr/bin/env node
+"use strict";
+
+/**
+ * 学术研究数据后台（Node 内置模块实现，零依赖）。
+ * 功能：数据源/归档概览、合规 Provider 聚合（synthetic / 已启用 open-licensed）、本地归档浏览、聚合/管理日志。
+ * 无会员管理功能。
+ * 安全：强制密码（ACADEMIC_ADMIN_PASSWORD / ZHIDAAPI_ADMIN_PASSWORD / --password）、
+ *       HttpOnly+SameSite=Strict 会话 Cookie、CSRF Token、登录限流、CSP。
+ */
+
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { URL } = require("url");
+
+const ROOT = path.resolve(__dirname, "..");
+const STATIC_DIR = path.join(__dirname, "static");
+const DEFAULT_DATA_DIR = path.join(ROOT, "data");
+const { Aggregator } = require(path.join(ROOT, "index.js"));
+const {
+  RECORD_SCHEMA_VERSION, CAPABILITY_CATALOG,
+  CAPABILITY_IDS, DEFAULT_PARAMS,
+} = require(path.join(ROOT, "src/catalog.js"));
+const { runCheck, logSummary } = require(path.join(ROOT, "src/integrity.js"));
+const {
+  DISCLAIMER, readArchiveMeta, queryArchive, catalogPayload, sourceBreakdown,
+} = require(path.join(ROOT, "src/data_access.js"));
+const { buildOpenApiSpec } = require(path.join(ROOT, "api", "openapi.js"));
+const {
+  toolDefinitions, SUPPORTED_PROTOCOL_VERSIONS, DEFAULT_PROTOCOL_VERSION,
+} = require(path.join(ROOT, "mcp", "server.js"));
+const {
+  DEFAULT_CALL_LOG_PATH, resolveCallLogPath,
+} = require(path.join(ROOT, "src", "call_log.js"));
+const { inspectSources } = require(path.join(ROOT, "src", "source_registry.js"));
+const { loadConfiguredProviders } = require(path.join(ROOT, "src", "provider_loader.js"));
+const { loadSourcePolicy } = require(path.join(ROOT, "src", "source_router.js"));
+const {
+  runHealthCheck, runFailoverAggregate, writeHealthcheckSnapshot,
+} = require(path.join(ROOT, "tools", "academic_data_ops.js"));
+
+const SESSION_TTL_MS = 8 * 3600 * 1000;
+const LOGIN_FAIL_LIMIT = 5;
+const LOGIN_FAIL_WINDOW_MS = 300 * 1000;
+const MAX_BODY = 16 * 1024;
+const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "application/javascript; charset=utf-8" };
+const ALLOWED_STATIC = new Set(["/", "/index.html", "/admin.css", "/admin.js"]);
+const CAPS = CAPABILITY_IDS;
+const PROJECT_PKG = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")); } catch (e) { return { name: "academic-research-data", version: "unknown" }; }
+})();
+const OPENAPI_SPEC = buildOpenApiSpec();
+const MCP_TOOLS = toolDefinitions();
+const DOC_FILE_LIST = [
+  { name: "README.md", title: "API 总览" },
+  { name: "http-api.md", title: "HTTP API 详细说明" },
+  { name: "mcp.md", title: "MCP 详细说明" },
+  { name: "external-integration.md", title: "外部系统接入指南" },
+  { name: "capabilities.md", title: "数据能力参考（自动生成）" },
+];
+const DOC_FILE_NAMES = new Set(DOC_FILE_LIST.map((d) => d.name));
+
+function resolveOpenApiParam(spec, param) {
+  if (!param || typeof param !== "object") return null;
+  if (param.$ref) {
+    const m = /^#\/components\/parameters\/(.+)$/.exec(param.$ref);
+    if (m && spec.components && spec.components.parameters) return spec.components.parameters[m[1]] || null;
+    return null;
+  }
+  return param;
+}
+
+function buildHttpEndpointDocs(spec) {
+  const out = [];
+  for (const [pathKey, methods] of Object.entries(spec.paths || {})) {
+    for (const [method, op] of Object.entries(methods || {})) {
+      if (!["get", "post", "put", "patch", "delete"].includes(method)) continue;
+      const parameters = (op.parameters || []).map((p) => resolveOpenApiParam(spec, p)).filter(Boolean).map((p) => ({
+        name: p.name,
+        in: p.in,
+        required: Boolean(p.required),
+        description: p.description || "",
+        type: p.schema && p.schema.type
+          ? (Array.isArray(p.schema.type) ? p.schema.type.join(" | ") : p.schema.type)
+          : "-",
+        default: p.schema && p.schema.default !== undefined ? p.schema.default : null,
+        enum: p.schema && Array.isArray(p.schema.enum) ? p.schema.enum : null,
+      }));
+      const isPublic = Array.isArray(op.security) && op.security.length === 0;
+      out.push({
+        method: method.toUpperCase(),
+        path: pathKey,
+        operationId: op.operationId || "",
+        summary: op.summary || "",
+        description: op.description || "",
+        tags: op.tags || [],
+        parameters,
+        auth: isPublic ? "公开（不校验 token）" : "配置 token 时需 Bearer",
+      });
+    }
+  }
+  return out;
+}
+
+const DOCUMENTATION_PAYLOAD = {
+  http: {
+    base_url: "http://127.0.0.1:8787",
+    auth: "默认不校验；设置 ACADEMIC_DATA_API_TOKEN 或 --token 后，除 health/openapi.json 外需 Authorization: Bearer <token>",
+    read_only: true,
+    openapi_path: "/api/v1/openapi.json",
+    endpoints: buildHttpEndpointDocs(OPENAPI_SPEC),
+  },
+  mcp: {
+    tools: MCP_TOOLS,
+    protocol_versions: SUPPORTED_PROTOCOL_VERSIONS,
+    default_protocol_version: DEFAULT_PROTOCOL_VERSION,
+    transports: [
+      {
+        id: "stdio",
+        title: "stdio（推荐本机客户端）",
+        command: "node",
+        args: [path.join(ROOT, "mcp", "server.js"), "--data-dir", path.join(ROOT, "data")],
+        note: "由 MCP 客户端拉起子进程；stdout 只输出 JSON-RPC 协议消息；工具全部只读。",
+      },
+      {
+        id: "http",
+        title: "Streamable HTTP（无状态 JSON 响应）",
+        url: "http://127.0.0.1:8787/mcp",
+        method: "POST",
+        content_type: "application/json",
+        note: "不提供 GET SSE 流与会话恢复；通知返回 202；请求返回 JSON-RPC 响应。",
+      },
+    ],
+    result_format: "tools/call 返回 result.content（文本 JSON）、result.structuredContent（结构化数据）与 result.isError；工具错误 isError=true。",
+  },
+  docs: DOC_FILE_LIST,
+  disclaimer: DISCLAIMER,
+};
+
+function nowIso() { return new Date().toISOString(); }
+
+function sha256(s) { return crypto.createHash("sha256").update(String(s)).digest("hex"); }
+
+function json(res, status, payload, extraHeaders) {
+  const raw = Buffer.from(JSON.stringify(payload), "utf8");
+  res.writeHead(status, Object.assign({
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": raw.length,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  }, extraHeaders || {}));
+  res.end(raw);
+}
+
+function errJson(res, status, code, message) {
+  json(res, status, { ok: false, error: { code, message } });
+}
+
+function parseCookies(req) {
+  const out = {};
+  for (const part of String(req.headers.cookie || "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  }
+  return out;
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    const ctype = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    let size = 0;
+    let tooLarge = false;
+    const chunks = [];
+    req.on("data", (c) => {
+      if (tooLarge) return;
+      size += c.length;
+      if (size > MAX_BODY) {
+        tooLarge = true;
+        reject(Object.assign(new Error("请求体过大"), { status: 413, code: "PAYLOAD_TOO_LARGE" }));
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on("end", () => {
+      if (tooLarge) return;
+      if (ctype !== "application/json") return reject(Object.assign(new Error("Content-Type 须为 application/json"), { status: 415, code: "UNSUPPORTED_MEDIA_TYPE" }));
+      if (!size) return reject(Object.assign(new Error("请求体为空"), { status: 400, code: "BAD_REQUEST" }));
+      try {
+        const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not object");
+        resolve(data);
+      } catch (e) {
+        reject(Object.assign(new Error("请求体不是合法 JSON 对象"), { status: 400, code: "BAD_REQUEST" }));
+      }
+    });
+    req.on("error", (e) => { if (!tooLarge) reject(e); });
+  });
+}
+
+function appendJsonl(file, obj) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, JSON.stringify(obj) + "\n", "utf8");
+}
+
+function readJsonl(file, limit) {
+  if (!fs.existsSync(file)) return [];
+  const lines = fs.readFileSync(file, "utf8").split("\n").filter((l) => l.trim());
+  const out = [];
+  for (const line of lines) { try { out.push(JSON.parse(line)); } catch (e) { /* skip */ } }
+  return out.slice(-limit);
+}
+
+function clampInt(raw, dflt, min, max) {
+  const n = parseInt(raw, 10);
+  if (!Number.isFinite(n)) return dflt;
+  return Math.max(min, Math.min(n, max));
+}
+
+function recentLogs(dataDir, callLogPath, limit) {
+  const agg = readJsonl(path.join(dataDir, "aggregation_log.jsonl"), 500);
+  const adm = readJsonl(path.join(dataDir, "admin_audit.jsonl"), 500);
+  const call = callLogPath ? readJsonl(callLogPath, 500) : [];
+  return agg.concat(adm, call)
+    .sort((a, b) => String(b.time || "").localeCompare(String(a.time || "")))
+    .slice(0, limit);
+}
+
+/**
+ * 多源容灾拓扑（只读）：把 config/source_policy.json 的 order/crosscheck 与当前已加载 provider
+ * 对齐，逐能力给出「可交叉校验 / 仅自动切换 / 单源 / 无源」状态。synthetic 不列入策略，不算备份。
+ */
+function buildSourceResilience(providers, policy) {
+  const names = new Set((providers || []).map((p) => p.name));
+  const order = (policy && policy.order) || {};
+  const cross = (policy && policy.crosscheck) || {};
+  const fields = (policy && policy.fields) || {};
+  const equivalents = (policy && policy.equivalents) || {};
+  const caps = Array.from(new Set([...Object.keys(order), ...Object.keys(cross)]));
+  const items = caps.map((capability) => {
+    const orderList = Array.isArray(order[capability]) ? order[capability] : [];
+    const crossList = Array.isArray(cross[capability]) ? cross[capability] : [];
+    const orderAvailable = orderList.filter((n) => names.has(n));
+    const crossAvailable = crossList.filter((n) => names.has(n));
+    let mode;
+    if (crossAvailable.length >= 2) mode = "crosscheck";
+    else if (orderAvailable.length >= 2) mode = "failover_only";
+    else if (orderAvailable.length === 1 || crossAvailable.length === 1) mode = "single_source";
+    else mode = "no_source";
+    const eqGroups = Array.isArray(equivalents[capability]) ? equivalents[capability] : [];
+    return {
+      capability,
+      mode,
+      order: orderList.map((n) => ({ source: n, loaded: names.has(n) })),
+      crosscheck: crossList.map((n) => ({ source: n, loaded: names.has(n) })),
+      order_available: orderAvailable,
+      crosscheck_available: crossAvailable,
+      crosscheck_configured: crossList.length > 0,
+      fields_filter: Array.isArray(fields[capability]) ? fields[capability].slice() : null,
+      // 指标等价投影（仅用于交叉校验）：不同来源的原生 indicator 命名空间不同但口径可对齐时，按组投影为规范指标再比较
+      equivalents: eqGroups.map((g) => ({
+        id: g.id,
+        unit: g.unit,
+        rel_tol: typeof g.rel_tol === "number" ? g.rel_tol : null,
+        abs_tol: typeof g.abs_tol === "number" ? g.abs_tol : null,
+        members: (Array.isArray(g.members) ? g.members : []).map((m) => ({
+          source: m.source,
+          indicator: m.indicator,
+          period_transform: m.period_transform || "as_is",
+          value_transform: m.value_transform || "none",
+          min_observations: m.min_observations !== undefined ? m.min_observations : null,
+        })),
+      })),
+    };
+  });
+  const summary = {
+    total: items.length, crosscheck: 0, failover_only: 0, single_source: 0, no_source: 0,
+    equivalents: 0, equivalent_groups: 0,
+  };
+  for (const it of items) summary[it.mode] += 1;
+  for (const it of items) {
+    if (it.equivalents.length > 0) summary.equivalents += 1;
+    summary.equivalent_groups += it.equivalents.length;
+  }
+  return {
+    policy: {
+      version: (policy && policy.version) || 1,
+      defaults: (policy && policy.defaults) || null,
+      field_tolerances: (policy && policy.field_tolerances) || {},
+      fields,
+      params: (policy && policy.params) || {},
+    },
+    summary,
+    capabilities: items,
+  };
+}
+
+/**
+ * 归档真实覆盖（只读）：按 sourceBreakdown 统计各能力是否已有 open-licensed 真实记录。
+ * 「归档覆盖」≠「多源备份覆盖」：前者看某能力是否有任一真实来源的记录，后者看策略内是否有 ≥2 个可互为备份的来源。
+ */
+function buildArchiveCoverage(dataDir) {
+  const breakdown = sourceBreakdown(dataDir);
+  const total = breakdown.length;
+  let withOpenLicensed = 0;
+  let onlySynthetic = 0;
+  let withoutRecords = 0;
+  const missing = [];
+  for (const c of breakdown) {
+    const sources = Array.isArray(c.sources) ? c.sources : [];
+    if (sources.length === 0) {
+      withoutRecords += 1;
+      missing.push(c.capability);
+      continue;
+    }
+    const hasReal = sources.some((s) => (Array.isArray(s.authorizations) && s.authorizations.includes("open-licensed"))
+      || (!Array.isArray(s.authorizations) && !String(s.source || "").startsWith("synthetic")));
+    if (hasReal) withOpenLicensed += 1;
+    else {
+      onlySynthetic += 1;
+      missing.push(c.capability);
+    }
+  }
+  return {
+    capabilities_total: total,
+    capabilities_with_open_licensed: withOpenLicensed,
+    capabilities_only_synthetic: onlySynthetic,
+    capabilities_without_records: withoutRecords,
+    without_open_licensed: missing,
+  };
+}
+
+async function aggregateInto(dataDir, capability, options) {
+  const opts = options || {};
+  const loaded = Array.isArray(opts.providers) && opts.providers.length > 0
+    ? { ok: true, providers: opts.providers.slice(), issues: [] }
+    : loadConfiguredProviders({ root: ROOT, includeExternal: process.env.ACADEMIC_OFFLINE !== "1" });
+  if (!loaded.ok || loaded.providers.length === 0) {
+    return {
+      ok: false, mode: opts.failover ? "failover" : "all-sources",
+      results: [{
+        capability,
+        ok: false,
+        record_count: 0,
+        error: {
+          code: "PROVIDER_LOAD_FAILED",
+          message: loaded.issues.map((i) => `${i.source}: ${i.message}`).join("；") || "没有可用的合规 provider",
+        },
+      }],
+    };
+  }
+  const supported = Array.from(new Set(loaded.providers.flatMap((p) => p.capabilities())));
+  const targets = capability === "all" ? supported : [capability];
+  const actor = opts.actor || "academic_admin";
+  if (opts.failover) {
+    let policy;
+    try {
+      policy = opts.policy || loadSourcePolicy(ROOT);
+    } catch (err) {
+      return { ok: false, mode: "failover", results: [], error: { code: "POLICY_LOAD_FAILED", message: err.message } };
+    }
+    return runFailoverAggregate({ dataDir, requested: capability, targets, providers: loaded.providers, policy, actor });
+  }
+  const aggregator = new Aggregator({ providers: loaded.providers, archiveDir: dataDir });
+  const results = [];
+  for (const cap of targets) {
+    if (!supported.includes(cap)) {
+      results.push({ capability: cap, ok: false, error: { code: "CAPABILITY_NOT_SUPPORTED", message: `不支持：${cap}` } });
+      continue;
+    }
+    const res = await aggregator.aggregate(cap, DEFAULT_PARAMS[cap] || {});
+    results.push({
+      capability: cap, ok: res.ok, record_count: res.record_count,
+      archive: res.archive, conflicts: res.conflicts.length,
+      sources: res.sources, error: res.error || null,
+    });
+    appendJsonl(path.join(dataDir, "aggregation_log.jsonl"), {
+      time: nowIso(), kind: "aggregation", action: "aggregate", capability: cap,
+      ok: res.ok, record_count: res.record_count,
+      archive_file: res.archive ? res.archive.file : null,
+      archive_total: res.archive ? res.archive.total_records : null,
+      batch_id: res.archive ? res.archive.batch_id : null,
+      record_schema_version: RECORD_SCHEMA_VERSION,
+      conflicts: res.conflicts.length,
+      sources: res.sources.map((s) => s.source),
+      source_details: res.sources,
+      params: res.params,
+      errors: res.errors.map((e) => `${e.source}:${e.error && e.error.code}`),
+      actor,
+    });
+  }
+  return { ok: results.some((r) => r.ok), mode: "all-sources", results };
+}
+
+function createAdminServer(opts) {
+  const password = opts && opts.password;
+  if (!password) throw new Error("必须配置管理密码（ACADEMIC_ADMIN_PASSWORD / ZHIDAAPI_ADMIN_PASSWORD / --password）");
+  const pwHash = sha256(password);
+  const dataDir = path.resolve((opts && opts.dataDir) || DEFAULT_DATA_DIR);
+  const callLogPath = resolveCallLogPath(
+    opts && opts.callLogPath !== undefined
+      ? opts.callLogPath
+      : (process.env.ACADEMIC_API_CALL_LOG || DEFAULT_CALL_LOG_PATH)
+  );
+  const cookieSecure = !!(opts && opts.cookieSecure);
+  const reportsDir = path.resolve((opts && opts.reportsDir) || path.join(ROOT, "reports"));
+  const injectedProviders = opts && Array.isArray(opts.providers) && opts.providers.length > 0 ? opts.providers.slice() : null;
+  let healthcheckInFlight = false;
+  fs.mkdirSync(dataDir, { recursive: true });
+  const sessions = new Map();
+  const failures = new Map();
+  const auditFile = path.join(dataDir, "admin_audit.jsonl");
+
+  function audit(action, detail) {
+    appendJsonl(auditFile, { time: nowIso(), kind: "admin", action, target: "admin", detail: detail || "" });
+  }
+
+  function callLogSummary() {
+    if (!callLogPath) return { exists: false, entries: 0, invalid_lines: 0, last_time: null };
+    return logSummary(callLogPath);
+  }
+
+  function loadProviders() {
+    if (injectedProviders) return { ok: true, providers: injectedProviders.slice(), issues: [] };
+    return loadConfiguredProviders({ root: ROOT, includeExternal: process.env.ACADEMIC_OFFLINE !== "1" });
+  }
+
+  function effectivePolicy() {
+    return (opts && opts.policy) || loadSourcePolicy(ROOT);
+  }
+
+  function latestHealthcheck() {
+    try {
+      if (!fs.existsSync(reportsDir)) return { exists: false, file: null, saved_at: null, result: null };
+      const files = fs.readdirSync(reportsDir).filter((n) => /^healthcheck-.*\.json$/.test(n)).sort();
+      if (!files.length) return { exists: false, file: null, saved_at: null, result: null };
+      const name = files[files.length - 1];
+      let parsed;
+      try { parsed = JSON.parse(fs.readFileSync(path.join(reportsDir, name), "utf8")); }
+      catch (e) { return { exists: true, file: name, saved_at: null, result: null, error: "巡检快照不是合法 JSON：" + e.message }; }
+      return {
+        exists: true, file: name,
+        saved_at: parsed && parsed.saved_at ? parsed.saved_at : null,
+        result: parsed && parsed.result ? parsed.result : null,
+      };
+    } catch (err) {
+      return { exists: false, file: null, saved_at: null, result: null, error: err.message };
+    }
+  }
+
+  function healthcheckRunner() {
+    if (opts && typeof opts.healthCheck === "function") return (o) => opts.healthCheck(o);
+    return (o) => runHealthCheck({
+      capabilities: o && o.capabilities,
+      router: opts && opts.router ? opts.router : undefined,
+      policy: opts && opts.policy ? opts.policy : undefined,
+    });
+  }
+
+  function newSession() {
+    const token = crypto.randomBytes(32).toString("base64url");
+    const csrf = crypto.randomBytes(24).toString("base64url");
+    sessions.set(token, { csrf, expires: Date.now() + SESSION_TTL_MS });
+    return { token, csrf };
+  }
+
+  function getSession(req) {
+    const token = parseCookies(req).academic_admin || "";
+    if (!token) return null;
+    const s = sessions.get(token);
+    if (!s) return null;
+    if (s.expires < Date.now()) { sessions.delete(token); return null; }
+    return { token, ...s };
+  }
+
+  function tooMany(ip) {
+    const now = Date.now();
+    const arr = (failures.get(ip) || []).filter((t) => now - t < LOGIN_FAIL_WINDOW_MS);
+    failures.set(ip, arr);
+    return arr.length >= LOGIN_FAIL_LIMIT;
+  }
+
+  async function handle(req, res) {
+    const parsed = new URL(req.url, "http://localhost");
+    const pathname = parsed.pathname;
+    const ip = req.socket.remoteAddress || "unknown";
+    try {
+      // ---------- static ----------
+      if (req.method === "GET" && ALLOWED_STATIC.has(pathname)) {
+        const name = pathname === "/" ? "index.html" : pathname.slice(1);
+        const fp = path.join(STATIC_DIR, name);
+        if (!fs.existsSync(fp)) return errJson(res, 404, "NOT_FOUND", "文件不存在");
+        const raw = fs.readFileSync(fp);
+        res.writeHead(200, {
+          "Content-Type": MIME[path.extname(fp)] || "application/octet-stream",
+          "Content-Length": raw.length,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+          "Referrer-Policy": "no-referrer",
+          "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+        });
+        return res.end(raw);
+      }
+      if (pathname === "/api/health" && req.method === "GET") {
+        return json(res, 200, { ok: true, service: "academic-research-admin", version: "v1" });
+      }
+      if (pathname === "/api/login" && req.method === "POST") {
+        if (tooMany(ip)) return errJson(res, 429, "TOO_MANY_ATTEMPTS", "尝试次数过多，请稍后再试");
+        const body = await readJson(req);
+        const cand = typeof body.password === "string" ? body.password : "";
+        if (sha256(cand) !== pwHash) {
+          const arr = failures.get(ip) || []; arr.push(Date.now()); failures.set(ip, arr);
+          audit("login_failed", "密码错误");
+          return errJson(res, 401, "INVALID_CREDENTIALS", "密码错误");
+        }
+        failures.delete(ip);
+        const s = newSession();
+        audit("login_success", "管理员登录");
+        const cookie = `academic_admin=${s.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_MS / 1000}${cookieSecure ? "; Secure" : ""}`;
+        return json(res, 200, { ok: true, csrf_token: s.csrf }, { "Set-Cookie": cookie });
+      }
+      // ---------- auth required ----------
+      const sess = getSession(req);
+      if (!sess) return errJson(res, 401, "UNAUTHORIZED", "请先登录后台");
+      const needCsrf = ["POST", "PATCH", "PUT", "DELETE"].includes(req.method);
+      if (needCsrf && String(req.headers["x-csrf-token"] || "") !== sess.csrf) {
+        return errJson(res, 403, "CSRF_FAILED", "缺少或错误的 X-CSRF-Token");
+      }
+      if (pathname === "/api/me" && req.method === "GET") {
+        return json(res, 200, { ok: true, username: "admin", csrf_token: sess.csrf });
+      }
+      if (pathname === "/api/logout" && req.method === "POST") {
+        sessions.delete(sess.token);
+        audit("logout", "管理员退出登录");
+        const cookie = `academic_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${cookieSecure ? "; Secure" : ""}`;
+        return json(res, 200, { ok: true }, { "Set-Cookie": cookie });
+      }
+      if (pathname === "/api/overview" && req.method === "GET") {
+        const check = await runCheck(dataDir, { projectRoot: ROOT });
+        const meta = readArchiveMeta(dataDir);
+        const aggLog = logSummary(path.join(dataDir, "aggregation_log.jsonl"));
+        const auditLog = logSummary(path.join(dataDir, "admin_audit.jsonl"));
+        const callLog = callLogSummary();
+        const loaded = loadProviders();
+        const capMeta = meta.capabilities || {};
+        let archiveCoverage = null;
+        let coverageError = null;
+        try { archiveCoverage = buildArchiveCoverage(dataDir); } catch (err) { coverageError = err.message; }
+        let resilienceSummary = null;
+        try { resilienceSummary = buildSourceResilience(loaded.providers, effectivePolicy()).summary; } catch (err) { resilienceSummary = null; }
+        return json(res, 200, {
+          ok: true,
+          generated_at: nowIso(),
+          project: { name: PROJECT_PKG.name, version: PROJECT_PKG.version },
+          record_schema_version: RECORD_SCHEMA_VERSION,
+          capabilities: { total: CAPABILITY_CATALOG.length, ids: CAPS.slice() },
+          providers: loaded.providers.map((p) => ({
+            name: p.name, authorization: p.authorization, capabilities: p.capabilities().length,
+          })),
+          provider_load_issues: loaded.issues,
+          archive: {
+            dir: meta.dir,
+            exists: meta.exists,
+            error: meta.error || null,
+            updated_at: meta.updated_at,
+            created_at: meta.created_at,
+            manifest_version: meta.version,
+            manifest_record_schema: meta.record_schema,
+            capabilities: Object.keys(capMeta).length,
+            files: check.archive.summary.files,
+            total_records: check.archive.summary.manifest_records,
+            parsed_records: check.archive.summary.parsed_records,
+            schema_v2_records: check.archive.summary.schema_v2_records,
+            legacy_records: check.archive.summary.legacy_records,
+            duplicate_snapshots: check.archive.summary.duplicate_snapshots,
+            sources: check.archive.summary.sources,
+            authorizations: check.archive.summary.authorizations,
+            data_statuses: check.archive.summary.data_statuses,
+          },
+          quality: {
+            ok: check.ok,
+            checked_at: check.checked_at,
+            error_count: check.archive.errors.length,
+            warning_count: check.archive.warnings.length,
+            provider_ok: check.provider.ok,
+          },
+          archive_coverage: archiveCoverage,
+          archive_coverage_error: coverageError,
+          resilience_summary: resilienceSummary,
+          logs: { aggregation: aggLog, admin_audit: auditLog, call_log: callLog },
+          recent: recentLogs(dataDir, callLogPath, 6),
+          disclaimer: DISCLAIMER,
+        });
+      }
+      if (pathname === "/api/catalog" && req.method === "GET") {
+        return json(res, 200, catalogPayload(dataDir));
+      }
+      if (pathname === "/api/quality" && req.method === "GET") {
+        const check = await runCheck(dataDir, { projectRoot: ROOT });
+        const meta = readArchiveMeta(dataDir);
+        return json(res, 200, {
+          ok: true,
+          generated_at: nowIso(),
+          archive_exists: meta.exists,
+          archive_error: meta.error || null,
+          check,
+          logs: {
+            aggregation: logSummary(path.join(dataDir, "aggregation_log.jsonl")),
+            admin_audit: logSummary(path.join(dataDir, "admin_audit.jsonl")),
+            call_log: callLogSummary(),
+          },
+          disclaimer: DISCLAIMER,
+        });
+      }
+      if (pathname === "/api/documentation" && req.method === "GET") {
+        return json(res, 200, { ok: true, generated_at: nowIso(), ...DOCUMENTATION_PAYLOAD });
+      }
+      const docsMatch = /^\/api\/docs\/([A-Za-z0-9._-]+)$/.exec(pathname);
+      if (docsMatch && req.method === "GET") {
+        const name = docsMatch[1];
+        if (name === "openapi.json") return json(res, 200, OPENAPI_SPEC);
+        if (!DOC_FILE_NAMES.has(name)) return errJson(res, 404, "NOT_FOUND", "文档不存在");
+        const file = path.join(ROOT, "docs", "api", name);
+        if (!fs.existsSync(file)) return errJson(res, 404, "NOT_FOUND", "文档文件不存在");
+        return json(res, 200, { ok: true, name, content: fs.readFileSync(file, "utf8") });
+      }
+      if (pathname === "/api/sources" && req.method === "GET") {
+        const loaded = loadProviders();
+        const providers = loaded.providers.map((p) => ({
+          name: p.name,
+          authorization: p.authorization,
+          authorization_ref: p.authorizationRef || null,
+          data_status: p.authorization === "synthetic" ? "sample" : "licensed",
+          status: p.authorization === "synthetic" ? "可用（仅合成样例）" : "已启用（开放许可）",
+          capabilities: p.capabilities(),
+          note: p.authorization === "synthetic"
+            ? "不访问外部网络；仅用于学术研究框架验证"
+            : "按 config/data_sources.json 加载；仅使用许可覆盖的能力与字段",
+        }));
+        const recentBatches = readJsonl(path.join(dataDir, "aggregation_log.jsonl"), Number.MAX_SAFE_INTEGER)
+          .filter((e) => e.kind === "aggregation")
+          .sort((a, b) => String(b.time || "").localeCompare(String(a.time || "")))
+          .slice(0, 20);
+        let resilience = null;
+        let resilienceError = null;
+        try {
+          resilience = buildSourceResilience(providers, effectivePolicy());
+        } catch (err) {
+          resilienceError = err.message;
+        }
+        return json(res, 200, {
+          ok: true,
+          providers,
+          provider_load_issues: loaded.issues,
+          open_licensed_note: providers.some((p) => p.authorization === "open-licensed")
+            ? "开放许可数据源：按 config/data_sources.json 加载；请核对许可文件与字段范围"
+            : "开放许可数据源：当前未启用（新增 Provider 须提供许可条款引用 authorizationRef）",
+          capabilities: CAPABILITY_CATALOG.map((c) => {
+            const supporting = providers.filter((p) => p.capabilities.includes(c.id)).map((p) => p.name);
+            return {
+              capability: c.id, label: c.label, domain: c.domain, description: c.description,
+              provider: supporting.join(", ") || "未配置",
+              status: supporting.length
+                ? (supporting.includes("synthetic") ? "synthetic-implemented" : "configured")
+                : "unavailable",
+            };
+          }),
+          archive: readArchiveMeta(dataDir),
+          source_breakdown: sourceBreakdown(dataDir),
+          recent_batches: recentBatches,
+          source_registry: inspectSources({ root: ROOT }),
+          resilience,
+          resilience_error: resilienceError,
+          latest_healthcheck: latestHealthcheck(),
+          archive_coverage: (() => {
+            try { return buildArchiveCoverage(dataDir); } catch (err) { return { error: err.message }; }
+          })(),
+        });
+      }
+      if (pathname === "/api/healthcheck" && req.method === "GET") {
+        return json(res, 200, { ok: true, generated_at: nowIso(), ...latestHealthcheck() });
+      }
+      if (pathname === "/api/healthcheck" && req.method === "POST") {
+        const body = await readJson(req);
+        let capabilities;
+        if (body.capabilities !== undefined) {
+          if (!Array.isArray(body.capabilities) || body.capabilities.some((c) => typeof c !== "string" || !CAPS.includes(c))) {
+            return errJson(res, 400, "INVALID_PARAM", "capabilities 必须是已定义能力 id 的数组");
+          }
+          capabilities = body.capabilities.length > 0 ? body.capabilities.slice() : undefined;
+        }
+        if (healthcheckInFlight) return errJson(res, 409, "HEALTHCHECK_IN_PROGRESS", "已有健康巡检在执行，请稍后再试");
+        healthcheckInFlight = true;
+        try {
+          const result = await healthcheckRunner()({ capabilities });
+          let snapshot = null;
+          if (result && result.summary && result.summary.total > 0 && !result.error) {
+            snapshot = writeHealthcheckSnapshot(result, { reportsDir });
+            result.snapshot_file = snapshot.file;
+          }
+          const s = (result && result.summary) || {};
+          audit("healthcheck", `multi_source=${s.multi_source || 0} consistent=${s.consistent || 0} inconsistent=${s.inconsistent || 0} failed=${s.failed || 0}`);
+          return json(res, 200, {
+            ok: true, result,
+            saved_file: snapshot ? snapshot.file : null,
+            latest_healthcheck: latestHealthcheck(),
+          });
+        } catch (err) {
+          return errJson(res, 500, "HEALTHCHECK_FAILED", (err && err.message) || "健康巡检失败");
+        } finally {
+          healthcheckInFlight = false;
+        }
+      }
+      if (pathname === "/api/aggregate" && req.method === "POST") {
+        const body = await readJson(req);
+        const capability = typeof body.capability === "string" && body.capability ? body.capability : "all";
+        if (capability !== "all" && !CAPS.includes(capability)) {
+          return errJson(res, 400, "INVALID_PARAM", "未知 capability");
+        }
+        const failover = body.failover === true;
+        const agg = await aggregateInto(dataDir, capability, {
+          failover,
+          providers: injectedProviders || undefined,
+          policy: failover && opts && opts.policy ? opts.policy : undefined,
+          actor: "academic_admin",
+        });
+        if (agg.error) return errJson(res, 500, agg.error.code || "AGGREGATE_FAILED", agg.error.message || "聚合失败");
+        audit("aggregate", `capability=${capability}${failover ? " failover=true" : ""} mode=${agg.mode} records=${agg.results.reduce((a, r) => a + (r.record_count || 0), 0)}`);
+        return json(res, 200, {
+          ok: agg.ok, mode: agg.mode, failover,
+          results: agg.results, archive: readArchiveMeta(dataDir),
+        });
+      }
+      if (pathname === "/api/archive" && req.method === "GET") {
+        const cap = parsed.searchParams.get("capability") || "";
+        if (cap && !CAPS.includes(cap)) return errJson(res, 400, "INVALID_PARAM", "未知 capability");
+        const limit = clampInt(parsed.searchParams.get("limit"), 50, 1, 500);
+        const offset = clampInt(parsed.searchParams.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
+        const result = queryArchive(dataDir, {
+          capability: cap,
+          source: parsed.searchParams.get("source") || "",
+          data_status: parsed.searchParams.get("data_status") || "",
+          authorization: parsed.searchParams.get("authorization") || "",
+          q: parsed.searchParams.get("q") || "",
+          latest: false,
+          order: "desc",
+          limit,
+          offset,
+        });
+        return json(res, 200, result);
+      }
+      if (pathname === "/api/logs" && req.method === "GET") {
+        const kind = (parsed.searchParams.get("kind") || "").trim();
+        const limit = clampInt(parsed.searchParams.get("limit"), 200, 1, 500);
+        const offset = clampInt(parsed.searchParams.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
+        let items = readJsonl(path.join(dataDir, "aggregation_log.jsonl"), Number.MAX_SAFE_INTEGER)
+          .concat(readJsonl(auditFile, Number.MAX_SAFE_INTEGER))
+          .concat(callLogPath ? readJsonl(callLogPath, Number.MAX_SAFE_INTEGER) : []);
+        if (kind) items = items.filter((e) => e.kind === kind);
+        items.sort((a, b) => String(b.time || "").localeCompare(String(a.time || "")));
+        const total = items.length;
+        items = items.slice(offset, offset + limit);
+        return json(res, 200, { ok: true, kind: kind || null, total, offset, limit, items });
+      }
+      if (pathname.startsWith("/api/members")) {
+        return errJson(res, 404, "NOT_FOUND", "会员管理功能已移除");
+      }
+      return errJson(res, 404, "NOT_FOUND", "接口不存在");
+    } catch (err) {
+      if (err && err.status && err.code) return errJson(res, err.status, err.code, err.message);
+      console.error("[academic-admin] error:", err && err.message);
+      return errJson(res, 500, "INTERNAL_ERROR", "服务内部错误");
+    }
+  }
+
+  return http.createServer((req, res) => { handle(req, res); });
+}
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  let host = "127.0.0.1", port = 8766, dataDir = DEFAULT_DATA_DIR, password = process.env.ACADEMIC_ADMIN_PASSWORD || process.env.ZHIDAAPI_ADMIN_PASSWORD || "";
+  let cookieSecure = false;
+  let callLogPath;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--host") host = args[++i];
+    else if (args[i] === "--port") port = parseInt(args[++i], 10);
+    else if (args[i] === "--data-dir") dataDir = args[++i];
+    else if (args[i] === "--password") password = args[++i];
+    else if (args[i] === "--cookie-secure") cookieSecure = true;
+    else if (args[i] === "--call-log") callLogPath = args[++i];
+  }
+  if (!password) {
+    console.error("错误：必须通过环境变量 ACADEMIC_ADMIN_PASSWORD（或 ZHIDAAPI_ADMIN_PASSWORD）或 --password 设置管理密码");
+    process.exit(1);
+  }
+  const server = createAdminServer({ password, dataDir, cookieSecure, callLogPath });
+  server.listen(port, host, () => {
+    console.log(`academic-research admin serving on http://${host}:${port} (data: ${dataDir})`);
+  });
+}
+
+module.exports = { createAdminServer, aggregateInto, buildSourceResilience, buildArchiveCoverage };

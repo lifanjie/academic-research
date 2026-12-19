@@ -1,0 +1,22 @@
+# Local environment / secrets (never commit)
+.env
+.env.*
+密码.txt
+*.pem
+*.key
+*.p12
+
+# Runtime logs, caches and dependencies
+logs/
+node_modules/
+.cache/
+*.log
+
+# Local research archive data and generated evidence reports
+# (third-party/open-licensed data is for local academic use only; do not redistribute)
+data/
+reports/
+
+# OS / editor
+.DS_Store
+Thumbs.db
