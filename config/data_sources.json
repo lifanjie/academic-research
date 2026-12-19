@@ -107,7 +107,8 @@
         "industryPe",
         "financeSheet",
         "etfPcf",
-        "financeIndicator"
+        "financeIndicator",
+        "etfThsSpot"
       ],
       "planned_extra_fields": {},
       "terms_url": null,
@@ -444,7 +445,8 @@
         "industryPe",
         "financeSheet",
         "etfPcf",
-        "financeIndicator"
+        "financeIndicator",
+        "etfThsSpot"
       ],
       "planned_capabilities": [],
       "planned_extra_fields": {

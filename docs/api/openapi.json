@@ -515,7 +515,8 @@
             "industryPe",
             "financeSheet",
             "etfPcf",
-            "financeIndicator"
+            "financeIndicator",
+            "etfThsSpot"
           ]
         }
       },
@@ -620,7 +621,8 @@
             "industryPe",
             "financeSheet",
             "etfPcf",
-            "financeIndicator"
+            "financeIndicator",
+            "etfThsSpot"
           ]
         }
       },
@@ -989,7 +991,8 @@
               "industryPe",
               "financeSheet",
               "etfPcf",
-              "financeIndicator"
+              "financeIndicator",
+              "etfThsSpot"
             ]
           },
           "key": {
@@ -1257,7 +1260,8 @@
                     "industryPe",
                     "financeSheet",
                     "etfPcf",
-                    "financeIndicator"
+                    "financeIndicator",
+                    "etfThsSpot"
                   ]
                 },
                 "label": {
@@ -1437,6 +1441,7 @@
               "financeSheet",
               "etfPcf",
               "financeIndicator",
+              "etfThsSpot",
               null
             ]
           },
@@ -1650,7 +1655,8 @@
               "industryPe",
               "financeSheet",
               "etfPcf",
-              "financeIndicator"
+              "financeIndicator",
+              "etfThsSpot"
             ]
           },
           "params": {

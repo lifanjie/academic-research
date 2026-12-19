@@ -2082,17 +2082,43 @@
 | `debt_to_assets` | number | - | 资产负债率（源为百分数 %） |
 | `total_assets` | number | 元 | 总资产 |
 
+### ETF 净值快照（同花顺）（`etfThsSpot`）
+
+- 域：基金
+- 描述：同花顺 ETF 实时/最新净值快照（对应 etf 的 nav/unitNav/navChange/navChangePct/purchaseStatus/redemptionStatus 等字段的公共候选，非 ashareapi 官方/非等价）：来自 AKShare fund_etf_spot_ths（同花顺，非 EM push2）；实测 1828 行/16 列（序号、基金代码、基金名称、当前/前一日单位净值与累计净值、增长值、增长率、赎回/申购状态、最新交易日、最新单位/累计净值、基金类型、查询日期）。
+- 主键：`fund_code|latest_trade_date`（基金代码 + 最新交易日 唯一标识一条 ETF 净值快照）
+- 默认参数：`{"limit":500}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `seq` | number | - | 序号 |
+| `fund_code` | string | - | 基金代码（6 位） |
+| `fund_name` | string | - | 基金名称 |
+| `current_unit_nav` | number | 元 | 当前-单位净值 |
+| `current_cumulative_nav` | number | 元 | 当前-累计净值 |
+| `prev_unit_nav` | number | 元 | 前一日-单位净值 |
+| `prev_cumulative_nav` | number | 元 | 前一日-累计净值 |
+| `growth_value` | number | - | 增长值 |
+| `growth_rate` | number | - | 增长率（源值，需核对单位 %） |
+| `redemption_status` | string | - | 赎回状态（源值） |
+| `purchase_status` | string | - | 申购状态（源值） |
+| `latest_trade_date` | string | - | 最新-交易日 |
+| `latest_unit_nav` | number | 元 | 最新-单位净值 |
+| `latest_cumulative_nav` | number | 元 | 最新-累计净值 |
+| `fund_type` | string | - | 基金类型 |
+| `query_date` | string | - | 查询日期 |
+
 ## 3. 已配置 Provider
 
 | id | 名称 | kind | enabled | authorization | 能力 |
 |---|---|---|---|---|---|
-| `synthetic` | 合成样例 | synthetic | 是 | synthetic | `quote`、`kline`、`hot`、`finance`、`sector`、`fundFlow`、`lhb`、`news`、`macro`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator` |
+| `synthetic` | 合成样例 | synthetic | 是 | synthetic | `quote`、`kline`、`hot`、`finance`、`sector`、`fundFlow`、`lhb`、`news`、`macro`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator`、`etfThsSpot` |
 | `eastmoney` | 东方财富 | external | 否 | - | `quote`、`kline`、`finance`、`fundFlow`、`lhb`、`sector`、`hot`、`news` |
 | `sina_finance` | 新浪财经 | external | 否 | - | `quote`、`kline`、`news`、`hot` |
 | `tencent_finance` | 腾讯财经 | external | 否 | - | `quote`、`kline`、`hot` |
 | `baostock` | 证券宝（BaoStock） | external | 是 | open-licensed | `quote`、`kline`、`tradeCalendar`、`indexConstituent`、`indexMembership`、`companyProfile`、`valuation`、`finance`、`suspension`、`earningsForecast`、`earningsExpress` |
 | `tushare` | Tushare | external | 否 | open-licensed | `quote`、`finance`、`fundFlow`、`lhb` |
-| `akshare` | AKShare | external | 是 | open-licensed | `quote`、`kline`、`finance`、`fundFlow`、`lhb`、`macro`、`news`、`sector`、`hot`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexMembership`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator` |
+| `akshare` | AKShare | external | 是 | open-licensed | `quote`、`kline`、`finance`、`fundFlow`、`lhb`、`macro`、`news`、`sector`、`hot`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexMembership`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator`、`etfThsSpot` |
 | `akshare_sina` | AKShare 新浪历史行情通道 | external | 是 | open-licensed | `quote`、`kline` |
 | `akshare_em` | AKShare 东方财富财务指标备用通道 | external | 是 | open-licensed | `finance` |
 | `akshare_csindex` | AKShare 中证指数成分备用通道 | external | 是 | open-licensed | `indexConstituent` |
@@ -2221,5 +2247,6 @@
 | `financeSheet` | `synthetic`、`akshare` | - |
 | `etfPcf` | `synthetic`、`akshare` | - |
 | `financeIndicator` | `synthetic`、`akshare` | - |
+| `etfThsSpot` | `synthetic`、`akshare` | - |
 
 > 仅为学术研究数据整理，不构成投资建议。数据源的实际启用状态与许可/阻塞项以 `node tools/academic_data_ops.js sources --json` 为准。

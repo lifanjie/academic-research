@@ -102,6 +102,7 @@
 | `financeSheet` | 三表指标（同花顺长表） | 公司财务 | 10 | `code|report_date|metric_name` | `{"code":"sh600519","statement":"profit","indicator":"按报告期","limit":120}` |
 | `etfPcf` | ETF 申购赎回清单（PCF） | 基金 | 17 | `fund_code|trade_date|security_code|market_code` | `{"code":"sh510300","limit":300}` |
 | `financeIndicator` | 财务分析指标（AKShare stock_financial_analysis_indicator） | 公司财务 | 23 | `code|report_date` | `{"code":"sh600519","start_year":"2024","limit":20}` |
+| `etfThsSpot` | ETF 净值快照（同花顺） | 基金 | 16 | `fund_code|latest_trade_date` | `{"limit":500}` |
 
 ## 已启用 Provider 覆盖
 
@@ -201,6 +202,7 @@
 | `financeSheet` | `synthetic`、`akshare` |
 | `etfPcf` | `synthetic`、`akshare` |
 | `financeIndicator` | `synthetic`、`akshare` |
+| `etfThsSpot` | `synthetic`、`akshare` |
 
 ## 归档记录字段
 
@@ -2458,6 +2460,34 @@ AKShare stock_financial_analysis_indicator(symbol, start_year) 的财务分析�
 | `debt_to_assets` | number | - | 资产负债率（源为百分数 %） |
 | `total_assets` | number | 元 | 总资产 |
 
-能力数量：94。
+## etfThsSpot · ETF 净值快照（同花顺）
+
+同花顺 ETF 实时/最新净值快照（对应 etf 的 nav/unitNav/navChange/navChangePct/purchaseStatus/redemptionStatus 等字段的公共候选，非 ashareapi 官方/非等价）：来自 AKShare fund_etf_spot_ths（同花顺，非 EM push2）；实测 1828 行/16 列（序号、基金代码、基金名称、当前/前一日单位净值与累计净值、增长值、增长率、赎回/申购状态、最新交易日、最新单位/累计净值、基金类型、查询日期）。
+
+- 域：基金
+- 主键：`fund_code|latest_trade_date`（基金代码 + 最新交易日 唯一标识一条 ETF 净值快照）
+- 默认参数：`{"limit":500}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `seq` | number | - | 序号 |
+| `fund_code` | string | - | 基金代码（6 位） |
+| `fund_name` | string | - | 基金名称 |
+| `current_unit_nav` | number | 元 | 当前-单位净值 |
+| `current_cumulative_nav` | number | 元 | 当前-累计净值 |
+| `prev_unit_nav` | number | 元 | 前一日-单位净值 |
+| `prev_cumulative_nav` | number | 元 | 前一日-累计净值 |
+| `growth_value` | number | - | 增长值 |
+| `growth_rate` | number | - | 增长率（源值，需核对单位 %） |
+| `redemption_status` | string | - | 赎回状态（源值） |
+| `purchase_status` | string | - | 申购状态（源值） |
+| `latest_trade_date` | string | - | 最新-交易日 |
+| `latest_unit_nav` | number | 元 | 最新-单位净值 |
+| `latest_cumulative_nav` | number | 元 | 最新-累计净值 |
+| `fund_type` | string | - | 基金类型 |
+| `query_date` | string | - | 查询日期 |
+
+能力数量：95。
 
 > 仅为学术研究数据整理，不构成投资建议；已配置 synthetic（sample）、AKShare（全部 83 个能力，open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，请以记录字段为准。

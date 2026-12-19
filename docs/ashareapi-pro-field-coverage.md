@@ -16,11 +16,11 @@
 
 ## 2. 当前总览（2026-12-19；来自 coverage JSON）
 
-- 端点 **91**；字段行 **1367**；显式映射 **835**；未映射 **532**。
-- 未映射分布：derived/platform 类 **199**（非外部数据源）；数据源型约 **333**（finance/finance-batch 各 29、etf 82 为最大）。
+- 端点 **91**；字段行 **1367**；显式映射 **841**；未映射 **526**。
+- 未映射分布：derived/platform 类 **199**（非外部数据源）；数据源型约 **327**（finance/finance-batch 各 29、etf 76 为最大）。
 - endpoints_by_status：`derived_candidate 2、partial 48、covered 11、partial_schema 4、gap_candidate 2、gap_unlicensed 0、derived 8、platform 10、platform_derived 6`。
 - fields_by_status：`derived_candidate 8、partial 648、covered 61、partial_schema 455、gap_candidate 4、gap_unlicensed 0、derived 90、platform 51、platform_derived 50`。
-- 项目能力数 **94**（catalog/provider）；archive 中有记录的能力 90（`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator` 尚无归档记录）。
+- 项目能力数 **95**（catalog/provider）；archive 中有记录的能力 90（`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator`、`etfThsSpot` 尚无归档记录）。
 
 ## 3. 已落地的新增能力 / 实际实现
 
@@ -45,6 +45,10 @@
 ### 3.2c financeIndicator（第 94 个能力，AKShare 财务分析指标）
 - 来源：AKShare `stock_financial_analysis_indicator(symbol, start_year)`；23 字段（摊薄/加权每股收益、每股净资产/经营现金流/资本公积/未分配利润、毛利率/净利率、加权 ROE/ROE、股息发放率、主营利润比重、总资产/存货/应收账款周转率、流动/速动比率、资产负债率、总资产等）；实测 600519(2025 起) 2 行、fields 23、weighted_roe 2026-06-30 为 16.75、roe 17.72、main_profit_proportion 108.3155；open-licensed。
 - 覆盖：finance/finance-batch 新增 `ROEWeighted→financeIndicator.weighted_roe`（raw 样例 16.75 与 2026-06-30 值精确匹配）与 `DividendPaidRatio→financeIndicator.dividend_payout_ratio`（字段语义对应；实测 2026 年该源值为 null，待核对）；各 121→**123/167**、unmapped 46→**44**；summary mapped **800→805**、unmapped **567→562**。
+
+### 3.2d etfThsSpot（第 95 个能力，同花顺 ETF 净值快照）
+- 来源 AKShare `fund_etf_spot_ths()`（同花顺，非 EM push2）；16 字段（序号、基金代码/名称、当前/前一日单位/累计净值、增长值、增长率、赎回/申购状态、最新交易日、最新单位/累计净值、基金类型、查询日期）；实测 510300：fields 16、current_unit_nav 4.0694、latest_unit_nav 4.0694、growth_value 0.0004、growth_rate 0.02、purchase_status 开放、redemption_status 开放、latest_trade_date 2026-12-18；open-licensed。
+- 覆盖：etf 新增 nav→current_unit_nav、unitNav→latest_unit_nav、navChange→growth_value、navChangePct→growth_rate、purchaseStatus→purchase_status、redemptionStatus→redemption_status（6 条语义/口径近似）；etf 37→**43/119**、unmapped 82→**76**；summary mapped **835→841**、unmapped **532→526**。
 
 ### 3.3 finance / finance-batch 映射
 - FINANCE_METRICS：28→**42**（新增 13 指标 + operating_revenue_per_share）。
