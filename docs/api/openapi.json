@@ -513,7 +513,8 @@
             "search",
             "stockList",
             "industryPe",
-            "financeSheet"
+            "financeSheet",
+            "etfPcf"
           ]
         }
       },
@@ -616,7 +617,8 @@
             "search",
             "stockList",
             "industryPe",
-            "financeSheet"
+            "financeSheet",
+            "etfPcf"
           ]
         }
       },
@@ -983,7 +985,8 @@
               "search",
               "stockList",
               "industryPe",
-              "financeSheet"
+              "financeSheet",
+              "etfPcf"
             ]
           },
           "key": {
@@ -1249,7 +1252,8 @@
                     "search",
                     "stockList",
                     "industryPe",
-                    "financeSheet"
+                    "financeSheet",
+                    "etfPcf"
                   ]
                 },
                 "label": {
@@ -1427,6 +1431,7 @@
               "stockList",
               "industryPe",
               "financeSheet",
+              "etfPcf",
               null
             ]
           },
@@ -1638,7 +1643,8 @@
               "search",
               "stockList",
               "industryPe",
-              "financeSheet"
+              "financeSheet",
+              "etfPcf"
             ]
           },
           "params": {

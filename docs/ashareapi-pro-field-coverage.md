@@ -16,11 +16,11 @@
 
 ## 2. 当前总览（2026-12-19；来自 coverage JSON）
 
-- 端点 **91**；字段行 **1367**；显式映射 **798**；未映射 **569**。
-- 未映射分布：derived/platform 类 **199**（非外部数据源）；数据源型约 **370**（finance/finance-batch 各 46、etf 85 为最大）。
+- 端点 **91**；字段行 **1367**；显式映射 **800**；未映射 **567**。
+- 未映射分布：derived/platform 类 **199**（非外部数据源）；数据源型约 **368**（finance/finance-batch 各 46、etf 83 为最大）。
 - endpoints_by_status：`derived_candidate 2、partial 48、covered 11、partial_schema 4、gap_candidate 2、gap_unlicensed 0、derived 8、platform 10、platform_derived 6`。
 - fields_by_status：`derived_candidate 8、partial 648、covered 61、partial_schema 455、gap_candidate 4、gap_unlicensed 0、derived 90、platform 51、platform_derived 50`。
-- 项目能力数 **92**（catalog/provider）；archive 中有记录的能力 90（`industryPe`、`financeSheet` 尚无归档记录）。
+- 项目能力数 **93**（catalog/provider）；archive 中有记录的能力 90（`industryPe`、`financeSheet`、`etfPcf` 尚无归档记录）。
 
 ## 3. 已落地的新增能力 / 实际实现
 
@@ -35,6 +35,11 @@
 - 10 字段：report_date、report_name、report_period、quarter_name、metric_name、value、single、yoy、mom、single_yoy；默认 `code=sh600519、statement=profit、indicator=按报告期、limit=120`。
 - 实测：profit 2550 行/51 metrics；balance 5950 行/119 metrics；cashflow 4500 行/90 metrics；sh600519 三表均 open-licensed。balance limit2 → accounts_payable value 3027434194.1、accounts_receivable value 364538360.24；cashflow limit2 → act_cash_flow_net value 84058979832.29、single 13368229713.23。
 - 为 finance/finance-batch 映射提供 raw 候选（value=累计/期末值，single=单期值，yoy/single_yoy/mom=源端比率小数；单位随 metric_name 不同、未统一；`units` 为空）。
+
+### 3.2b etfPcf（第 93 个能力，ETF 申购赎回清单）
+- 来源：AKShare `fund_etf_pcf(symbol)`（sse.com.cn/szse.cn ETF 每日申赎清单；非 EM push2）；16 字段（fund_code、trade_date、creation_unit、nav_per_unit、cash_difference、estimated_cash_difference、security_code、security_name、market_code、quantity、cash_substitute_flag、purchase_premium_rate、redemption_discount_rate、purchase_substitute_amount、redemption_substitute_amount、creation_redemption_cash）。
+- 实测 510300：300 行/16 列；行 510300/2026-12-18、creation_unit 900000、nav_per_unit 3661622、cash_difference 36131、estimated_cash_difference 37377、000001 平安银行 1500 股、premium/discount 0.1、purchase/redemption substitute 17670、creation_redemption_cash false；open-licensed。
+- 覆盖：etf 新增 `prlistDate→etfPcf.trade_date`、`prlistCashBalance→etfPcf.cash_difference`（2 条；etf 34→**36/119**、unmapped 85→**83**）；`prlistMarketVal/prlistTop20Ratio` 需按成分数量×价格/权重计算核对，仍未映射。
 
 ### 3.3 finance / finance-batch 映射
 - FINANCE_METRICS：28→**42**（新增 13 指标 + operating_revenue_per_share）。
@@ -77,7 +82,7 @@
 - finance/finance-batch 各余 46（多为 TTM/比例/特殊项目；MainIncomePS 等口径不一致；EBIT/FCFE/FCFF/ROE/TTM 等无直接匹配指标）。
 - etf 余 85（估值/规模/净值/费率/分红/持有人/换手率等）；其他 partial 见 §4。
 - sector-valuation 余 31；fund-short 余 6；dehydrated 余 4；industry-chain 余 1。
-- 归档未变：files 116 / parsed 9827 / schema_v2 9774 / legacy 53 / dup 2722 / errors 0 / archive caps 90 / provider checks 92；最近 npm test 325/325、check exit 0；Key 扫描为 0。
+- 归档未变：files 116 / parsed 9827 / schema_v2 9774 / legacy 53 / dup 2722 / errors 0 / archive caps 90 / provider checks 92；最近 npm test 326/326、check exit 0；Key 扫描为 0。
 
 ## 7. 证据与历史
 

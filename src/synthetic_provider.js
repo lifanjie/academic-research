@@ -31,7 +31,7 @@ class SyntheticProvider extends DataProvider {
   }
 
   capabilities() {
-    return ["quote", "kline", "hot", "finance", "sector", "fundFlow", "lhb", "news", "macro", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "indexMembership", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet"];
+    return ["quote", "kline", "hot", "finance", "sector", "fundFlow", "lhb", "news", "macro", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "indexMembership", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "etfPcf"];
   }
 
   async fetch(capability, params) {
@@ -1385,6 +1385,14 @@ class SyntheticProvider extends DataProvider {
           rows,
         },
         meta: { data_status: "sample", disclaimer: DISCLAIMER },
+      };
+    }
+    if (capability === "etfPcf") {
+      const rows = [{ fund_code: "510300", trade_date: "2026-12-18", creation_unit: 900000, nav_per_unit: 3661622, cash_difference: 36131, estimated_cash_difference: 37377, security_code: "000001", security_name: "平安银行", market_code: "102", quantity: 1500, cash_substitute_flag: "1", purchase_premium_rate: 0.1, redemption_discount_rate: 0.1, purchase_substitute_amount: 17670, redemption_substitute_amount: 17670, creation_redemption_cash: false }];
+      return {
+        source: this.name,
+        data: { code: String(p.code || "sh510300"), count: rows.length, fields: ["fund_code", "trade_date", "creation_unit", "nav_per_unit", "cash_difference", "estimated_cash_difference", "security_code", "security_name", "market_code", "quantity", "cash_substitute_flag", "purchase_premium_rate", "redemption_discount_rate", "purchase_substitute_amount", "redemption_substitute_amount", "creation_redemption_cash"], units: { creation_unit: "份", nav_per_unit: "元", cash_difference: "元", estimated_cash_difference: "元", quantity: "股", purchase_substitute_amount: "元", redemption_substitute_amount: "元" }, rows },
+        meta: { data_status: "sample", disclaimer: DISCLAIMER + "；ETF PCF 样例，仅作学术研究数据整理" },
       };
     }
     if (capability === "financeSheet") {

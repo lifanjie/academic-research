@@ -7452,6 +7452,108 @@
         "limit": 120
       },
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "etfPcf",
+      "label": "ETF 申购赎回清单（PCF）",
+      "domain": "基金",
+      "description": "ETF 每日申购赎回清单（PCF，对应 etf 的 prlistDate/prlistCashBalance 等 prlist* 字段候选）：来自 AKShare fund_etf_pcf（函数说明列出上交所/深交所 ETF 申赎清单 sse.com.cn/szse.cn，非 EM push2）；实测 510300 返回 300 行/16 列（基金代码、交易日期、申赎单位、申赎单位净值、现金差额、预估现金差额、证券代码/简称、市场代码、数量、现金替代标志、申购/赎回溢价比例/替代金额、申赎现金）；为每只 ETF 的最新每日 PCF 明细，非历史逐日。",
+      "fields": [
+        {
+          "name": "fund_code",
+          "type": "string",
+          "description": "基金代码（6 位）"
+        },
+        {
+          "name": "trade_date",
+          "type": "string",
+          "description": "交易日期（YYYY-MM-DD）"
+        },
+        {
+          "name": "creation_unit",
+          "type": "number",
+          "description": "申赎单位",
+          "unit": "份"
+        },
+        {
+          "name": "nav_per_unit",
+          "type": "number",
+          "description": "申赎单位净值",
+          "unit": "元"
+        },
+        {
+          "name": "cash_difference",
+          "type": "number",
+          "description": "现金差额",
+          "unit": "元"
+        },
+        {
+          "name": "estimated_cash_difference",
+          "type": "number",
+          "description": "预估现金差额",
+          "unit": "元"
+        },
+        {
+          "name": "security_code",
+          "type": "string",
+          "description": "成分证券代码"
+        },
+        {
+          "name": "security_name",
+          "type": "string",
+          "description": "成分证券简称"
+        },
+        {
+          "name": "market_code",
+          "type": "string",
+          "description": "市场代码（源值）"
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "description": "证券数量",
+          "unit": "股"
+        },
+        {
+          "name": "cash_substitute_flag",
+          "type": "string",
+          "description": "现金替代标志（源值）"
+        },
+        {
+          "name": "purchase_premium_rate",
+          "type": "number",
+          "description": "申购溢价比例（源值，需核对单位/口径）"
+        },
+        {
+          "name": "redemption_discount_rate",
+          "type": "number",
+          "description": "赎回折价比例（源值，需核对单位/口径）"
+        },
+        {
+          "name": "purchase_substitute_amount",
+          "type": "number",
+          "description": "申购替代金额",
+          "unit": "元"
+        },
+        {
+          "name": "redemption_substitute_amount",
+          "type": "number",
+          "description": "赎回替代金额",
+          "unit": "元"
+        },
+        {
+          "name": "creation_redemption_cash",
+          "type": "boolean",
+          "description": "申赎现金（源布尔值）"
+        }
+      ],
+      "key": "fund_code|trade_date|security_code|market_code",
+      "key_description": "基金代码 + 交易日期 + 成分证券代码 + 市场代码 唯一标识一条 PCF 成分记录",
+      "defaultParams": {
+        "code": "sh510300",
+        "limit": 300
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
     }
   ],
   "providers": [
@@ -7553,7 +7655,8 @@
         "search",
         "stockList",
         "industryPe",
-        "financeSheet"
+        "financeSheet",
+        "etfPcf"
       ],
       "blockers": [],
       "terms_url": null
@@ -7759,7 +7862,8 @@
         "search",
         "stockList",
         "industryPe",
-        "financeSheet"
+        "financeSheet",
+        "etfPcf"
       ],
       "blockers": [],
       "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html"
@@ -8880,6 +8984,13 @@
       "disabled_providers": []
     },
     "financeSheet": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
+    "etfPcf": {
       "enabled_providers": [
         "synthetic",
         "akshare"

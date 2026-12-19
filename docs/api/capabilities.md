@@ -100,6 +100,7 @@
 | `stockList` | A股股票清单（交易所列表） | 参考数据 | 6 | `code` | `{"limit":50}` |
 | `industryPe` | 行业市盈率（巨潮行业分类） | 市场估值 | 12 | `change_date|industry_classification|industry_code` | `{"symbol":"证监会行业分类","date":"20261218","limit":500}` |
 | `financeSheet` | 三表指标（同花顺长表） | 公司财务 | 10 | `code|report_date|metric_name` | `{"code":"sh600519","statement":"profit","indicator":"按报告期","limit":120}` |
+| `etfPcf` | ETF 申购赎回清单（PCF） | 基金 | 16 | `fund_code|trade_date|security_code|market_code` | `{"code":"sh510300","limit":300}` |
 
 ## 已启用 Provider 覆盖
 
@@ -197,6 +198,7 @@
 | `stockList` | `synthetic`、`akshare` |
 | `industryPe` | `synthetic`、`akshare` |
 | `financeSheet` | `synthetic`、`akshare` |
+| `etfPcf` | `synthetic`、`akshare` |
 
 ## 归档记录字段
 
@@ -2390,6 +2392,34 @@ A 股股票清单（部分对应 ashareapi 专业版 /v1/stocks 的 name/market/
 | `mom` | number | - | 环比 |
 | `single_yoy` | number | - | 单季同比 |
 
-能力数量：92。
+## etfPcf · ETF 申购赎回清单（PCF）
+
+ETF 每日申购赎回清单（PCF，对应 etf 的 prlistDate/prlistCashBalance 等 prlist* 字段候选）：来自 AKShare fund_etf_pcf（函数说明列出上交所/深交所 ETF 申赎清单 sse.com.cn/szse.cn，非 EM push2）；实测 510300 返回 300 行/16 列（基金代码、交易日期、申赎单位、申赎单位净值、现金差额、预估现金差额、证券代码/简称、市场代码、数量、现金替代标志、申购/赎回溢价比例/替代金额、申赎现金）；为每只 ETF 的最新每日 PCF 明细，非历史逐日。
+
+- 域：基金
+- 主键：`fund_code|trade_date|security_code|market_code`（基金代码 + 交易日期 + 成分证券代码 + 市场代码 唯一标识一条 PCF 成分记录）
+- 默认参数：`{"code":"sh510300","limit":300}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `fund_code` | string | - | 基金代码（6 位） |
+| `trade_date` | string | - | 交易日期（YYYY-MM-DD） |
+| `creation_unit` | number | 份 | 申赎单位 |
+| `nav_per_unit` | number | 元 | 申赎单位净值 |
+| `cash_difference` | number | 元 | 现金差额 |
+| `estimated_cash_difference` | number | 元 | 预估现金差额 |
+| `security_code` | string | - | 成分证券代码 |
+| `security_name` | string | - | 成分证券简称 |
+| `market_code` | string | - | 市场代码（源值） |
+| `quantity` | number | 股 | 证券数量 |
+| `cash_substitute_flag` | string | - | 现金替代标志（源值） |
+| `purchase_premium_rate` | number | - | 申购溢价比例（源值，需核对单位/口径） |
+| `redemption_discount_rate` | number | - | 赎回折价比例（源值，需核对单位/口径） |
+| `purchase_substitute_amount` | number | 元 | 申购替代金额 |
+| `redemption_substitute_amount` | number | 元 | 赎回替代金额 |
+| `creation_redemption_cash` | boolean | - | 申赎现金（源布尔值） |
+
+能力数量：93。
 
 > 仅为学术研究数据整理，不构成投资建议；已配置 synthetic（sample）、AKShare（全部 83 个能力，open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，请以记录字段为准。

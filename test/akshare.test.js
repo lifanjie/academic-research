@@ -19,7 +19,7 @@ test("akshare provider maps Tencent history rows to quote units/fields and calls
     };
   };
   const provider = new AKShareProvider({ bridge, now: () => Date.UTC(2026, 11, 16) });
-  assert.deepEqual(provider.capabilities(), ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet"]);
+  assert.deepEqual(provider.capabilities(), ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "etfPcf"]);
   assert.equal(provider.authorization, "open-licensed");
   assert.equal(provider.authorizationRef, "licenses/akshare/LICENSE.md");
   const source = inspectSources().sources.find((s) => s.id === "akshare");
@@ -4450,6 +4450,29 @@ test("akshare provider maps THS profit sheet long rows for financeSheet capabili
   assert.equal(requests[2].action, "cash_flow_sheet_ths");
   assert.equal(cashflow.data.statement, "cashflow");
   await assert.rejects(() => provider.fetch("financeSheet", { code: "sh600519", statement: "cash" }), (err) => err.code === "INVALID_PARAM");
+});
+
+test("akshare provider maps AKShare ETF PCF rows for etfPcf capability", async () => {
+  const requests = [];
+  const bridge = async (request) => {
+    requests.push(request);
+    return {
+      ok: true,
+      rows: [{ "基金代码": "510300", "交易日期": "2026-12-18", "申赎单位": 900000, "申赎单位净值": 3661622, "现金差额": 36131, "预估现金差额": 37377, "证券代码": "000001", "证券简称": "平安银行", "市场代码": "102", "证券数量": 1500, "现金替代标志": "1", "申购溢价比例": 0.1, "赎回折价比例": 0.1, "申购替代金额": 17670, "赎回替代金额": 17670, "申赎现金": false }],
+    };
+  };
+  const provider = new AKShareProvider({ bridge });
+  const result = await provider.fetch("etfPcf", { code: "sh510300", limit: 1 });
+  assert.equal(requests[0].action, "etf_pcf");
+  assert.deepEqual(requests[0].params, { symbol: "510300" });
+  assert.equal(result.data.fields.length, 16);
+  assert.equal(result.data.rows[0].fund_code, "510300");
+  assert.equal(result.data.rows[0].trade_date, "2026-12-18");
+  assert.equal(result.data.rows[0].cash_difference, 36131);
+  assert.equal(result.data.rows[0].creation_redemption_cash, false);
+  assert.equal(result.data.units.cash_difference, "元");
+  assert.equal(result.meta.data_status, "open-licensed");
+  await assert.rejects(() => provider.fetch("etfPcf", { code: "sh600519" }), (err) => err.code === "INVALID_PARAM");
 });
 
 test("flash maps EM global_news rows to id/time/title/content/url with article-id extraction and time sort", async () => {

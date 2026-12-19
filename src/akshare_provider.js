@@ -179,6 +179,7 @@ const ETF_KLINE_HISTORY_FIELDS = ["time", "open", "high", "low", "close", "volum
 const MINUTE_FIELDS = ["code", "time", "price", "volume", "amount"];
 const SECTOR_LIST_FIELDS = ["code", "name", "categories"];
 const FLASH_FIELDS = ["id", "time", "title", "content", "url"];
+const ETF_PCF_FIELDS = ["fund_code", "trade_date", "creation_unit", "nav_per_unit", "cash_difference", "estimated_cash_difference", "security_code", "security_name", "market_code", "quantity", "cash_substitute_flag", "purchase_premium_rate", "redemption_discount_rate", "purchase_substitute_amount", "redemption_substitute_amount", "creation_redemption_cash"];
 const FINANCE_SHEET_FIELDS = ["report_date", "report_name", "report_period", "quarter_name", "metric_name", "value", "single", "yoy", "mom", "single_yoy"];
 const INDUSTRY_PE_FIELDS = ["change_date", "industry_classification", "industry_level", "industry_code", "industry_name", "company_count", "included_company_count", "total_market_cap_static", "net_profit_static", "static_pe_weighted", "static_pe_median", "static_pe_arithmetic"];
 const SEARCH_FIELDS = ["code", "name", "type"];
@@ -493,7 +494,7 @@ const FUND_HOLDINGS_DETAIL_FIELDS = [
 ];
 const BUFFETT_INDEX_FIELDS = ["trade_date", "close", "total_market_value", "gdp"];
 const EQUITY_BOND_SPREAD_FIELDS = ["trade_date", "hs300_index", "equity_bond_spread", "equity_bond_spread_ma"];
-const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet"];
+const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "etfPcf"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function clampInt(value, min, max, fallback) {
@@ -1193,7 +1194,67 @@ class AKShareProvider extends DataProvider {
     if (capability === "stockList") return this._fetchStockList(params || {});
     if (capability === "industryPe") return this._fetchIndustryPe(params || {});
     if (capability === "financeSheet") return this._fetchFinanceSheet(params || {});
+    if (capability === "etfPcf") return this._fetchEtfPcf(params || {});
     throw new ProviderError("CAPABILITY_NOT_SUPPORTED", `AKShare provider 暂不支持能力：${capability}`);
+  }
+
+  async _fetchEtfPcf(p) {
+    const codeInput = normalizeCode(p.code || "sh510300");
+    const symbol = codeInput.replace(/^(sh|sz|bj)/, "");
+    if (!/^(5\d{5}|15\d{4})$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "etfPcf 需要 6 位 ETF 代码（沪市 5 开头或深市 15 开头）");
+    const limit = clampInt(p.limit, 1, 1000, 300);
+    let result;
+    try {
+      result = await this._bridge({ action: "etf_pcf", params: { symbol } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare fund_etf_pcf bridge 返回格式不符合预期");
+    }
+    const textOrNull = (value) => (value === null || value === undefined ? null : String(value).trim());
+    const toBool = (value) => value === true || value === 1 || String(value).trim().toLowerCase() === "true" || String(value).trim() === "1";
+    const rows = [];
+    for (const row of result.rows) {
+      if (!row) continue;
+      const tradeDate = textOrNull(row["交易日期"]);
+      const securityCode = textOrNull(row["证券代码"]);
+      const fundCode = textOrNull(row["基金代码"]);
+      if (!fundCode || !tradeDate || !securityCode) continue;
+      rows.push({
+        fund_code: fundCode,
+        trade_date: tradeDate.slice(0, 10),
+        creation_unit: num(row["申赎单位"]),
+        nav_per_unit: num(row["申赎单位净值"]),
+        cash_difference: num(row["现金差额"]),
+        estimated_cash_difference: num(row["预估现金差额"]),
+        security_code: securityCode,
+        security_name: textOrNull(row["证券简称"]),
+        market_code: textOrNull(row["市场代码"]),
+        quantity: num(row["证券数量"]),
+        cash_substitute_flag: textOrNull(row["现金替代标志"]),
+        purchase_premium_rate: num(row["申购溢价比例"]),
+        redemption_discount_rate: num(row["赎回折价比例"]),
+        purchase_substitute_amount: num(row["申购替代金额"]),
+        redemption_substitute_amount: num(row["赎回替代金额"]),
+        creation_redemption_cash: toBool(row["申赎现金"]),
+      });
+    }
+    rows.sort((a, b) => String(a.security_code).localeCompare(String(b.security_code)) || String(a.market_code).localeCompare(String(b.market_code)));
+    const sliced = rows.slice(0, limit);
+    return {
+      source: this.name,
+      data: {
+        code: codeInput,
+        count: sliced.length,
+        fields: ETF_PCF_FIELDS.slice(),
+        units: { creation_unit: "份", nav_per_unit: "元", cash_difference: "元", estimated_cash_difference: "元", quantity: "股", purchase_substitute_amount: "元", redemption_substitute_amount: "元" },
+        rows: sliced,
+      },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；ETF PCF 为交易所每日申赎清单最新快照（AKShare fund_etf_pcf），非历史逐日；申赎单位/比例/金额口径需核对" },
+    };
   }
 
   async _fetchFinanceSheet(p) {

@@ -17,7 +17,7 @@
 | 路径 | 说明 |
 |---|---|
 | `AGENTS.md` | 项目运行手册（数据契约、合规红线、操作流程、汇报格式） |
-| `src/catalog.js` | **数据契约唯一来源**：92 个能力的字段、单位、主键、默认参数、记录结构 v2 |
+| `src/catalog.js` | **数据契约唯一来源**：93 个能力的字段、单位、主键、默认参数、记录结构 v2 |
 | `src/archive.js` / `src/cache.js` | `LocalArchive`（JSONL + manifest，损坏 fail-closed）与 `FileCache` |
 | `src/integrity.js` | 归档完整性/质量检查、synthetic 字段契约检查 |
 | `src/data_access.js` | 只读数据访问核心（归档查询、provider 样例、目录/状态） |
@@ -70,14 +70,14 @@ node admin/server.js --host 127.0.0.1 --port 8766
 ## 当前基线（2026-12-19；以命令与 JSON 为准）
 
 - **权威覆盖矩阵**：`reports/ashareapi-pro-field-coverage-20261218.json`（Markdown 版 `docs/ashareapi-pro-field-coverage.md` 已重建为摘要；完整台账见 `reports/round131-clean-endpoint-ledger-20261219.md`）。
-  - 端点 91、字段行 **1367**；显式映射 **798**、未映射 **569**。
-  - 未映射中 derived/platform 类 **199**（非外部数据源），数据源型约 **370**（finance/finance-batch 各 46、etf 85 为最大）。
+  - 端点 91、字段行 **1367**；显式映射 **800**、未映射 **567**。
+  - 未映射中 derived/platform 类 **199**（非外部数据源），数据源型约 **368**（finance/finance-batch 各 46、etf 83 为最大）。
   - 端点状态：partial 48、covered 11、partial_schema 4、gap_candidate 2、gap_unlicensed 0、derived 8、platform 10、platform_derived 6、derived_candidate 2。
-  - 最近落地：`industryPe`（第 91 个能力，巨潮行业静态 PE 12 字段）、`financeSheet`（第 92 个能力，同花顺三表长表 10 字段）、easyquotation 腾讯快照字段（aShareSpot 41 字段 → snapshot 31/35、snapshot-batch 30/34）、orderbook 五档（easyquotation，orderbook 30/30；仍仅指定 code 实时）、technical chip 派生代理 4 字段（chip 8/8、chip-batch 7/7；派生近似）、finance/finance-batch 各映射 121/167（FINANCE_METRICS 42 指标）。
+  - 最近落地：`industryPe`（第 91 个能力，巨潮行业静态 PE 12 字段）、`financeSheet`（第 92 个能力，同花顺三表长表 10 字段）、`etfPcf`（第 93 个能力，ETF 申购赎回清单 16 字段）、easyquotation 腾讯快照字段（aShareSpot 41 字段 → snapshot 31/35、snapshot-batch 30/34）、etfPcf（`etf` prlistDate→trade_date、prlistCashBalance→cash_difference，etf 36/119、unmapped 83）、orderbook 五档（easyquotation，orderbook 30/30；仍仅指定 code 实时）、technical chip 派生代理 4 字段（chip 8/8、chip-batch 7/7；派生近似）、finance/finance-batch 各映射 121/167（FINANCE_METRICS 42 指标）。
 - **归档体检** `node tools/academic_data_ops.js check --json`（最近复核 exit 0、ok=true）：
   - archive caps 90（有归档记录的能力数；catalog/provider capabilities 92）、files 116、parsed 9827、schema_v2 9774、legacy 53、duplicate_snapshots 2722、errors 0、provider checks 92；
   - open-licensed 9659、synthetic 168、akshare 5275。
-- **测试**：`npm test` 325/325 通过；`api:docs:check`、`data:docs:check` exit 0。
+- **测试**：`npm test` 326/326 通过；`api:docs:check`、`data:docs:check` exit 0。
 - **当前来源**：synthetic、akshare、easyquotation 及多个已启用的开放许可宏观/金融来源（见 `docs/source-coverage.md` 与 `config/data_sources.json`）；未授权/无许可源保持禁用。
 
 ## 数据访问 API / MCP（只读）
