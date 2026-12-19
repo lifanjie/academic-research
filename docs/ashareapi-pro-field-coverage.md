@@ -16,8 +16,8 @@
 
 ## 2. 当前总览（2026-12-19；来自 coverage JSON）
 
-- 端点 **91**；字段行 **1367**；显式映射 **843**；未映射 **524**。
-- 未映射分布：derived/platform 类 **199**（非外部数据源）；数据源型约 **325**（finance/finance-batch 各 28、etf 76 为最大）。
+- 端点 **91**；字段行 **1367**；显式映射 **845**；未映射 **522**。
+- 未映射分布：derived/platform 类 **199**（非外部数据源）；数据源型约 **323**（finance/finance-batch 各 27、etf 76 为最大）。
 - endpoints_by_status：`derived_candidate 2、partial 48、covered 11、partial_schema 4、gap_candidate 2、gap_unlicensed 0、derived 8、platform 10、platform_derived 6`。
 - fields_by_status：`derived_candidate 8、partial 648、covered 61、partial_schema 455、gap_candidate 4、gap_unlicensed 0、derived 90、platform 51、platform_derived 50`。
 - 项目能力数 **95**（catalog/provider）；archive 中有记录的能力 90（`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator`、`etfThsSpot` 尚无归档记录）。
@@ -35,7 +35,7 @@
 - 10 字段：report_date、report_name、report_period、quarter_name、metric_name、value、single、yoy、mom、single_yoy；默认 `code=sh600519、statement=profit、indicator=按报告期、limit=120`。
 - 实测：profit 2550 行/51 metrics；balance 5950 行/119 metrics；cashflow 4500 行/90 metrics；sh600519 三表均 open-licensed。balance limit2 → accounts_payable value 3027434194.1、accounts_receivable value 364538360.24；cashflow limit2 → act_cash_flow_net value 84058979832.29、single 13368229713.23。
 - 为 finance/finance-batch 映射提供 raw 候选（value=累计/期末值，single=单期值，yoy/single_yoy/mom=源端比率小数；单位随 metric_name 不同、未统一；`units` 为空）。
-- 派生 metric：balance 报表按 report_date 计算 `derived_working_capital = total_current_assets - current_total_debt`；实测 600519 2026-09-30 为 232126353877.86，与 raw WorkingCapital 样例精确匹配。profit 报表另派生 `gross_profit_ttm=operating_income_ttm-operating_costs_ttm`、`gross_margin_ttm=gross_profit_ttm/operating_income_ttm*100`、`gross_margin_q=(operating_income.single-operating_costs.single)/operating_income.single*100`、`net_profit_ratio_ttm=parent_holder_net_profit_ttm/operating_income_ttm*100`、`main_profit_proportion=operating_profit/profit_total*100`；已映射 GrossProfitTTM/GrossIncomeRatioTTM/GrossIncomeRatio_Q/NetProfitRatioTTM/MainProfitProportion；profit/cashflow 报表按最近 4 个报告期的 single 之和派生 `${metric}_ttm`（无 single 则跳过）；已映射 10 个 raw TTM 字段（OperatingProfitTTM、OperatingRevenueTTM、TotalOperatingRevenueTTM、OperatingCostTTM、TotalOperatingCostTTM、NPParentCompanyOwnersTTM、NetOperateCashFlowTTM、NetInvestCashFlowTTM、NetFinanceCashFlowTTM、NetCashFlowTTM）。
+- 派生 metric：balance 报表按 report_date 计算 `derived_working_capital = total_current_assets - current_total_debt`；实测 600519 2026-09-30 为 232126353877.86，与 raw WorkingCapital 样例精确匹配。profit 报表另派生 `gross_profit_ttm=operating_income_ttm-operating_costs_ttm`、`gross_margin_ttm=gross_profit_ttm/operating_income_ttm*100`、`gross_margin_q=(operating_income.single-operating_costs.single)/operating_income.single*100`、`net_profit_ratio_ttm=parent_holder_net_profit_ttm/operating_income_ttm*100`、`main_profit_proportion=operating_profit/profit_total*100`；已映射 GrossProfitTTM/GrossIncomeRatioTTM/GrossIncomeRatio_Q/NetProfitRatioTTM/MainProfitProportion；另 DividendPS（元/股）→dividend.cash_dividend_ratio（元/10股，需×10；实测 25.60×10=256 与 600519 2026-09-30 cash_dividend_ratio=256 匹配）；profit/cashflow 报表按最近 4 个报告期的 single 之和派生 `${metric}_ttm`（无 single 则跳过）；已映射 10 个 raw TTM 字段（OperatingProfitTTM、OperatingRevenueTTM、TotalOperatingRevenueTTM、OperatingCostTTM、TotalOperatingCostTTM、NPParentCompanyOwnersTTM、NetOperateCashFlowTTM、NetInvestCashFlowTTM、NetFinanceCashFlowTTM、NetCashFlowTTM）。
 
 ### 3.2b etfPcf（第 93 个能力，ETF 申购赎回清单）
 - 来源：AKShare `fund_etf_pcf(symbol)`（sse.com.cn/szse.cn ETF 每日申赎清单；非 EM push2）；17 字段（fund_code、trade_date、creation_unit、nav_per_unit、cash_difference、estimated_cash_difference、component_market_value、security_code、security_name、market_code、quantity、cash_substitute_flag、purchase_premium_rate、redemption_discount_rate、purchase_substitute_amount、redemption_substitute_amount、creation_redemption_cash）。
@@ -52,7 +52,7 @@
 
 ### 3.3 finance / finance-batch 映射
 - FINANCE_METRICS：28→**42**（新增 13 指标 + operating_revenue_per_share）。
-- 两 endpoint 各 **139/167** 已映射、**28** 未映射。
+- 两 endpoint 各 **140/167** 已映射、**27** 未映射。
 - 映射依据（字段级语义，不是全期值等同验证）：
   - 既有：财务摘要指标 23 项 + 身份/日期 4 项（code、SecuCode、EndDate、InfoPublDate）；
   - financeSheet 三表按样例值匹配/增长率匹配（value/single/yoy/single_yoy）+ 指标语义补充；
