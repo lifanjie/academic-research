@@ -1381,6 +1381,32 @@ class AKShareProvider extends DataProvider {
         });
       }
     }
+    if (statement === "profit" || statement === "cashflow") {
+      const groups = new Map();
+      for (const row of rows) {
+        if (!groups.has(row.metric_name)) groups.set(row.metric_name, []);
+        groups.get(row.metric_name).push(row);
+      }
+      for (const [metricName, metricRows] of groups.entries()) {
+        const sorted = metricRows.slice().sort((a, b) => b.report_date.localeCompare(a.report_date));
+        const distinctDates = [...new Set(sorted.map((r) => r.report_date))];
+        if (distinctDates.length < 4) continue;
+        const latestDate = distinctDates[0];
+        const latestFour = [];
+        for (const date of distinctDates.slice(0, 4)) {
+          const r = sorted.find((x) => x.report_date === date);
+          if (!r || r.single === null || !Number.isFinite(r.single)) { latestFour.length = 0; break; }
+          latestFour.push(r);
+        }
+        if (latestFour.length !== 4) continue;
+        const ttm = latestFour.reduce((sum, r) => sum + r.single, 0);
+        const latest = latestFour[0];
+        rows.push({
+          report_date: latest.report_date, report_name: latest.report_name, report_period: latest.report_period, quarter_name: latest.quarter_name,
+          metric_name: `${metricName}_ttm`, value: Math.round(ttm * 100) / 100, single: null, yoy: null, mom: null, single_yoy: null,
+        });
+      }
+    }
     rows.sort((a, b) => b.report_date.localeCompare(a.report_date) || String(a.metric_name).localeCompare(String(b.metric_name)));
     const sliced = rows.slice(0, limit);
     return {
