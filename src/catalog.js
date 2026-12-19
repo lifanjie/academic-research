@@ -2334,6 +2334,28 @@ const CAPABILITY_CATALOG = [
     defaultParams: { limit: 500 },
     partition: PARTITION_RULE,
   },
+  {
+    id: "financeKeyIndicator",
+    label: "财务关键指标（同花顺长表）",
+    domain: "公司财务",
+    description: "同花顺财务关键指标长表（对应 finance 剩余比率/增长率/每股字段的补充公共源，非 ashareapi 官方/非等价）：来自 AKShare stock_financial_key_indicator_ths（同花顺，非 EM push2）；字段 report_date/report_name/report_period/quarter_name/metric_name/value/single/yoy/mom/single_yoy；实测 600519 按报告期 1200 行/24 metrics（assets_debt_ratio、basic_eps、business_cycle、calc_per_net_assets、conservative_quick_ratio、current_ratio、deduct_net_profit_yoy_growth_ratio、equity_ratio、index_deduct_holder_net_profit、index_full_diluted_roe、index_per_operating_cash_flow_net、index_weighted_avg_roe、inventory_turnover_days/ratio、operating_income_total、parent_holder_net_profit、per_capital_reserve、per_undistributed_profits、quick_ratio、receive_accounts_turnover_days、sale_gross_margin、sale_net_interest_ratio 等）；单位/比率口径随 metric 不同。",
+    fields: [
+      field("report_date", "string", "报告期日期（YYYY-MM-DD）"),
+      field("report_name", "string", "报告名称"),
+      field("report_period", "string", "报告期（源格式）"),
+      field("quarter_name", "string", "季度名称"),
+      field("metric_name", "string", "同花顺关键指标英文 metric_name"),
+      field("value", "number", "指标值（累计口径，源值）"),
+      field("single", "number", "单季/单期值"),
+      field("yoy", "number", "同比（比率小数）"),
+      field("mom", "number", "环比（比率小数）"),
+      field("single_yoy", "number", "单季同比（比率小数）"),
+    ],
+    key: "code|report_date|metric_name",
+    key_description: "code（查询参数）+ report_date + metric_name 唯一标识一条关键指标记录",
+    defaultParams: { code: "sh600519", indicator: "按报告期", limit: 300 },
+    partition: PARTITION_RULE,
+  },
 ];
 
 const CAPABILITY_IDS = CAPABILITY_CATALOG.map((c) => c.id);

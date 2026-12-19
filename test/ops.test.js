@@ -128,9 +128,9 @@ test("ops status and report run read-only", async () => {
   try {
     const status = await runStatus({ dataDir: dir });
     assert.equal(status.project.name, "academic-research-data");
-  assert.equal(status.capabilities.length, 95);
+  assert.equal(status.capabilities.length, 96);
     assert.equal(status.record_schema.version, 2);
-  assert.equal(status.catalog.length, 95);
+  assert.equal(status.catalog.length, 96);
     assert.equal(status.archive.exists, false);
     assert.equal(status.ok, false);
     const report = await runReport({ dataDir: dir });
@@ -148,7 +148,7 @@ test("ops catalog command prints schema v2 data dictionary and rejects unknown c
   const parsed = JSON.parse(ok.stdout);
   assert.equal(parsed.ok, true);
   assert.equal(parsed.record_schema_version, 2);
-  assert.equal(parsed.capabilities.length, 95);
+  assert.equal(parsed.capabilities.length, 96);
   const quote = parsed.capabilities.find((c) => c.id === "quote");
   assert.ok(quote.fields.some((f) => f.name === "close" && f.unit === "元"));
   assert.equal(quote.key, "code|date");

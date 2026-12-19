@@ -103,6 +103,7 @@
 | `etfPcf` | ETF 申购赎回清单（PCF） | 基金 | 17 | `fund_code|trade_date|security_code|market_code` | `{"code":"sh510300","limit":300}` |
 | `financeIndicator` | 财务分析指标（AKShare stock_financial_analysis_indicator） | 公司财务 | 23 | `code|report_date` | `{"code":"sh600519","start_year":"2024","limit":20}` |
 | `etfThsSpot` | ETF 净值快照（同花顺） | 基金 | 16 | `fund_code|latest_trade_date` | `{"limit":500}` |
+| `financeKeyIndicator` | 财务关键指标（同花顺长表） | 公司财务 | 10 | `code|report_date|metric_name` | `{"code":"sh600519","indicator":"按报告期","limit":300}` |
 
 ## 已启用 Provider 覆盖
 
@@ -203,6 +204,7 @@
 | `etfPcf` | `synthetic`、`akshare` |
 | `financeIndicator` | `synthetic`、`akshare` |
 | `etfThsSpot` | `synthetic`、`akshare` |
+| `financeKeyIndicator` | `synthetic`、`akshare` |
 
 ## 归档记录字段
 
@@ -2488,6 +2490,28 @@ AKShare stock_financial_analysis_indicator(symbol, start_year) 的财务分析�
 | `fund_type` | string | - | 基金类型 |
 | `query_date` | string | - | 查询日期 |
 
-能力数量：95。
+## financeKeyIndicator · 财务关键指标（同花顺长表）
+
+同花顺财务关键指标长表（对应 finance 剩余比率/增长率/每股字段的补充公共源，非 ashareapi 官方/非等价）：来自 AKShare stock_financial_key_indicator_ths（同花顺，非 EM push2）；字段 report_date/report_name/report_period/quarter_name/metric_name/value/single/yoy/mom/single_yoy；实测 600519 按报告期 1200 行/24 metrics（assets_debt_ratio、basic_eps、business_cycle、calc_per_net_assets、conservative_quick_ratio、current_ratio、deduct_net_profit_yoy_growth_ratio、equity_ratio、index_deduct_holder_net_profit、index_full_diluted_roe、index_per_operating_cash_flow_net、index_weighted_avg_roe、inventory_turnover_days/ratio、operating_income_total、parent_holder_net_profit、per_capital_reserve、per_undistributed_profits、quick_ratio、receive_accounts_turnover_days、sale_gross_margin、sale_net_interest_ratio 等）；单位/比率口径随 metric 不同。
+
+- 域：公司财务
+- 主键：`code|report_date|metric_name`（code（查询参数）+ report_date + metric_name 唯一标识一条关键指标记录）
+- 默认参数：`{"code":"sh600519","indicator":"按报告期","limit":300}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `report_date` | string | - | 报告期日期（YYYY-MM-DD） |
+| `report_name` | string | - | 报告名称 |
+| `report_period` | string | - | 报告期（源格式） |
+| `quarter_name` | string | - | 季度名称 |
+| `metric_name` | string | - | 同花顺关键指标英文 metric_name |
+| `value` | number | - | 指标值（累计口径，源值） |
+| `single` | number | - | 单季/单期值 |
+| `yoy` | number | - | 同比（比率小数） |
+| `mom` | number | - | 环比（比率小数） |
+| `single_yoy` | number | - | 单季同比（比率小数） |
+
+能力数量：96。
 
 > 仅为学术研究数据整理，不构成投资建议；已配置 synthetic（sample）、AKShare（全部 83 个能力，open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，请以记录字段为准。

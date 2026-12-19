@@ -7804,6 +7804,72 @@
         "limit": 500
       },
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "financeKeyIndicator",
+      "label": "财务关键指标（同花顺长表）",
+      "domain": "公司财务",
+      "description": "同花顺财务关键指标长表（对应 finance 剩余比率/增长率/每股字段的补充公共源，非 ashareapi 官方/非等价）：来自 AKShare stock_financial_key_indicator_ths（同花顺，非 EM push2）；字段 report_date/report_name/report_period/quarter_name/metric_name/value/single/yoy/mom/single_yoy；实测 600519 按报告期 1200 行/24 metrics（assets_debt_ratio、basic_eps、business_cycle、calc_per_net_assets、conservative_quick_ratio、current_ratio、deduct_net_profit_yoy_growth_ratio、equity_ratio、index_deduct_holder_net_profit、index_full_diluted_roe、index_per_operating_cash_flow_net、index_weighted_avg_roe、inventory_turnover_days/ratio、operating_income_total、parent_holder_net_profit、per_capital_reserve、per_undistributed_profits、quick_ratio、receive_accounts_turnover_days、sale_gross_margin、sale_net_interest_ratio 等）；单位/比率口径随 metric 不同。",
+      "fields": [
+        {
+          "name": "report_date",
+          "type": "string",
+          "description": "报告期日期（YYYY-MM-DD）"
+        },
+        {
+          "name": "report_name",
+          "type": "string",
+          "description": "报告名称"
+        },
+        {
+          "name": "report_period",
+          "type": "string",
+          "description": "报告期（源格式）"
+        },
+        {
+          "name": "quarter_name",
+          "type": "string",
+          "description": "季度名称"
+        },
+        {
+          "name": "metric_name",
+          "type": "string",
+          "description": "同花顺关键指标英文 metric_name"
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "description": "指标值（累计口径，源值）"
+        },
+        {
+          "name": "single",
+          "type": "number",
+          "description": "单季/单期值"
+        },
+        {
+          "name": "yoy",
+          "type": "number",
+          "description": "同比（比率小数）"
+        },
+        {
+          "name": "mom",
+          "type": "number",
+          "description": "环比（比率小数）"
+        },
+        {
+          "name": "single_yoy",
+          "type": "number",
+          "description": "单季同比（比率小数）"
+        }
+      ],
+      "key": "code|report_date|metric_name",
+      "key_description": "code（查询参数）+ report_date + metric_name 唯一标识一条关键指标记录",
+      "defaultParams": {
+        "code": "sh600519",
+        "indicator": "按报告期",
+        "limit": 300
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
     }
   ],
   "providers": [
@@ -7908,7 +7974,8 @@
         "financeSheet",
         "etfPcf",
         "financeIndicator",
-        "etfThsSpot"
+        "etfThsSpot",
+        "financeKeyIndicator"
       ],
       "blockers": [],
       "terms_url": null
@@ -8117,7 +8184,8 @@
         "financeSheet",
         "etfPcf",
         "financeIndicator",
-        "etfThsSpot"
+        "etfThsSpot",
+        "financeKeyIndicator"
       ],
       "blockers": [],
       "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html"
@@ -9259,6 +9327,13 @@
       "disabled_providers": []
     },
     "etfThsSpot": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
+    "financeKeyIndicator": {
       "enabled_providers": [
         "synthetic",
         "akshare"

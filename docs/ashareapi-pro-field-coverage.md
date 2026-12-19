@@ -16,11 +16,11 @@
 
 ## 2. 当前总览（2026-12-19；来自 coverage JSON）
 
-- 端点 **91**；字段行 **1367**；显式映射 **845**；未映射 **522**。
-- 未映射分布：derived/platform 类 **199**（非外部数据源）；数据源型约 **323**（finance/finance-batch 各 27、etf 76 为最大）。
+- 端点 **91**；字段行 **1367**；显式映射 **851**；未映射 **516**。
+- 未映射分布：derived/platform 类 **199**（非外部数据源）；数据源型约 **317**（finance/finance-batch 各 24、etf 76 为最大）。
 - endpoints_by_status：`derived_candidate 2、partial 48、covered 11、partial_schema 4、gap_candidate 2、gap_unlicensed 0、derived 8、platform 10、platform_derived 6`。
 - fields_by_status：`derived_candidate 8、partial 648、covered 61、partial_schema 455、gap_candidate 4、gap_unlicensed 0、derived 90、platform 51、platform_derived 50`。
-- 项目能力数 **95**（catalog/provider）；archive 中有记录的能力 90（`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator`、`etfThsSpot` 尚无归档记录）。
+- 项目能力数 **96**（catalog/provider）；archive 中有记录的能力 90（新增能力尚无归档记录）。
 
 ## 3. 已落地的新增能力 / 实际实现
 
@@ -50,9 +50,13 @@
 - 来源 AKShare `fund_etf_spot_ths()`（同花顺，非 EM push2）；16 字段（序号、基金代码/名称、当前/前一日单位/累计净值、增长值、增长率、赎回/申购状态、最新交易日、最新单位/累计净值、基金类型、查询日期）；实测 510300：fields 16、current_unit_nav 4.0694、latest_unit_nav 4.0694、growth_value 0.0004、growth_rate 0.02、purchase_status 开放、redemption_status 开放、latest_trade_date 2026-12-18；open-licensed。
 - 覆盖：etf 新增 nav→current_unit_nav、unitNav→latest_unit_nav、navChange→growth_value、navChangePct→growth_rate、purchaseStatus→purchase_status、redemptionStatus→redemption_status（6 条语义/口径近似）；etf 37→**43/119**、unmapped 82→**76**；summary mapped **835→841**、unmapped **532→526**。
 
+### 3.2e financeKeyIndicator（第 96 个能力，同花顺财务关键指标长表）
+- 来源 AKShare `stock_financial_key_indicator_ths(symbol, indicator)`（同花顺，非 EM push2）；10 字段（report_date/report_name/report_period/quarter_name/metric_name/value/single/yoy/mom/single_yoy）；实测 600519 按报告期 1200 行/24 metrics（index_full_diluted_roe、deduct_net_profit_yoy_growth_ratio、index_per_operating_cash_flow_net、business_cycle、index_weighted_avg_roe 等）；open-licensed。
+- 覆盖：finance/finance-batch 新增 NPParentCompanyCutYOY_Q→single（deduct_net_profit_yoy_growth_ratio；raw -7.09 vs 2026-06-30 -7.0988 接近）、RoeYOY→yoy（index_full_diluted_roe；raw -6.8713 vs -0.06871413×100=-6.871413）、OperCashFlowPS_Q→single（index_per_operating_cash_flow_net；raw 10.6939 vs 2026-09-30 10.6939 精确匹配）；各 140→**143/167**、unmapped 27→**24**；summary mapped **845→851**、unmapped **522→516**。
+
 ### 3.3 finance / finance-batch 映射
 - FINANCE_METRICS：28→**42**（新增 13 指标 + operating_revenue_per_share）。
-- 两 endpoint 各 **140/167** 已映射、**27** 未映射。
+- 两 endpoint 各 **143/167** 已映射、**24** 未映射。
 - 映射依据（字段级语义，不是全期值等同验证）：
   - 既有：财务摘要指标 23 项 + 身份/日期 4 项（code、SecuCode、EndDate、InfoPublDate）；
   - financeSheet 三表按样例值匹配/增长率匹配（value/single/yoy/single_yoy）+ 指标语义补充；

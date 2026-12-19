@@ -182,6 +182,7 @@ const FLASH_FIELDS = ["id", "time", "title", "content", "url"];
 const ETF_THS_SPOT_FIELDS = ["seq","fund_code","fund_name","current_unit_nav","current_cumulative_nav","prev_unit_nav","prev_cumulative_nav","growth_value","growth_rate","redemption_status","purchase_status","latest_trade_date","latest_unit_nav","latest_cumulative_nav","fund_type","query_date"];
 const FINANCE_INDICATOR_FIELDS = ["report_date", "diluted_eps", "weighted_eps", "adjusted_eps", "deducted_eps", "bvps_before_adjustment", "bvps_after_adjustment", "operating_cashflow_per_share", "capital_reserve_per_share", "undistributed_profit_per_share", "gross_margin", "net_margin", "weighted_roe", "roe", "dividend_payout_ratio", "main_profit_proportion", "total_asset_turnover", "inventory_turnover", "receivables_turnover", "current_ratio", "quick_ratio", "debt_to_assets", "total_assets"];
 const ETF_PCF_FIELDS = ["fund_code", "trade_date", "creation_unit", "nav_per_unit", "cash_difference", "estimated_cash_difference", "component_market_value", "security_code", "security_name", "market_code", "quantity", "cash_substitute_flag", "purchase_premium_rate", "redemption_discount_rate", "purchase_substitute_amount", "redemption_substitute_amount", "creation_redemption_cash"];
+const FINANCE_KEY_INDICATOR_FIELDS = ["report_date", "report_name", "report_period", "quarter_name", "metric_name", "value", "single", "yoy", "mom", "single_yoy"];
 const FINANCE_SHEET_FIELDS = ["report_date", "report_name", "report_period", "quarter_name", "metric_name", "value", "single", "yoy", "mom", "single_yoy"];
 const INDUSTRY_PE_FIELDS = ["change_date", "industry_classification", "industry_level", "industry_code", "industry_name", "company_count", "included_company_count", "total_market_cap_static", "net_profit_static", "static_pe_weighted", "static_pe_median", "static_pe_arithmetic"];
 const SEARCH_FIELDS = ["code", "name", "type"];
@@ -496,7 +497,7 @@ const FUND_HOLDINGS_DETAIL_FIELDS = [
 ];
 const BUFFETT_INDEX_FIELDS = ["trade_date", "close", "total_market_value", "gdp"];
 const EQUITY_BOND_SPREAD_FIELDS = ["trade_date", "hs300_index", "equity_bond_spread", "equity_bond_spread_ma"];
-const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "etfPcf", "financeIndicator", "etfThsSpot"];
+const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "etfPcf", "financeIndicator", "etfThsSpot", "financeKeyIndicator"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function clampInt(value, min, max, fallback) {
@@ -1199,7 +1200,57 @@ class AKShareProvider extends DataProvider {
     if (capability === "etfPcf") return this._fetchEtfPcf(params || {});
     if (capability === "financeIndicator") return this._fetchFinanceIndicator(params || {});
     if (capability === "etfThsSpot") return this._fetchEtfThsSpot(params || {});
+    if (capability === "financeKeyIndicator") return this._fetchFinanceKeyIndicator(params || {});
     throw new ProviderError("CAPABILITY_NOT_SUPPORTED", `AKShare provider 暂不支持能力：${capability}`);
+  }
+
+  async _fetchFinanceKeyIndicator(p) {
+    const code = normalizeCode(p.code || "sh600519");
+    const symbol = code.replace(/^(sh|sz|bj)/, "");
+    if (!/^\d{6}$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "financeKeyIndicator 需要 A 股 6 位代码");
+    const indicator = String(p.indicator || "按报告期").trim();
+    if (!["按报告期", "一季度", "二季度", "三季度", "四季度", "按年度"].includes(indicator)) {
+      throw new ProviderError("INVALID_PARAM", "indicator 须为 按报告期/一季度/二季度/三季度/四季度/按年度");
+    }
+    const limit = clampInt(p.limit, 1, 3000, 300);
+    let result;
+    try {
+      result = await this._bridge({ action: "finance_key_indicator_ths", params: { symbol, indicator } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare stock_financial_key_indicator_ths bridge 返回格式不符合预期");
+    }
+    const textOrNull = (value) => (value === null || value === undefined ? null : String(value).trim());
+    const rows = [];
+    for (const row of result.rows) {
+      if (!row) continue;
+      const dateRaw = textOrNull(row.report_date);
+      const metricName = textOrNull(row.metric_name);
+      if (!dateRaw || !/^\d{4}-\d{2}-\d{2}/.test(dateRaw) || !metricName) continue;
+      rows.push({
+        report_date: dateRaw.slice(0, 10),
+        report_name: textOrNull(row.report_name),
+        report_period: textOrNull(row.report_period),
+        quarter_name: textOrNull(row.quarter_name),
+        metric_name: metricName,
+        value: num(row.value),
+        single: num(row.single),
+        yoy: num(row.yoy),
+        mom: num(row.mom),
+        single_yoy: num(row.single_yoy),
+      });
+    }
+    rows.sort((a, b) => b.report_date.localeCompare(a.report_date) || String(a.metric_name).localeCompare(String(b.metric_name)));
+    const sliced = rows.slice(0, limit);
+    return {
+      source: this.name,
+      data: { code, indicator, count: sliced.length, fields: FINANCE_KEY_INDICATOR_FIELDS.slice(), units: {}, rows: sliced },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；同花顺财务关键指标，单位/比率口径随 metric 不同（yoy/mom/single_yoy 为源端比率小数，部分指标为百分数），需核对" },
+    };
   }
 
   async _fetchEtfThsSpot(p) {

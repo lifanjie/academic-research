@@ -49,7 +49,7 @@ test("data API: health, openapi, catalog, provider, status and archive query sem
     assert.equal(r.data.ok, true);
     assert.equal(r.data.service, "academic-research-data-api");
     assert.equal(r.data.api_version, "v1");
-    assert.equal(r.data.capabilities, 95);
+    assert.equal(r.data.capabilities, 96);
     assert.equal(r.data.links.catalog, "/api/v1/catalog");
     assert.match(r.data.disclaimer, /不构成投资建议/);
 
@@ -63,7 +63,7 @@ test("data API: health, openapi, catalog, provider, status and archive query sem
     r = await request(base, "GET", "/api/v1/catalog");
     assert.equal(r.status, 200);
     assert.equal(r.data.record_schema.version, 2);
-    assert.equal(r.data.capabilities.length, 95);
+    assert.equal(r.data.capabilities.length, 96);
     const quoteCap = r.data.capabilities.find((c) => c.id === "quote");
     assert.ok(quoteCap.fields.some((f) => f.name === "close" && f.unit === "元"));
     assert.equal(quoteCap.archive.total_records, 10);
@@ -92,7 +92,7 @@ test("data API: health, openapi, catalog, provider, status and archive query sem
 
     r = await request(base, "GET", "/api/v1/data-dictionary");
     assert.equal(r.status, 200);
-    assert.equal(r.data.dictionary.capabilities.length, 95);
+    assert.equal(r.data.dictionary.capabilities.length, 96);
     assert.ok(r.data.dictionary.providers.some((p) => p.id === "oecd"));
 
     r = await request(base, "GET", "/api/v1/provider/quote?code=sh600519&limit=2");
@@ -208,7 +208,7 @@ test("data API: optional bearer token protects data routes but not health/openap
     assert.equal(r.status, 401);
     r = await request(base, "GET", "/api/v1/catalog", undefined, { Authorization: "Bearer test-api-token-123" });
     assert.equal(r.status, 200);
-    assert.equal(r.data.capabilities.length, 95);
+    assert.equal(r.data.capabilities.length, 96);
     r = await request(base, "GET", "/api/v1/archive/quote");
     assert.equal(r.status, 401);
     r = await request(base, "GET", "/api/v1/archive/quote", undefined, { Authorization: "Bearer test-api-token-123" });
@@ -238,7 +238,7 @@ test("data API read-only: querying a missing data directory does not create it",
   try {
     let r = await request(base, "GET", "/api/v1/catalog");
     assert.equal(r.status, 200);
-    assert.equal(r.data.capabilities.length, 95);
+    assert.equal(r.data.capabilities.length, 96);
     r = await request(base, "GET", "/api/v1/archive/quote");
     assert.equal(r.status, 200);
     assert.equal(r.data.total, 0);

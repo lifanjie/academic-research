@@ -52,7 +52,7 @@ test("mcp handler: initialize negotiation, notifications, ping and tools/list", 
     assert.ok(res.result.tools.every((t) => t.annotations && t.annotations.readOnlyHint === true
       && t.annotations.destructiveHint === false && t.annotations.openWorldHint === false));
     const queryTool = res.result.tools.find((t) => t.name === "query_archive");
-    assert.equal(queryTool.inputSchema.properties.capability.enum.length, 95);
+    assert.equal(queryTool.inputSchema.properties.capability.enum.length, 96);
     assert.equal(queryTool.inputSchema.properties.latest.default, true);
     const fetchTool = res.result.tools.find((t) => t.name === "fetch_provider_data");
     assert.deepEqual(fetchTool.inputSchema.required, ["capability"]);
@@ -72,7 +72,7 @@ test("mcp handler: tools are read-only and return archive/provider payloads; err
     let res = await call(1, "list_capabilities");
     assert.equal(res.result.isError, false);
     assert.equal(res.result.structuredContent.record_schema.version, 2);
-    assert.equal(res.result.structuredContent.capabilities.length, 95);
+    assert.equal(res.result.structuredContent.capabilities.length, 96);
     assert.equal(res.result.structuredContent.capabilities.find((c) => c.id === "quote").archive.total_records, 10);
 
     // 默认 latest=true：两次聚合的 quote 归并为 5 条最新快照。
@@ -117,7 +117,7 @@ test("mcp handler: tools are read-only and return archive/provider payloads; err
 
     res = await call(62, "get_data_dictionary");
     assert.equal(res.result.isError, false);
-    assert.equal(res.result.structuredContent.dictionary.capabilities.length, 95);
+    assert.equal(res.result.structuredContent.dictionary.capabilities.length, 96);
     assert.ok(res.result.structuredContent.dictionary.providers.some((p) => p.id === "rba"));
 
     res = await call(7, "not_a_tool", {});
