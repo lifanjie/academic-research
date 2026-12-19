@@ -1421,6 +1421,13 @@ class AKShareProvider extends DataProvider {
           metric_name: "gross_margin_ttm", value: Math.round((grossProfitTtm / ttmIncome.value) * 100 * 10000) / 10000, single: null, yoy: null, mom: null, single_yoy: null,
         });
       }
+      const ttmNetProfit = rows.find((r) => r.metric_name === "parent_holder_net_profit_ttm");
+      if (ttmIncome && ttmNetProfit && ttmIncome.value !== null && ttmNetProfit.value !== null && Number.isFinite(ttmIncome.value) && Number.isFinite(ttmNetProfit.value) && ttmIncome.value !== 0) {
+        rows.push({
+          report_date: ttmIncome.report_date, report_name: ttmIncome.report_name, report_period: ttmIncome.report_period, quarter_name: ttmIncome.quarter_name,
+          metric_name: "net_profit_ratio_ttm", value: Math.round((ttmNetProfit.value / ttmIncome.value) * 100 * 10000) / 10000, single: null, yoy: null, mom: null, single_yoy: null,
+        });
+      }
       const byDate = new Map();
       for (const row of rows) {
         if (!byDate.has(row.report_date)) byDate.set(row.report_date, {});
