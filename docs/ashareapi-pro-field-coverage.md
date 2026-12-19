@@ -16,8 +16,8 @@
 
 ## 2. 当前总览（2026-12-19；来自 coverage JSON）
 
-- 端点 **91**；字段行 **1367**；显式映射 **803**；未映射 **564**。
-- 未映射分布：derived/platform 类 **199**（非外部数据源）；数据源型约 **365**（finance/finance-batch 各 45、etf 82 为最大）。
+- 端点 **91**；字段行 **1367**；显式映射 **805**；未映射 **562**。
+- 未映射分布：derived/platform 类 **199**（非外部数据源）；数据源型约 **363**（finance/finance-batch 各 44、etf 82 为最大）。
 - endpoints_by_status：`derived_candidate 2、partial 48、covered 11、partial_schema 4、gap_candidate 2、gap_unlicensed 0、derived 8、platform 10、platform_derived 6`。
 - fields_by_status：`derived_candidate 8、partial 648、covered 61、partial_schema 455、gap_candidate 4、gap_unlicensed 0、derived 90、platform 51、platform_derived 50`。
 - 项目能力数 **94**（catalog/provider）；archive 中有记录的能力 90（`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator` 尚无归档记录）。
@@ -43,11 +43,11 @@
 
 ### 3.2c financeIndicator（第 94 个能力，AKShare 财务分析指标）
 - 来源：AKShare `stock_financial_analysis_indicator(symbol, start_year)`；23 字段（摊薄/加权每股收益、每股净资产/经营现金流/资本公积/未分配利润、毛利率/净利率、加权 ROE/ROE、股息发放率、主营利润比重、总资产/存货/应收账款周转率、流动/速动比率、资产负债率、总资产等）；实测 600519(2025 起) 2 行、fields 23、weighted_roe 2026-06-30 为 16.75、roe 17.72、main_profit_proportion 108.3155；open-licensed。
-- 覆盖：finance/finance-batch 新增 `ROEWeighted→financeIndicator.weighted_roe`（raw 样例 16.75 与 2026-06-30 值精确匹配）；各 121→**122/167**、unmapped 46→**45**；summary mapped **800→802**、unmapped **567→565**。
+- 覆盖：finance/finance-batch 新增 `ROEWeighted→financeIndicator.weighted_roe`（raw 样例 16.75 与 2026-06-30 值精确匹配）与 `DividendPaidRatio→financeIndicator.dividend_payout_ratio`（字段语义对应；实测 2026 年该源值为 null，待核对）；各 121→**123/167**、unmapped 46→**44**；summary mapped **800→805**、unmapped **567→562**。
 
 ### 3.3 finance / finance-batch 映射
 - FINANCE_METRICS：28→**42**（新增 13 指标 + operating_revenue_per_share）。
-- 两 endpoint 各 **121/167** 已映射、**46** 未映射。
+- 两 endpoint 各 **123/167** 已映射、**44** 未映射。
 - 映射依据（字段级语义，不是全期值等同验证）：
   - 既有：财务摘要指标 23 项 + 身份/日期 4 项（code、SecuCode、EndDate、InfoPublDate）；
   - financeSheet 三表按样例值匹配/增长率匹配（value/single/yoy/single_yoy）+ 指标语义补充；
