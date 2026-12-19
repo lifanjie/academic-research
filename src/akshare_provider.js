@@ -1365,6 +1365,22 @@ class AKShareProvider extends DataProvider {
         single_yoy: num(row.single_yoy),
       });
     }
+    if (statement === "balance") {
+      const byDate = new Map();
+      for (const row of rows) {
+        if (!byDate.has(row.report_date)) byDate.set(row.report_date, {});
+        byDate.get(row.report_date)[row.metric_name] = row;
+      }
+      for (const [reportDate, metrics] of byDate.entries()) {
+        const ca = metrics.total_current_assets;
+        const cl = metrics.current_total_debt;
+        if (!ca || !cl || ca.value === null || cl.value === null || !Number.isFinite(ca.value) || !Number.isFinite(cl.value)) continue;
+        rows.push({
+          report_date: reportDate, report_name: ca.report_name, report_period: ca.report_period, quarter_name: ca.quarter_name,
+          metric_name: "derived_working_capital", value: Math.round((ca.value - cl.value) * 100) / 100, single: null, yoy: null, mom: null, single_yoy: null,
+        });
+      }
+    }
     rows.sort((a, b) => b.report_date.localeCompare(a.report_date) || String(a.metric_name).localeCompare(String(b.metric_name)));
     const sliced = rows.slice(0, limit);
     return {
