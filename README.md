@@ -70,10 +70,10 @@ node admin/server.js --host 127.0.0.1 --port 8766
 ## 当前基线（2026-12-19；以命令与 JSON 为准）
 
 - **权威覆盖矩阵**：`reports/ashareapi-pro-field-coverage-20261218.json`（Markdown 版 `docs/ashareapi-pro-field-coverage.md` 已重建为摘要；完整台账见 `reports/round131-clean-endpoint-ledger-20261219.md`）。
-  - 端点 91、字段行 **1367**；显式映射 **841**、未映射 **526**。
-  - 未映射中 derived/platform 类 **199**（非外部数据源），数据源型约 **327**（finance/finance-batch 各 29、etf 76 为最大）。
+  - 端点 91、字段行 **1367**；显式映射 **843**、未映射 **524**。
+  - 未映射中 derived/platform 类 **199**（非外部数据源），数据源型约 **325**（finance/finance-batch 各 28、etf 76 为最大）。
   - 端点状态：partial 48、covered 11、partial_schema 4、gap_candidate 2、gap_unlicensed 0、derived 8、platform 10、platform_derived 6、derived_candidate 2。
-  - 最近落地：`industryPe`（第 91 个能力，巨潮行业静态 PE 12 字段）、`financeSheet`（第 92 个能力，同花顺三表长表 10 字段）、`etfPcf`（第 93 个能力，ETF 申购赎回清单 17 字段）、`financeIndicator`（第 94 个能力，AKShare 财务分析指标 23 字段）、`etfThsSpot`（第 95 个能力，同花顺 ETF 净值快照 16 字段）、easyquotation 腾讯快照字段（aShareSpot 41 字段 → snapshot 31/35、snapshot-batch 30/34）、etfPcf（`etf` prlistDate→trade_date、prlistCashBalance→cash_difference、prlistMarketVal→component_market_value）＋etfThsSpot（nav/unitNav/navChange/navChangePct/purchaseStatus/redemptionStatus；etf 43/119、unmapped 76）、orderbook 五档（easyquotation，orderbook 30/30；仍仅指定 code 实时）、technical chip 派生代理 4 字段（chip 8/8、chip-batch 7/7；派生近似）、finance/finance-batch 各映射 138/167（FINANCE_METRICS 42 指标；另 financeIndicator 23 字段；financeSheet TTM/毛利率/净利率派生）。
+  - 最近落地：`industryPe`（第 91 个能力，巨潮行业静态 PE 12 字段）、`financeSheet`（第 92 个能力，同花顺三表长表 10 字段）、`etfPcf`（第 93 个能力，ETF 申购赎回清单 17 字段）、`financeIndicator`（第 94 个能力，AKShare 财务分析指标 23 字段）、`etfThsSpot`（第 95 个能力，同花顺 ETF 净值快照 16 字段）、easyquotation 腾讯快照字段（aShareSpot 41 字段 → snapshot 31/35、snapshot-batch 30/34）、etfPcf（`etf` prlistDate→trade_date、prlistCashBalance→cash_difference、prlistMarketVal→component_market_value）＋etfThsSpot（nav/unitNav/navChange/navChangePct/purchaseStatus/redemptionStatus；etf 43/119、unmapped 76）、orderbook 五档（easyquotation，orderbook 30/30；仍仅指定 code 实时）、technical chip 派生代理 4 字段（chip 8/8、chip-batch 7/7；派生近似）、finance/finance-batch 各映射 139/167（FINANCE_METRICS 42 指标；另 financeIndicator 23 字段；financeSheet TTM/毛利率/净利率/主营利润比重派生）。
 - **归档体检** `node tools/academic_data_ops.js check --json`（最近复核 exit 0、ok=true）：
   - archive caps 90（有归档记录的能力数；catalog/provider capabilities 92）、files 116、parsed 9827、schema_v2 9774、legacy 53、duplicate_snapshots 2722、errors 0、provider checks 92；
   - open-licensed 9659、synthetic 168、akshare 5275。

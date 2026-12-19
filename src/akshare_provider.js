@@ -1492,6 +1492,15 @@ class AKShareProvider extends DataProvider {
           metric_name: "gross_margin_q", value: Math.round(((inc.single - cost.single) / inc.single) * 100 * 10000) / 10000, single: null, yoy: null, mom: null, single_yoy: null,
         });
       }
+      for (const [reportDate, metrics] of byDate.entries()) {
+        const op = metrics.operating_profit;
+        const tp = metrics.profit_total;
+        if (!op || !tp || op.value === null || tp.value === null || !Number.isFinite(op.value) || !Number.isFinite(tp.value) || tp.value === 0) continue;
+        rows.push({
+          report_date: reportDate, report_name: tp.report_name, report_period: tp.report_period, quarter_name: tp.quarter_name,
+          metric_name: "main_profit_proportion", value: Math.round((op.value / tp.value) * 100 * 10000) / 10000, single: null, yoy: null, mom: null, single_yoy: null,
+        });
+      }
     }
     rows.sort((a, b) => b.report_date.localeCompare(a.report_date) || String(a.metric_name).localeCompare(String(b.metric_name)));
     const sliced = rows.slice(0, limit);
