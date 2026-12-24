@@ -28,7 +28,10 @@
     "release:deploy": "node tools/release.js deploy",
     "release:status": "node tools/release.js status",
     "release:rollback": "node tools/release.js rollback",
-    "history:download-full": "node tools/download_full_history.js --out .cache/history-full --latest false --json"
+    "history:download-full": "node tools/download_full_history.js --out .cache/history-full --latest false --json",
+    "history:verify-full": "node tools/verify_history_mirror.js --mirror .cache/history-full --data-dir data --json",
+    "release:verify-data": "node tools/release.js verify-data --json",
+    "release:sync-data": "node tools/release.js sync-data"
   },
   "engines": {
     "node": ">=18"

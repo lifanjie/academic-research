@@ -25,6 +25,13 @@
  *       只读查看生产服务/路由/数据/读模型/缓存状态。
  *   node tools/release.js rollback [--backup <dir>] [--host h]
  *       回滚到最近一次 /opt/academic-research-backup-*（或指定目录）并重启验证。
+ *   node tools/release.js verify-data [--host h] [--data-dir data] [--json]
+ *       只读对比本地 data/ 归档与生产 /opt/academic-research/data（manifest sha256 + 逐文件 sha256；排除追加型日志
+ *       admin_audit.jsonl / aggregation_log.jsonl，并在结果中报告远端日志大小）。
+ *   node tools/release.js sync-data [--force] [--host h] [--data-dir data]
+ *       仅推送本地归档数据到生产：打包 data/manifest.json + 各能力 JSONL → scp + sha256 校验 → 远端检查远端归档
+ *       是否为本地子集（否则中止，--force 可覆盖）→ 备份远端 data/ → 停 API/管理后台 → 仅覆盖归档文件（保留远端
+ *       admin_audit.jsonl / aggregation_log.jsonl）→ check → 重建并 verify 读模型 → 重启 8787/8766 → prod/admin 冒烟。
  *
  * 发布包（releases/）已在 .gitignore 中，不入库；data/ 与 logs/ 同样不进入 git。
  */
@@ -77,6 +84,7 @@ function parseArgs(argv) {
     else if (a === "--allow-dirty") out.allowDirty = true;
     else if (a === "--skip-tests") out.skipTests = true;
     else if (a === "--sync-data") out.syncData = true;
+    else if (a === "--force") out.force = true;
     else if (a === "--json") out.json = true;
     else if (a === "--help" || a === "-h") out.help = true;
     else throw new Error(`未知参数：${a}`);
@@ -232,6 +240,12 @@ if [ -f "$REMOTE_DIR/data/manifest.json" ] && [ "$SYNC_DATA" != "1" ]; then
 else
   tar -xzf "$BUNDLE" -C "$REMOTE_DIR" || exit 14
   echo "extracted code + data/ + logs/ from bundle"
+  if [ -n "$BACKUP" ]; then
+    for f in admin_audit.jsonl aggregation_log.jsonl; do
+      if [ -f "$BACKUP/data/$f" ]; then cp -a "$BACKUP/data/$f" "$REMOTE_DIR/data/$f" || exit 14; fi
+    done
+    echo "restored remote admin_audit.jsonl / aggregation_log.jsonl from backup (append-only logs preserved)"
+  fi
 fi
 cd "$REMOTE_DIR" || exit 15
 export PATH="/usr/local/bin:$PATH"
@@ -310,6 +324,198 @@ echo "ACADEMIC_RELEASE_OK"
   return { ok, host, remote_dir: remoteDir, bundle: manifest.bundle, sha256: manifest.sha256, backup: (stdout.match(/release_backup=(.*)/) || [])[1] || null, remote_exit: remote.status, log, stdout_tail: stdout.slice(-6000), stderr_tail: (remote.stderr || "").slice(-3000) };
 }
 
+function localArchiveEntries(dataDir) {
+  const manifestPath = path.join(dataDir, "manifest.json");
+  const manifest = readJson(manifestPath);
+  const entries = [{ rel: "manifest.json", abs: manifestPath }];
+  const seen = new Set(["manifest.json"]);
+  for (const info of Object.values(manifest.capabilities || {})) {
+    for (const f of Object.values(info.files || {})) {
+      const rel = String((f && f.file) || "").replace(/\\/g, "/");
+      if (!rel || seen.has(rel)) continue;
+      seen.add(rel);
+      entries.push({ rel, abs: path.join(dataDir, ...rel.split("/")) });
+    }
+  }
+  const walk = (dir, prefix) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const rel = prefix ? `${prefix}/${e.name}` : e.name;
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) { walk(abs, rel); continue; }
+      if (e.name === "admin_audit.jsonl" || e.name === "aggregation_log.jsonl" || seen.has(rel)) continue;
+      seen.add(rel);
+      entries.push({ rel, abs });
+    }
+  };
+  walk(dataDir, "");
+  return entries;
+}
+
+function verifyData(opts) {
+  const host = opts.host || DEFAULTS.host, user = opts.user || DEFAULTS.user;
+  const remoteDir = opts.remoteDir || DEFAULTS.remoteDir;
+  const dataDir = path.resolve(opts.dataDir || DEFAULTS.dataDir);
+  const entries = localArchiveEntries(dataDir).map((e) => {
+    if (!fs.existsSync(e.abs)) throw new Error(`本地归档文件缺失：${e.abs}`);
+    return { rel: e.rel, sha256: sha256File(e.abs), bytes: fs.statSync(e.abs).size };
+  });
+  const localManifestSha = entries.find((e) => e.rel === "manifest.json").sha256;
+  const coverage = dataSummary(dataDir);
+  const script = `cd "${remoteDir}/data" || exit 1
+echo "MANIFEST_SHA $(sha256sum manifest.json | awk '{print $1}')"
+find . -type f ! -name manifest.json ! -name admin_audit.jsonl ! -name aggregation_log.jsonl -print0 | sort -z | xargs -0 sha256sum
+echo "LOG_SIZES $(stat -c '%n:%s:%y' admin_audit.jsonl 2>/dev/null || echo 'admin_audit.jsonl:missing') | $(stat -c '%n:%s:%y' aggregation_log.jsonl 2>/dev/null || echo 'aggregation_log.jsonl:missing')"`;
+  const r = sshScript(host, user, script, { timeoutMs: 120000 });
+  const remoteMap = new Map();
+  let remoteManifestSha = null, logSizes = "";
+  for (const rawLine of String(r.stdout || "").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (line.startsWith("MANIFEST_SHA ")) { remoteManifestSha = line.slice("MANIFEST_SHA ".length).trim(); continue; }
+    if (line.startsWith("LOG_SIZES ")) { logSizes = line.slice("LOG_SIZES ".length); continue; }
+    const m = /^([0-9a-f]{64})\s+\*?\.\/(.+)$/.exec(line);
+    if (m) remoteMap.set(m[2].replace(/\\/g, "/"), m[1]);
+  }
+  const localMap = new Map(entries.map((e) => [e.rel, e.sha256]));
+  const missingOnRemote = [], contentMismatch = [], extraOnRemote = [];
+  for (const e of entries) {
+    if (e.rel === "manifest.json") continue; // manifest 在上方通过 MANIFEST_SHA 单独比对
+    if (!remoteMap.has(e.rel)) missingOnRemote.push(e.rel);
+    else if (remoteMap.get(e.rel) !== e.sha256) contentMismatch.push(e.rel);
+  }
+  for (const rel of remoteMap.keys()) if (!localMap.has(rel)) extraOnRemote.push(rel);
+  const ok = r.status === 0 && remoteManifestSha === localManifestSha && missingOnRemote.length === 0 && contentMismatch.length === 0 && extraOnRemote.length === 0;
+  return {
+    ok, host, remote_dir: remoteDir,
+    local: { manifest_sha256: localManifestSha, records: coverage.records, capabilities: coverage.capabilities, files: coverage.files, archive_files: entries.length - 1 },
+    remote: { manifest_sha256: remoteManifestSha, files_listed: remoteMap.size, append_logs: logSizes },
+    differences: {
+      missing_on_remote: missingOnRemote.slice(0, 50), missing_on_remote_count: missingOnRemote.length,
+      content_mismatch: contentMismatch.slice(0, 50), content_mismatch_count: contentMismatch.length,
+      extra_on_remote: extraOnRemote.slice(0, 50), extra_on_remote_count: extraOnRemote.length,
+    },
+    remote_exit: r.status, stderr_tail: String(r.stderr || "").slice(-1000),
+  };
+}
+
+function syncData(opts) {
+  const host = opts.host || DEFAULTS.host, user = opts.user || DEFAULTS.user;
+  const remoteDir = opts.remoteDir || DEFAULTS.remoteDir;
+  const dataDir = path.resolve(opts.dataDir || DEFAULTS.dataDir);
+  const outDir = path.resolve(opts.outDir || DEFAULTS.outDir);
+  const ts = timestamp();
+  fs.mkdirSync(outDir, { recursive: true });
+  const staging = path.join(outDir, `.data-sync-${ts}-${process.pid}`);
+  fs.mkdirSync(staging, { recursive: true });
+  const bundlePath = path.join(outDir, `data-sync-${ts}.tar.gz`);
+  const entries = localArchiveEntries(dataDir);
+  try {
+    for (const e of entries) {
+      if (!fs.existsSync(e.abs)) throw new Error(`本地归档文件缺失：${e.abs}`);
+      const dst = path.join(staging, ...e.rel.split("/"));
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(e.abs, dst);
+    }
+    run("tar", ["-czf", bundlePath, "-C", staging, "."], { cwd: ROOT });
+  } finally {
+    try { fs.rmSync(staging, { recursive: true, force: true }); } catch (err) { /* ignore */ }
+  }
+  const bundleSha = sha256File(bundlePath);
+  const localManifestSha = sha256File(path.join(dataDir, "manifest.json"));
+  const coverage = dataSummary(dataDir);
+  const remoteBundle = "/opt/academic-research-data-sync-new.tar.gz";
+  const scp = spawnSync("scp", [...SSH_OPTS, bundlePath, `${user}@${host}:${remoteBundle}`], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+  if (scp.status !== 0) return { ok: false, failed_at: "scp", stderr: String(scp.stderr || "").slice(0, 1500) };
+  const remoteSha = sshScript(host, user, `sha256sum ${remoteBundle} | awk '{print $1}'`, { timeoutMs: 60000 }).stdout.trim();
+  if (remoteSha !== bundleSha) return { ok: false, failed_at: "remote_sha256", local: bundleSha, remote: remoteSha };
+  const script = `#!/bin/bash
+REMOTE_DIR="${remoteDir}"
+BUNDLE="${remoteBundle}"
+TS="${ts}"
+FORCE="${opts.force ? "1" : "0"}"
+EXPECTED_SHA="${bundleSha}"
+EXPECTED_MANIFEST_SHA="${localManifestSha}"
+echo "[data-sync] host=$(hostname) ts=$TS remote_dir=$REMOTE_DIR archive_files=${entries.length - 1} force=$FORCE"
+echo "[1/5] verify upload sha256 + staged manifest"
+echo "$EXPECTED_SHA  $BUNDLE" | sha256sum -c - || exit 51
+TMP="/tmp/academic-data-sync-$TS"
+rm -rf "$TMP" || exit 52
+mkdir -p "$TMP" || exit 52
+tar -xzf "$BUNDLE" -C "$TMP" || exit 52
+STAGED_SHA=$(sha256sum "$TMP/manifest.json" | awk '{print $1}')
+if [ "$STAGED_SHA" != "$EXPECTED_MANIFEST_SHA" ]; then echo "staged manifest sha mismatch"; exit 52; fi
+cd "$REMOTE_DIR" || exit 53
+export PATH="/usr/local/bin:$PATH"
+BACKUP=""
+if [ -f "$REMOTE_DIR/data/manifest.json" ]; then
+  echo "[2/5] compare remote archive with local staged manifest"
+  GUARD=$(node - "$REMOTE_DIR/data/manifest.json" "$TMP/manifest.json" "$FORCE" <<'NODE'
+const fs = require("fs");
+const remote = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const local = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+const force = process.argv[4] === "1";
+const rcap = remote.capabilities || {}, lcap = local.capabilities || {};
+const issues = [];
+let remoteTotal = 0, localTotal = 0, remoteCaps = 0, localCaps = 0;
+for (const [c, info] of Object.entries(rcap)) {
+  const n = Number(info.total_records) || 0; remoteTotal += n; if (n > 0) remoteCaps++;
+  const ln = Number((lcap[c] || {}).total_records) || 0;
+  if (n > ln) issues.push(c + ": remote " + n + " > local " + ln);
+}
+for (const [c, info] of Object.entries(lcap)) {
+  const n = Number(info.total_records) || 0; localTotal += n; if (n > 0) localCaps++;
+  if (n > 0 && !rcap[c]) issues.push(c + ": local-only capability " + n + " records");
+}
+console.log(JSON.stringify({ ok: issues.length === 0, force, remote_records: remoteTotal, local_records: localTotal, remote_capabilities: remoteCaps, local_capabilities: localCaps, issues: issues.slice(0, 30) }));
+NODE
+)
+  GUARD_OK=$(echo "$GUARD" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).ok?"1":"0")}catch(e){console.log("0")}})')
+  echo "guard=$GUARD"
+  if [ "$GUARD_OK" != "1" ] && [ "$FORCE" != "1" ]; then echo "ABORT: remote archive has records not in local manifest; review and use --force to override"; rm -rf "$TMP"; exit 54; fi
+  BACKUP="$REMOTE_DIR-data-backup-$TS"
+  cp -a "$REMOTE_DIR/data" "$BACKUP" || { rm -rf "$TMP"; exit 55; }
+  echo "data_backup=$BACKUP size=$(du -sh "$BACKUP" | cut -f1)"
+else
+  echo "[2/5] no existing remote data (fresh data sync)"
+fi
+echo "[3/5] stop API/admin + overlay archive files (remote admin_audit.jsonl / aggregation_log.jsonl preserved)"
+systemctl stop academic-research-api 2>/dev/null || true
+systemctl stop academic-research-admin 2>/dev/null || true
+mkdir -p "$REMOTE_DIR/data" || exit 56
+cp -a "$TMP/." "$REMOTE_DIR/data/" || { echo "copy failed; restarting services"; systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; exit 57; }
+rm -rf "$TMP"
+echo "data_manifest_sha=$(sha256sum "$REMOTE_DIR/data/manifest.json" | awk '{print $1}')"
+echo "[4/5] archive check + read model rebuild/verify"
+node tools/academic_data_ops.js check --json > /tmp/academic-datasync-check-$TS.json 2>/dev/null || { echo "check failed"; node tools/academic_data_ops.js check 2>&1 | tail -5; systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; exit 58; }
+node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("/tmp/academic-datasync-check-"+"${ts}"+".json","utf8").replace(/^\\uFEFF/,"").trim());console.log(JSON.stringify({check:j.ok,errors:j.archive.errors.length,records:j.archive.summary.parsed_records,capabilities:j.archive.summary.capabilities,files:j.archive.summary.files,legacy:j.archive.summary.legacy_records,v2:j.archive.summary.schema_v2_records}));if(!j.ok)process.exit(1)' || { systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; exit 58; }
+node tools/read_model.js build --json > /tmp/academic-datasync-model-$TS.json || { echo "read model build failed"; tail -20 /tmp/academic-datasync-model-$TS.json; systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; exit 59; }
+node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("/tmp/academic-datasync-model-"+"${ts}"+".json","utf8").replace(/^\\uFEFF/,"").trim());console.log(JSON.stringify({read_model_action:j.action,file:j.model.file,rows:j.model.rows,version:j.model.version,engine:j.model.engine,reused:j.model.reused}));' || exit 59
+node tools/read_model.js verify | tail -1 || { systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; exit 60; }
+echo "[5/5] restart services + smoke"
+systemctl start academic-research-api || exit 61
+systemctl start academic-research-admin || exit 62
+sleep 3
+echo "api_service=$(systemctl is-active academic-research-api) admin_service=$(systemctl is-active academic-research-admin)"
+echo "api_local_health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/v1/health) admin_local_health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8766/api/health)"
+echo "api_public_health=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-api/api/v1/health) admin_public_html=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-admin/)"
+echo "api_public_metrics_no_key=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-api/api/v1/metrics) admin_public_api_no_cookie=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-admin/api/overview)"
+node deploy/prod_smoke.js > /tmp/academic-datasync-smoke-$TS.json || { echo "prod_smoke failed"; cat /tmp/academic-datasync-smoke-$TS.json; exit 63; }
+echo "api_smoke_ok=$(cat /tmp/academic-datasync-smoke-$TS.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s.replace(/^\\uFEFF/,"").trim()).ok===true?"true":"false")}catch(e){console.log("false")}})')"
+node deploy/prod_admin_smoke.js > /tmp/academic-datasync-admin-$TS.json || { echo "prod_admin_smoke failed"; cat /tmp/academic-datasync-admin-$TS.json; exit 64; }
+echo "admin_smoke_ok=$(cat /tmp/academic-datasync-admin-$TS.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s.replace(/^\\uFEFF/,"").trim()).ok===true?"true":"false")}catch(e){console.log("false")}})')"
+echo "data_backup=$BACKUP"
+echo "ACADEMIC_DATASYNC_OK"
+`;
+  const remote = sshScript(host, user, script, { timeoutMs: 300000 });
+  const stdout = remote.stdout || "";
+  return {
+    ok: remote.status === 0 && stdout.includes("ACADEMIC_DATASYNC_OK"),
+    host, remote_dir: remoteDir, bundle: path.basename(bundlePath), local_archive_files: entries.length - 1,
+    bundle_sha256: bundleSha, local_manifest_sha256: localManifestSha, local_records: coverage.records,
+    data_backup: (stdout.match(/data_backup=(.*)/) || [])[1] || null,
+    remote_exit: remote.status, stdout_tail: stdout.slice(-5000), stderr_tail: String(remote.stderr || "").slice(-2000),
+  };
+}
+
 function status(opts) {
   const host = opts.host || DEFAULTS.host, user = opts.user || DEFAULTS.user;
   const script = `echo "host=$(hostname) date=$(date -Is)"
@@ -332,6 +538,7 @@ if [ -d /opt/academic-research ]; then
   echo "cache=$(node tools/cache_gc.js status --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s.replace(/^\\uFEFF/,"").trim());console.log(JSON.stringify({realtime_files:j.realtime.files,realtime_bytes:j.realtime.bytes,realtime_expired:j.realtime.expired_files,provider_files:j.provider.files}))}catch(e){console.log("parse_error")}})')"
   echo "python=$(/opt/academic-research-venv/bin/python -c 'import sys,akshare,baostock;print(sys.version.split()[0], \"akshare\", akshare.__version__, \"baostock\", getattr(baostock,\"__version__\",\"?\"))' 2>&1 | tail -1)"
   echo "python_env_in_unit=$(systemctl cat academic-research-api 2>/dev/null | grep -cE 'AKSHARE_PYTHON|BAOSTOCK_PYTHON')"
+  echo "duckdb=$(node -e 'try{console.log(require(\"@duckdb/node-api/package.json\").version, require(\"@duckdb/node-api\").DuckDBInstance?\"native-ok\":\"native-missing\")}catch(e){console.log(\"missing\")}' 2>/dev/null)"
   echo "backups=$(ls -d /opt/academic-research-backup-* 2>/dev/null | tail -3 | tr '\\n' ',')"
 fi
 echo "mem=$(free -m | sed -n 2p)"
@@ -371,12 +578,14 @@ echo "ROLLBACK_OK"
 
 function printHelp() {
   console.log([
-    "用法：node tools/release.js <build|verify|deploy|status|rollback> [选项]",
+    "用法：node tools/release.js <build|verify|deploy|status|rollback|verify-data|sync-data> [选项]",
     "  build   [--out-dir releases] [--data-dir data] [--no-keys] [--allow-dirty]",
     "  verify  [bundle]",
     "  deploy  [--bundle path] [--sync-data] [--allow-dirty] [--skip-tests] [--host h] [--user u] [--remote-dir d]",
     "  status  [--host h] [--user u]",
     "  rollback [--backup dir] [--host h] [--user u]",
+    "  verify-data [--host h] [--user u] [--data-dir data] [--json]",
+    "  sync-data [--force] [--host h] [--user u] [--data-dir data] [--out-dir releases]",
   ].join("\n"));
 }
 
@@ -389,11 +598,12 @@ function main(argv) {
   else if (args.cmd === "deploy") result = deploy(args);
   else if (args.cmd === "status") result = status(args);
   else if (args.cmd === "rollback") result = rollback(args);
+  else if (args.cmd === "verify-data") result = verifyData(args);
+  else if (args.cmd === "sync-data") result = syncData(args);
   else throw new Error(`未知子命令：${args.cmd}`);
-  if (args.json || ["build", "verify", "deploy", "rollback"].includes(args.cmd)) console.log(JSON.stringify(result, null, 2));
+  if (args.json || ["build", "verify", "deploy", "rollback", "verify-data", "sync-data"].includes(args.cmd)) console.log(JSON.stringify(result, null, 2));
   else if (typeof result.stdout === "string") console.log(result.stdout);
-  if (args.cmd === "verify") return result.ok ? 0 : 1;
-  if (["deploy", "rollback"].includes(args.cmd)) return result.ok ? 0 : 1;
+  if (["verify", "deploy", "rollback", "verify-data", "sync-data"].includes(args.cmd)) return result.ok ? 0 : 1;
   return 0;
 }
 
@@ -407,4 +617,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { buildRelease, verifyBundle, deploy, status, rollback, DEFAULTS };
+module.exports = { buildRelease, verifyBundle, deploy, status, rollback, verifyData, syncData, localArchiveEntries, DEFAULTS };

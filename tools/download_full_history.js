@@ -26,6 +26,7 @@ const crypto = require("crypto");
 
 const ROOT = path.resolve(__dirname, "..");
 const { pullMirror, verifyMirror } = require(path.join(ROOT, "src", "history_mirror.js"));
+const { verifyHistoryCompleteness } = require(path.join(ROOT, "tools", "verify_history_mirror.js"));
 
 function parseArgs(argv) {
   const out = { out: path.join(ROOT, ".cache", "history-full"), dataDir: path.join(ROOT, "data"), latest: false, json: false, base: "", apiKeyFile: "" };
@@ -102,9 +103,11 @@ async function main(argv) {
   }
   const verified = verifyMirror(outDir);
   const archiveManifest = readArchiveManifest(args.dataDir);
+  const completeness = verifyHistoryCompleteness({ mirrorDir: outDir, dataDir: args.dataDir, requireAllSnapshots: !args.latest });
+  const allOk = verified.ok === true && completeness.ok === true;
   const mirrorManifestPath = path.join(outDir, "mirror_manifest.json");
   const summary = {
-    ok: verified.ok === true,
+    ok: allOk,
     generated_at: new Date().toISOString(),
     duration_ms: Date.now() - started,
     source: pulled.source,
@@ -116,18 +119,18 @@ async function main(argv) {
     total_bytes: verified.total_bytes !== undefined ? verified.total_bytes : pulled.manifest.total_bytes,
     mirror_manifest_sha256: fs.existsSync(mirrorManifestPath) ? sha256File(mirrorManifestPath) : null,
     verified,
+    completeness: { ok: completeness.ok, errors: completeness.errors, coverage: completeness.coverage },
     archive_manifest: archiveManifest,
     expected_full_rows: args.latest ? null : archiveManifest.records,
-    rows_match_archive: args.latest ? null : (verified.rows === archiveManifest.records),
+    rows_match_archive: args.latest ? null : completeness.coverage.rows_complete,
+    per_capability_complete: completeness.coverage.per_capability_complete,
     disclaimer: "镜像数据仅限本地学术研究使用，不得公开或再分发；synthetic 为合成样例，open-licensed 以每条记录 authorization_ref 为准。",
   };
   if (!verified.ok) throw new Error(`镜像校验失败：${(verified.errors || []).join("；")}`);
-  if (!args.latest && archiveManifest.exists && verified.rows !== archiveManifest.records) {
-    throw new Error(`镜像行数 ${verified.rows} 与归档 manifest 记录数 ${archiveManifest.records} 不一致`);
-  }
+  if (!completeness.ok) throw new Error(`全量完整性核对失败：${completeness.errors.join("；")}`);
   fs.writeFileSync(path.join(outDir, "full_history_summary.json"), JSON.stringify(summary, null, 2), "utf8");
   if (args.json) console.log(JSON.stringify(summary, null, 2));
-  else console.log(`全量历史镜像完成：${summary.capabilities} 能力 / ${summary.rows} 行 / ${summary.total_bytes} 字节 → ${outDir}（verify=${verified.ok ? "ok" : "fail"}）`);
+  else console.log(`全量历史镜像完成：${summary.capabilities} 能力 / ${summary.rows} 行 / ${summary.total_bytes} 字节 → ${outDir}（verify=${verified.ok ? "ok" : "fail"}，逐能力完整=${summary.per_capability_complete ? "ok" : "fail"}）`);
   return summary.ok ? 0 : 1;
 }
 

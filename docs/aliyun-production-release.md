@@ -35,6 +35,7 @@ node tools/download_full_history.js --base https://lifanjie.cn/academic-api --ap
 - 输出目录：`<capability>.jsonl`（每能力一个文件）+ `mirror_manifest.json`（逐文件 rows/bytes/sha256）+ `full_history_summary.json`。
 - 校验：`verifyMirror` 逐文件核对；`latest=false` 时镜像行数必须等于 `data/manifest.json` 的归档总记录数。
 - 2026-12-24 实测：100 个有记录能力 / 100 文件 / **9,907 行** / 5,527,740 字节（镜像 102 文件合计 5,589,124 字节），verify ok，`rows_match_archive=true`，耗时约 1.9 s；证据 `reports/evidence/full-history-download-20261224.json`。
+- **逐能力全量核对**：`node tools/verify_history_mirror.js --mirror .cache/history-full --data-dir data --json`（npm script `history:verify-full`）。检查：`verifyMirror` 逐文件 rows/bytes/sha256；`mirror_manifest.latest=false` 且每个镜像文件 `latest=false`；归档 manifest 中每个 `total_records>0` 的能力都有镜像文件且行数相等；镜像总行数=归档总记录数；无多余能力；同时报告 catalog 中无归档记录的能力（不要求镜像文件，不属于缺失）。`download_full_history.js` 现在也调用同一完整性函数，不一致会失败退出。2026-12-24 复核结果：`ok=true, errors=[]`；镜像 100 文件 / 9,907 行 / latest=false；归档 100 个有记录能力 / 9,907 条；catalog 127 能力中 27 个无归档记录（如 sectorFundFlow、etfPcf、usKline 等）；missing=0、row_mismatch=0、non_full_snapshot_files=0；证据 `reports/evidence/r7-history-full-verify-20261224.json`。归档 manifest sha256 `65faa11ae767a7a32bb1555896f3c227b9899904ff217ee4abac0060c57354c3`，updated_at `2026-12-24T06:04:37.341Z`，镜像 `generated_at=2026-12-24T09:28:55.555Z`（与归档同步）。
 
 ## 3. 发布流程（一条命令 + 可回滚）
 
@@ -63,7 +64,7 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
 **deploy 远端步骤（脚本内实现，逐步打印）**：
 1. `sha256sum -c` 校验 `/opt/academic-research-deploy-new.tar.gz` 与本机 manifest 一致；
 2. 若 `/opt/academic-research` 已存在：`systemctl stop academic-research-api`，`cp -a` 全量备份到 `/opt/academic-research-backup-<ts>`；
-3. 解压：首次部署（远端无 `data/manifest.json`）或 `--sync-data` 时**全量解压**（含 `data/`、`logs/`）；已有生产数据且未指定 `--sync-data` 时**保留远端 `data/` 与 `logs/`**，只覆盖代码/部署文件（避免后续发布误覆盖生产数据；备份仍保留）；
+3. 解压：首次部署（远端无 `data/manifest.json`）时全量解压（含 `data/`、`logs/`）；已有生产数据且未指定 `--sync-data` 时**保留远端 `data/` 与 `logs/`**，只覆盖代码/部署文件；`--sync-data` 时解压包的 `data/` 后，从发布前备份恢复远端 `admin_audit.jsonl` 与 `aggregation_log.jsonl`（保留生产追加日志）。日常数据同步推荐用专门的 `node tools/release.js sync-data`（见 §9）；
 4. `npm ci --omit=dev --audit=false --fund=false`（安装 `@duckdb/node-api` Linux 绑定与其余依赖，lock 文件锁定版本）；
 5. `node tools/academic_data_ops.js check --json`（必须 `ok=true, errors=0`）；
 6. `node tools/read_model.js build`（在**生产机**重建 DuckDB 模型——本地 `.cache/readmodel` 的 manifest 指纹含 inode/mtime，不可直接复用）与 `node tools/read_model.js verify`（必须 PASS、0 失败、0 回退）；
@@ -102,7 +103,7 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
 ## 6. 注意与后续
 
 - 发布包包含 `data/`（归档）与 `logs/api_keys.json`（仅哈希/前缀），因此 `releases/` 必须保持在 `.gitignore` 中、不得提交或公开；发布包与备份仅存放在本机/生产机受控目录。
-- `--sync-data` 会用本地 `data/` 覆盖生产归档（用于把本地数据同步到生产）；执行前务必确认生产没有比本地更新的追加记录，备份会保留在 `/opt/academic-research-backup-<ts>`。
+- 数据同步：优先用 `node tools/release.js sync-data`（只推归档 manifest + 127 个能力 JSONL，带远端子集守卫、`/opt/academic-research-data-backup-<ts>` 备份、推送后 `check`/读模型 verify/双服务冒烟，且保留远端 `admin_audit.jsonl`/`aggregation_log.jsonl`；详见 §9.3）；`release.js deploy --sync-data` 会整包发布并用本地 `data/` 覆盖生产归档（发布前自动备份 `/opt/academic-research-backup-<ts>`，解压后恢复远端追加日志）。只读对比用 `node tools/release.js verify-data`。执行前确认生产没有比本地更新的归档记录（子集守卫会拦截并提示 `--force`）。
 - 生产 Python 数据源运行时已安装（§7）；8766 管理后台已发布并挂在 `https://lifanjie.cn/academic-admin/`（§8），密码仅存生产机 root-only `/etc/academic-research/admin.env`。
 - 发布脚本使用已信任的 SSH 主机密钥（不跳过 known_hosts 校验）；若主机密钥变化，先与用户确认，不绕过警告。
 
@@ -143,3 +144,26 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
   - 服务端冒烟 `deploy/prod_admin_smoke.js`：`ok=true, failures=[]`；health 200、未登录 overview 401、首页 200 含 CSP 与 `X-Frame-Options: DENY`、登录 200 且 Cookie 具备 HttpOnly/SameSite=Strict/Secure/Path=/ 并返回 CSRF、带会话 GET `/api/overview` 与 `/api/keys` 200、无 CSRF 登出 403、带 CSRF 登出 200、登出后旧会话 401。
   - 公网 HTTPS 端到端验证（`https://lifanjie.cn/academic-admin`，证据 `reports/evidence/prod-admin-public-smoke-20261224.json`）：`/academic-admin` → 301；`/academic-admin/` → 200（17,645 字节，含 `admin.js`/`admin.css` 相对引用）；`/academic-admin/admin.js` → 200（58,131 字节，含 `API_BASE` 推导逻辑）；`/academic-admin/api/overview` 无 Cookie → 401；经公网登录（POST `/academic-admin/api/login`）→ 200 + CSRF + Secure/HttpOnly Cookie；带 Cookie GET `/academic-admin/api/overview`、`/academic-admin/api/keys` 均 200；登出 200 后旧 Cookie 访问 401 → `ok=true`。
   - 发布后复核：`admin_service=active admin_enabled=enabled`、`admin_health=200`、`nginx_admin_route=1`、`public_admin_html=200`、`public_admin_api_no_cookie=401`、`admin_env_perm=600`；`academic-research-api`、`academic-research-admin`、`dashboard`、`zhidaapi-site` 四服务均 active。证据 `reports/evidence/deploy-admin-20261224.json`、`deploy-status-admin-20261224.json`、`round6-admin-deploy-20261224.json`。
+
+## 9. 数据核对、推送与运行检查（2026-12-24 复核）
+
+### 9.1 全量历史数据核对
+- 命令：`node tools/verify_history_mirror.js --mirror .cache/history-full --data-dir data --json`（或 `npm run history:verify-full`）。
+- 结果：`ok=true, errors=[]`；镜像 `latest=false`、100 文件 / 9,907 行 / verifyMirror ok；归档 100 个有记录能力 / 9,907 条；catalog 127 能力中 27 个无归档记录（未下载/不要求镜像文件，不是缺失）；missing=0、row_mismatch=0、non_full_snapshot_files=0；归档 manifest sha256 `65faa11a…54c3`，镜像 `generated_at=2026-12-24T09:28:55.555Z` 与归档同步。证据 `reports/evidence/r7-history-full-verify-20261224.json`、`full-history-download-20261224.json`。
+
+### 9.2 生产 DuckDB 检查
+- 依赖：`package.json` / `package-lock.json` 固定 `@duckdb/node-api@2.0.1-r.2`；生产 `npm ls @duckdb/node-api --depth=0` → `@duckdb/node-api@2.0.1-r.2`，`node_modules/@duckdb` 约 **95 MB**，原生绑定加载成功（`DuckDBInstance` 为 function / `native-ok`），`node_modules/@duckdb/node-api/package.json` 可读。`node tools/release.js status` 现在输出 `duckdb=<version> native-ok`。
+- 读模型：`node tools/read_model.js status --json` → `fresh=true, version=2, rows=9907, engine_available=true`，文件 `readmodel-3aac61cf99abbb83-v2.duckdb`；`node tools/read_model.js verify` → `verify PASS checked=311 failures=0 fallbacks=0`（约 6.5 s）；生产 `data/manifest.json` sha256 = 本地 `65faa11a…54c3`，归档 130 文件。
+- 证据：`reports/evidence/r7-prod-probe-20261224.txt`、`reports/evidence/r7-status-after-sync.txt`。
+
+### 9.3 数据推送（`sync-data` 专用流程）
+- 新命令：`node tools/release.js sync-data [--force]`（`npm run release:sync-data`）。只打包本地 `data/manifest.json` + 各能力 JSONL（127 个归档文件，不含 `admin_audit.jsonl` / `aggregation_log.jsonl`）→ scp + 远端 sha256 校验 → 远端校验暂存 manifest sha → **子集守卫**（远端每个能力记录数不得超过本地；否则中止；`--force` 可覆盖前先人工 review）→ `cp -a` 备份远端 `data/` 到 `/opt/academic-research-data-backup-<ts>` → 停 API/管理后台 → 仅覆盖归档文件（远端追加日志原地保留）→ `academic_data_ops.js check` → `read_model build` + `verify` → 启动 API/管理后台 → `prod_smoke.js` 与 `prod_admin_smoke.js` → 打印 `ACADEMIC_DATASYNC_OK`。
+- 只读核对：`node tools/release.js verify-data [--json]`（`npm run release:verify-data`）对比本地与生产 `manifest.json` sha256 + 127 个归档文件逐文件 sha256，并报告远端 `admin_audit.jsonl` / `aggregation_log.jsonl` 大小。
+- 本次实推（2026-12-24 20:00）：`data-sync-20261224-200024.tar.gz`（sha256 `675f5e103cc01075c25077781217ae82783501f4b4842401718667f0a6d92b66`），127 个归档文件；远端守卫 `ok=true, remote_records=9907, local_records=9907, issues=[]`；备份 `/opt/academic-research-data-backup-20261224-200024`（6.1M）；生产 `data/manifest.json` sha256 仍为 `65faa11a…54c3`；`check` → `{check:true, errors:0, records:9907, capabilities:100, files:127, legacy:53, v2:9854}`；读模型 `reused=true`（文件内容哈希未变）且 `verify PASS checked=311 failures=0 fallbacks=0`；`api_smoke_ok=true`、`admin_smoke_ok=true`。证据 `reports/evidence/r7-sync-data.json`。
+- 推送后核对：`verify-data` → `ok=true`；本地/远端 manifest sha256 均为 `65faa11a…54c3`；127 文件 `missing_on_remote=0, content_mismatch=0, extra_on_remote=0`；**追加日志未被覆盖**：`admin_audit.jsonl` 24,707 → 24,946 字节（admin 冒烟新增登录审计），`aggregation_log.jsonl` 保持 103,823 字节；证据 `reports/evidence/r7-verify-data-before.json`、`r7-verify-data-after.json`。
+- 注意：`release.js deploy --sync-data` 仍可用于整包发布并同步数据；现在解压后会从发布前备份恢复远端 `admin_audit.jsonl` / `aggregation_log.jsonl`。只更新归档时优先用 `sync-data`（带子集守卫、`data/` 专属备份与推送后校验）。
+
+### 9.4 8787 / 8766 服务可用性（同步后复核）
+- 8787（`academic-research-api.service`）：active/enabled，MainPID 255111，4 worker，仅监听 `127.0.0.1:8787`；本机 health 200、公网 `https://lifanjie.cn/academic-api/api/v1/health` 200、无 Key `/api/v1/metrics` 401；`prod_smoke.js` 含 DuckDB 读模型、ETag/304、流式导出、4-worker 指标聚合全部 `ok=true`。
+- 8766（`academic-research-admin.service`）：active/enabled，仅监听 `127.0.0.1:8766`；本机 `/api/health` 200、公网 `/academic-admin/` 200、`/academic-admin/admin.js` 200、无 Cookie `/academic-admin/api/overview` 401；`prod_admin_smoke.js` `ok=true, failures=[]`；公网 HTTPS 登录流程（`reports/evidence/r7-admin-public-smoke.json`）`ok=true`：HTML/JS 200、未登录 401、登录 200（Secure+HttpOnly Cookie + CSRF）、带会话 overview/keys 200、登出 200、旧 Cookie 401。
+- 邻接服务：`dashboard.service`、`zhidaapi-site.service` 仍 active；`/etc/academic-research/admin.env` 权限 600；`logs/api_keys.json` 权限 600、无明文。
