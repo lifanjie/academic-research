@@ -408,4 +408,16 @@
 
 **后续可选**：实时内存缓存字节预算（P2）、导出流式化与 ETag（P2）、聚合后自动重建读模型（可在 `aggregate` 后调用 `node tools/read_model.js build` 或接入运维脚本）、为 `GET /api/v1/metrics` 增设多 worker 聚合视图（当前每 worker 独立，按 pid 汇总即可）。
 
+## 11. 2026-12-24 后续增强（字节预算 / 流式导出 / ETag / 自动重建 / 多 worker 指标）
+
+在第一轮提交 `5680c57` 之后继续落地并验证（同一日；`data/` 归档未改动）：
+
+1. **实时内存缓存字节预算**：`config/realtime_policy.json` 的 `cache.max_bytes=134217728`（128 MiB；`0` 关闭）；`RealtimeGateway._putCache` 按条目序列化响应大小累计 `cacheBytes`，超字节预算或超 `max_entries` 时从最旧条目 LRU 淘汰；单条响应超过预算则不保留（本次仍正常返回）。`statsSnapshot()` 增 `cache_bytes/max_cache_bytes/cache_evictions`（`cache.max_bytes` 亦可见）。测试 `test/realtime_cache_bytes.test.js` 3 项。
+2. **导出流式化**：`createExportStream()`（`src/data_access.js`）+ `beginStream()`（`api/server.js`）：先取第一页确定 `X-Export-Rows/X-Export-Truncated` 与响应头，再按 500 条/页由 async generator 分块写出（`Transfer-Encoding: chunked`、无 `Content-Length`、等待 `drain` 背压；支持 gzip 流式压缩）。流式输出与非流式 `exportArchive` 逐字节一致（JSONL/CSV/截断/空结果）；1,200 行多页测试通过。测试 `test/export_stream.test.js` 2 项。
+3. **ETag / 304**：`GET /api/v1/archive` 与 `/api/v1/archive/{capability}` 返回弱 ETag（manifest 指纹 + 路径 + 查询参数）与 `Cache-Control: no-cache`；`If-None-Match` 匹配返回 304 空体；归档追加后旧 ETag 自动失效；gzip/identity 共用弱校验器。测试 `test/etag.test.js` 1 项。
+4. **聚合后自动重建读模型**：`autoRebuildReadModel()` 接入 `runAggregate`（含 failover）与后台 all-sources 聚合；仅在确有成功写入时触发；默认对项目 `data/` 生效，非默认 dataDir 需显式 `modelDir`/`ACADEMIC_READ_MODEL_DIR`；`--no-readmodel-rebuild`、`readModel:false`、`ACADEMIC_READMODEL=off` 可关闭；fail-soft（失败不影响归档，结果 `read_model` 字段标注，查询自动回退 JSONL）。测试 `test/read_model_auto.test.js` 1 项。
+5. **metrics 多 worker 聚合视图**：`GET /api/v1/metrics?aggregate=1`（cluster 且 workers>1 时默认）返回 `aggregate`（计数求和、共享缓存目录扫描取最大值、进程内实时缓存 `cache_entries_sum/cache_bytes_sum` 求和、`hit_rates` 命中率）+ `workers` 摘要数组 + `collection{expected_workers,collected_workers,complete}`；`?local=1` 仅本 worker。通过 primary IPC 协调收集（约 1.5 s 上限，缺 worker 不阻塞）。实测临时 2-worker cluster：`aggregate.workers=2`、`worker_ids=[2,1]`、`collection.complete=true`、8 次归档请求后 `aggregate.http.requests_total=10`、`archive.query_cache_hits=7/misses=1`、`archive_query_cache_hit_rate=0.875`，证据 `reports/evidence/metrics-cluster-20261224.json`。同时修复多 worker 下限流配置 0 被 `Math.max(1,0)` 变成每 worker 1 次/分钟的缺陷。测试 `test/metrics_aggregate.test.js` 2 项 + `http_gzip_metrics.test.js` 增 1 项。
+
+**本轮验证**：`npm test` **512/512 通过**；`npm run api:docs` 重新生成 OpenAPI/能力文档，`api:docs:check`、`data:docs:check` exit 0；`node tools/read_model.js verify` 保持 PASS（模型指纹仍与归档一致）；8787 重新加载新代码后 health 200、4 worker 在线。更详细记录见 `docs/api/concurrency-strategy.md` 第 12 阶段补充与 `docs/api/http-api.md`。
+
 *仅为学术研究数据整理，不构成投资建议。*

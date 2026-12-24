@@ -26,12 +26,13 @@ const { URL } = require("url");
 
 const {
   API_VERSION, DISCLAIMER, DataAccessError,
-  queryArchiveAsync, exportArchiveAsync, catalogPayload, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
+  queryArchiveAsync, createExportStream, catalogPayload, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
   getArchiveMetrics,
 } = require("../src/data_access");
 const { CAPABILITY_IDS } = require("../src/catalog");
 const { RealtimeGateway } = require("../src/realtime_gateway");
 const { scanRealtimeCache, scanProviderCache } = require("../src/cache_gc");
+const { aggregateMetricsSnapshots, summarizeWorker } = require("../src/metrics_aggregate");
 const { ApiKeyStore } = require("../src/api_keys");
 const { createCallLogger, DEFAULT_CALL_LOG_PATH } = require("../src/call_log");
 const { IpRateLimiter } = require("../src/ip_rate_limiter");
@@ -91,6 +92,50 @@ function isLoopbackOrigin(origin) {
   }
 }
 
+function archiveManifestStamp(dataDir) {
+  try {
+    const st = fs.statSync(path.join(dataDir, "manifest.json"), { bigint: true });
+    return `${st.mtimeNs}:${st.size}:${st.ino}`;
+  } catch (err) {
+    return "missing";
+  }
+}
+
+/**
+ * 归档查询的弱 ETag：由 manifest 指纹（mtimeNs:size:ino，归档追加/重写后必变）+ 请求路径 + 排序后的查询参数
+ * 计算。同一 URL 在归档未变化时 ETag 稳定；追加聚合后自动失效（下一次请求返回 200 与新 ETag）。
+ * 弱校验（W/）允许 gzip 与 identity 表示共用同一校验器。
+ */
+function archiveEtag(dataDir, pathname, searchParams) {
+  const pairs = Array.from(searchParams.entries()).sort((a, b) => (
+    a[0] === b[0] ? (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) : (a[0] < b[0] ? -1 : 1)
+  ));
+  return 'W/"' + crypto.createHash("sha256").update(JSON.stringify([archiveManifestStamp(dataDir), pathname, pairs])).digest("hex").slice(0, 24) + '"';
+}
+
+function etagMatches(ifNoneMatch, etag) {
+  if (typeof ifNoneMatch !== "string" || !ifNoneMatch.trim()) return false;
+  const norm = (s) => String(s).trim().replace(/^W\//i, "");
+  const target = norm(etag);
+  return ifNoneMatch.split(",").some((part) => {
+    const p = part.trim();
+    return p === "*" || norm(p) === target;
+  });
+}
+
+function conditionalNotModified(req, res, etag) {
+  if (!etagMatches(req.headers["if-none-match"], etag)) return false;
+  res.writeHead(304, {
+    ETag: etag,
+    "Cache-Control": "no-cache",
+    Vary: "Accept-Encoding",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+  });
+  res.end();
+  return true;
+}
+
 function sha256Buf(s) {
   return crypto.createHash("sha256").update(String(s)).digest();
 }
@@ -146,6 +191,53 @@ function writeJson(res, status, payload, extraHeaders) {
   sendBody(res, status, Object.assign({}, JSON_HEADERS, extraHeaders || {}), raw);
 }
 
+/**
+ * 流式响应（导出用）：不预设 Content-Length（chunked），支持 gzip 包装与背压。
+ * 返回 { write(chunk): Promise, end(): Promise, abort(err) }；write/end 在写入缓冲满时等待 drain。
+ */
+function beginStream(req, res, status, headers) {
+  let h = appendVary(Object.assign({}, headers), "Accept-Encoding");
+  let out = res;
+  if (acceptsGzip(req)) {
+    const gz = zlib.createGzip({ level: 6 });
+    h["Content-Encoding"] = "gzip";
+    if (res._afHttpMetrics) res._afHttpMetrics.gzip_responses += 1;
+    gz.on("error", () => { try { res.destroy(); } catch (err) { /* ignore */ } });
+    gz.pipe(res);
+    out = gz;
+  }
+  res.writeHead(status, h);
+  return {
+    async write(chunk) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), "utf8");
+      if (!buf.length) return;
+      if (!out.write(buf)) {
+        await new Promise((resolve, reject) => {
+          out.once("drain", resolve);
+          out.once("error", reject);
+        });
+      }
+    },
+    async end() {
+      if (out === res) {
+        await new Promise((resolve) => res.end(resolve));
+        return;
+      }
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => { if (done) return; done = true; resolve(); };
+        res.once("finish", finish);
+        res.once("close", finish);
+        out.end();
+      });
+    },
+    abort() {
+      try { out.destroy(); } catch (err) { /* ignore */ }
+      try { if (!res.writableEnded) res.destroy(); } catch (err) { /* ignore */ }
+    },
+  };
+}
+
 function writeError(res, status, code, message, details, extraHeaders) {
   const payload = { ok: false, error: { code, message } };
   if (details !== undefined) payload.error.details = details;
@@ -192,6 +284,78 @@ function safeDecode(value) {
   }
 }
 
+/**
+ * 多 worker 指标聚合（IPC）：
+ * - 任意 worker 处理 GET /api/v1/metrics?aggregate=1（或 cluster CLI 下 workers>1 的默认请求）时，
+ *   通过 primary 向其它 worker 收集 metricsPayload() 快照；
+ * - primary 仅负责转发收集请求并汇总响应，不处理 HTTP；
+ * - 任一 worker 无响应/超时则聚合视图只包含已收集到的 worker（aggregate.workers 反映实际数量）。
+ */
+function collectClusterMetrics(timeoutMs) {
+  if (!cluster.isWorker || typeof process.send !== "function") return Promise.resolve([]);
+  const collectId = `${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+  const waitMs = Number.isInteger(timeoutMs) && timeoutMs > 0 ? timeoutMs : 1500;
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (snapshots) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      process.removeListener("message", onMessage);
+      resolve(Array.isArray(snapshots) ? snapshots : []);
+    };
+    const onMessage = (msg) => {
+      if (!msg || msg.type !== "metrics:aggregate:response" || msg.collectId !== collectId) return;
+      done(msg.snapshots);
+    };
+    const timer = setTimeout(() => done([]), waitMs);
+    if (typeof timer.unref === "function") timer.unref();
+    process.on("message", onMessage);
+    try {
+      process.send({ type: "metrics:aggregate:request", collectId, timeoutMs: Math.max(100, waitMs - 200) });
+    } catch (err) {
+      done([]);
+    }
+  });
+}
+
+function setupPrimaryMetricsCoordinator() {
+  if (!cluster.isPrimary) return;
+  cluster.on("message", (requester, msg) => {
+    if (!msg || typeof msg !== "object" || msg.type !== "metrics:aggregate:request" || typeof msg.collectId !== "string") return;
+    const collectId = msg.collectId;
+    const targets = Object.values(cluster.workers || {}).filter((w) => w && w !== requester && w.isConnected());
+    const snapshots = [];
+    if (targets.length === 0) {
+      try { requester.send({ type: "metrics:aggregate:response", collectId, snapshots }); } catch (err) { /* ignore */ }
+      return;
+    }
+    let remaining = targets.length;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      cluster.removeListener("message", onWorkerMessage);
+      try { requester.send({ type: "metrics:aggregate:response", collectId, snapshots }); } catch (err) { /* ignore */ }
+    };
+    const timer = setTimeout(finish, Number.isInteger(msg.timeoutMs) && msg.timeoutMs > 0 ? msg.timeoutMs : 1200);
+    if (typeof timer.unref === "function") timer.unref();
+    const onWorkerMessage = (worker, m) => {
+      if (!m || m.type !== "metrics:snapshot:response" || m.collectId !== collectId) return;
+      if (!targets.includes(worker)) return;
+      if (m.snapshot && typeof m.snapshot === "object") snapshots.push({ ...m.snapshot, process: { ...(m.snapshot.process || {}), worker_id: m.workerId, pid: m.pid } });
+      remaining -= 1;
+      if (remaining <= 0) finish();
+    };
+    cluster.on("message", onWorkerMessage);
+    for (const w of targets) {
+      try { w.send({ type: "metrics:snapshot:request", collectId }); }
+      catch (err) { remaining -= 1; if (remaining <= 0) { finish(); break; } }
+    }
+  });
+}
+
 function createDataApiServer(opts) {
   const options = opts || {};
   const host = options.host ? String(options.host) : "127.0.0.1";
@@ -213,7 +377,10 @@ function createDataApiServer(opts) {
   const workerCount = integerOption(options.workerCount, 1, 1);
   // CLI cluster workers each own a limiter. Divide the configured budget so the aggregate
   // budget remains close to the requested per-IP limit when round-robin scheduling is used.
-  const effectiveRateLimit = workerCount > 1 ? Math.max(1, Math.floor(configuredRateLimit / workerCount)) : configuredRateLimit;
+  // 0 表示关闭限流：多 worker 时也必须保持 0（否则 Math.max(1, 0) 会变成每 worker 1 次/分钟的隐性限流）。
+  const effectiveRateLimit = configuredRateLimit <= 0
+    ? 0
+    : (workerCount > 1 ? Math.max(1, Math.floor(configuredRateLimit / workerCount)) : configuredRateLimit);
   const rateLimiter = new IpRateLimiter({
     limit: effectiveRateLimit,
     windowMs: integerOption(process.env.ACADEMIC_API_RATE_WINDOW_MS, 60000, 1000),
@@ -547,7 +714,32 @@ function createDataApiServer(opts) {
     if (!principal) { httpMetrics.auth_failed += 1; return; }
     if (pathname === "/api/v1/metrics") {
       logMeta.action = "GET /api/v1/metrics";
-      writeJson(res, 200, metricsPayload());
+      const local = metricsPayload();
+      const aggregateParam = parsed.searchParams.get("aggregate");
+      const localOnly = parsed.searchParams.get("local") === "1";
+      // 多 worker 聚合视图：?aggregate=1 显式请求；cluster CLI 且 workers>1 时默认聚合；?local=1 只看本 worker。
+      const wantAggregate = !localOnly && (
+        aggregateParam === "1" || aggregateParam === "true" || (workerCount > 1 && cluster.isWorker)
+      );
+      if (!wantAggregate) {
+        writeJson(res, 200, local);
+        return;
+      }
+      let others = [];
+      try {
+        if (typeof options.collectWorkerMetrics === "function") others = await options.collectWorkerMetrics();
+        else if (cluster.isWorker && workerCount > 1) others = await collectClusterMetrics(1500);
+      } catch (err) {
+        others = [];
+      }
+      const snapshots = [local, ...(Array.isArray(others) ? others : [])];
+      const payload = {
+        ...local,
+        aggregate: aggregateMetricsSnapshots(snapshots),
+        workers: snapshots.map(summarizeWorker).filter(Boolean),
+        collection: { expected_workers: workerCount, collected_workers: snapshots.length, complete: snapshots.length >= workerCount },
+      };
+      writeJson(res, 200, payload);
       return;
     }
     const quota = dailyQuota.check(principal.id);
@@ -574,8 +766,10 @@ function createDataApiServer(opts) {
       return;
     }
     if (pathname === "/api/v1/archive") {
+      const etag = archiveEtag(dataDir, pathname, parsed.searchParams);
+      if (conditionalNotModified(req, res, etag)) return;
       const result = await queryArchiveAsync(dataDir, archiveQueryFromSearch(parsed.searchParams));
-      writeJson(res, 200, result);
+      writeJson(res, 200, result, { ETag: etag, "Cache-Control": "no-cache" });
       return;
     }
     if (pathname === "/api/v1/archive/export") {
@@ -585,17 +779,22 @@ function createDataApiServer(opts) {
         writeError(res, 400, "INVALID_PARAM", "format 只支持 jsonl / csv");
         return;
       }
-      const out = await exportArchiveAsync(dataDir, archiveQueryFromSearch(parsed.searchParams), { format });
+      const out = await createExportStream(dataDir, archiveQueryFromSearch(parsed.searchParams), { format });
       const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.(\d{3})Z$/, "Z");
       const capPart = (parsed.searchParams.get("capability") || "archive").replace(/[^A-Za-z0-9_-]/g, "_");
       const filename = `academic-${capPart}-${stamp}.${format}`;
-      const raw = Buffer.from(out.body, "utf8");
-      sendBody(res, 200, Object.assign({}, JSON_HEADERS, {
+      const stream = beginStream(req, res, 200, Object.assign({}, JSON_HEADERS, {
         "Content-Type": out.contentType,
         "Content-Disposition": `attachment; filename="${filename}"`,
         "X-Export-Rows": String(out.count),
         "X-Export-Truncated": String(out.truncated),
-      }), raw);
+      }));
+      try {
+        for await (const chunk of out.chunks) await stream.write(chunk);
+        await stream.end();
+      } catch (err) {
+        stream.abort();
+      }
       return;
     }
     const archiveMatch = /^\/api\/v1\/archive\/([^/]+)$/.exec(pathname);
@@ -605,8 +804,10 @@ function createDataApiServer(opts) {
         writeError(res, 404, "CAPABILITY_NOT_FOUND", `未知 capability：${capability}`, { allowed: CAPABILITY_IDS });
         return;
       }
+      const etag = archiveEtag(dataDir, pathname, parsed.searchParams);
+      if (conditionalNotModified(req, res, etag)) return;
       const result = await queryArchiveAsync(dataDir, archiveQueryFromSearch(parsed.searchParams, capability));
-      writeJson(res, 200, result);
+      writeJson(res, 200, result, { ETag: etag, "Cache-Control": "no-cache" });
       return;
     }
     const realtimeMatch = /^\/api\/v1\/realtime\/([^/]+)$/.exec(pathname);
@@ -671,6 +872,8 @@ function createDataApiServer(opts) {
     callLogEnabled: Boolean(callLogger), rateLimitPerMinute: effectiveRateLimit,
     rateLimitConfiguredPerMinute: configuredRateLimit, rateLimitWindowMs: rateLimiter.windowMs,
   };
+  // 供 cluster worker 的 IPC 指标收集使用（不写入任何文件）。
+  server.metricsSnapshot = metricsPayload;
   return server;
 }
 
@@ -775,6 +978,7 @@ function main(argv) {
   }
   if (args.help) { printHelp(); return 0; }
   if (args.workers > 1 && cluster.isPrimary) {
+    setupPrimaryMetricsCoordinator();
     const displayHost = args.host === "::1" ? "[::1]" : args.host;
     console.log(`学术研究数据 API 主进程已启动：http://${displayHost}:${args.port}（workers=${args.workers}；只读；仅回环；API Key 强制: ${args.requireKey ? "是" : "否"}；静态 token: ${args.token ? "已启用" : "未启用"}；keys 文件: ${path.resolve(args.keysFile)}）`);
     for (let i = 0; i < args.workers; i++) cluster.fork();
@@ -795,6 +999,20 @@ function main(argv) {
   } catch (err) {
     console.error(err.message);
     return 1;
+  }
+  if (cluster.isWorker && typeof process.send === "function") {
+    // 响应 primary 转发的指标收集请求（GET /api/v1/metrics 的多 worker 聚合视图使用）。
+    process.on("message", (msg) => {
+      if (!msg || msg.type !== "metrics:snapshot:request" || typeof msg.collectId !== "string") return;
+      let snapshot = null;
+      try { snapshot = typeof server.metricsSnapshot === "function" ? server.metricsSnapshot() : null; } catch (err) { snapshot = null; }
+      try {
+        process.send({
+          type: "metrics:snapshot:response", collectId: msg.collectId,
+          workerId: cluster.worker ? cluster.worker.id : null, pid: process.pid, snapshot,
+        });
+      } catch (err) { /* ignore */ }
+    });
   }
   server.listen(args.port, args.host, () => {
     const addr = server.address();

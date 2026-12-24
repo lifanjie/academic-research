@@ -22,9 +22,9 @@ test("DuckDB read model: build, query equivalently (filters/latest/order/paging/
   const prevEnv = process.env.ACADEMIC_READ_MODEL_DIR;
   process.env.ACADEMIC_READ_MODEL_DIR = modelDir;
   try {
-    await runAggregate({ dataDir, capability: "quote" });
-    await runAggregate({ dataDir, capability: "kline" });
-    await runAggregate({ dataDir, capability: "quote" }); // duplicate snapshots -> latest dedupe path
+    await runAggregate({ dataDir, capability: "quote", readModel: false });
+    await runAggregate({ dataDir, capability: "kline", readModel: false });
+    await runAggregate({ dataDir, capability: "quote", readModel: false }); // duplicate snapshots -> latest dedupe path
     const built = await readModel.buildReadModel({ dataDir, modelDir });
     assert.equal(built.engine, "duckdb");
     assert.ok(built.rows > 0);
@@ -103,14 +103,14 @@ test("DuckDB read model: stale after archive append -> automatic JSONL fallback;
   const prevEnv = process.env.ACADEMIC_READ_MODEL_DIR;
   process.env.ACADEMIC_READ_MODEL_DIR = modelDir;
   try {
-    await runAggregate({ dataDir, capability: "quote" });
+    await runAggregate({ dataDir, capability: "quote", readModel: false });
     const built = await readModel.buildReadModel({ dataDir, modelDir });
     let res = await queryArchiveAsync(dataDir, { capability: "quote", latest: true, limit: 50 });
     assert.equal(res.meta.read_model.engine, "duckdb");
     const countBefore = res.total_all;
 
     // archive append -> manifest fingerprint changes -> model is stale
-    await runAggregate({ dataDir, capability: "quote" });
+    await runAggregate({ dataDir, capability: "quote", readModel: false });
     resetReadModelMetrics();
     res = await queryArchiveAsync(dataDir, { capability: "quote", latest: true, limit: 50 });
     assert.equal(res.meta.read_model, undefined, "stale model must not be used");

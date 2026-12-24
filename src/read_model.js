@@ -316,6 +316,31 @@ function cleanupOldModels(modelDir, keepFile) {
   } catch (err) { /* ignore */ }
 }
 
+/**
+ * 聚合写归档后的自动重建钩子（fail-soft：重建失败不影响聚合结果，下一次查询自动回退 JSONL）。
+ * 适用条件：DuckDB 引擎可用且未被 ACADEMIC_READMODEL=off 关闭；并且
+ *   - dataDir 是项目默认归档目录，或
+ *   - 显式提供了 modelDir / 设置了 ACADEMIC_READ_MODEL_DIR（测试、自定义部署）。
+ * 其他数据目录（如测试临时目录、--data-dir 试验目录）默认不写模型，避免在任意目录生成派生文件。
+ * @param {string} dataDir
+ * @param {{modelDir?: string, force?: boolean}} [options]
+ */
+async function autoRebuildReadModel(dataDir, options) {
+  const o = options || {};
+  if (!readModelEnabled()) return { skipped: true, reason: "disabled" };
+  const resolved = path.resolve(dataDir || path.join(ROOT, "data"));
+  const explicitlyConfigured = Boolean(o.modelDir || process.env.ACADEMIC_READ_MODEL_DIR);
+  const modelDir = path.resolve(o.modelDir || process.env.ACADEMIC_READ_MODEL_DIR || defaultModelDir());
+  const isDefaultData = resolved === path.join(ROOT, "data");
+  if (!isDefaultData && !explicitlyConfigured) return { skipped: true, reason: "non-default-data-dir" };
+  try {
+    const info = await buildReadModel({ dataDir: resolved, modelDir, force: o.force === true });
+    return { ok: true, ...info };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+}
+
 const instanceCache = new Map(); // model path -> DuckDBInstance (read-only)
 async function getReadInstance(filePath) {
   const duck = loadDuckDb();
@@ -472,6 +497,6 @@ function modelStatus(dataDir, options) {
 
 module.exports = {
   MODEL_VERSION, loadDuckDb, readModelEnabled, defaultModelDir, manifestFingerprint,
-  buildReadModel, queryReadModel, currentModelInfo, modelStatus, cleanupOldModels,
+  buildReadModel, autoRebuildReadModel, queryReadModel, currentModelInfo, modelStatus, cleanupOldModels,
   getReadModelMetrics, resetReadModelMetrics, recordReadModelError,
 };

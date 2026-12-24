@@ -147,3 +147,17 @@ test("metrics: requires authentication when a token is configured; rate limiter 
     assert.ok(j.http.status_counts["429"] >= 1);
   } finally { await s.close(); }
 });
+
+test("rate limit 0 (disabled) stays disabled even when workerCount > 1 is configured", async () => {
+  const s = await startServer({ rateLimitPerMinute: 0, dailyQuota: 0, workerCount: 4 });
+  try {
+    for (let i = 0; i < 6; i++) {
+      const r = await rawRequest(s.port, "/api/v1/archive/quote?latest=true&limit=5");
+      assert.equal(r.status, 200, `request ${i + 1} should not be rate limited`);
+    }
+    const m = JSON.parse((await rawRequest(s.port, "/api/v1/metrics?local=1")).body.toString("utf8"));
+    assert.equal(m.rate_limit.configured_per_minute, 0);
+    assert.equal(m.rate_limit.effective_per_minute, 0);
+    assert.equal(m.http.rate_limited, 0);
+  } finally { await s.close(); }
+});

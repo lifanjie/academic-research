@@ -72,6 +72,25 @@ function resolveCacheDir(dataDir, injected) {
   return CACHE_DIR;
 }
 
+/**
+ * 聚合写归档后的 DuckDB 读模型自动重建（fail-soft：失败只体现在结果的 read_model.ok=false，不影响归档写入）。
+ * - opts.readModel === false 可显式关闭（以及 ACADEMIC_READMODEL=off）；
+ * - 非默认 dataDir 默认不重建（除非显式 modelDir 或 ACADEMIC_READ_MODEL_DIR），避免在测试/试验目录产生派生文件；
+ * - 仅当本次确有成功写入的记录时才尝试重建。
+ */
+async function maybeAutoRebuildReadModel(dataDir, opts, results) {
+  if (opts && opts.readModel === false) return null;
+  const wrote = Array.isArray(results) && results.some((r) => r && r.ok && (Number(r.record_count) || 0) > 0);
+  if (!wrote) return null;
+  try {
+    const { autoRebuildReadModel } = require(path.join(ROOT, "src", "read_model.js"));
+    const info = await autoRebuildReadModel(dataDir, { modelDir: opts && opts.modelDir });
+    return info && info.skipped ? null : info;
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+}
+
 function appendJsonl(file, obj) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.appendFileSync(file, JSON.stringify(obj) + "\n", "utf8");
@@ -190,6 +209,7 @@ async function runAggregate(options) {
       dataDir, cacheDir: resolveCacheDir(dataDir, true), requested, targets, providers,
       policy: opts.policy || loadSourcePolicy(ROOT),
       actor: opts.actor || "academic_data_ops",
+      readModel: opts.readModel, modelDir: opts.modelDir,
     });
   }
   const aggregator = new Aggregator({ providers, archiveDir: dataDir, cacheDir: resolveCacheDir(dataDir, Array.isArray(opts.providers) && opts.providers.length > 0) });
@@ -225,13 +245,16 @@ async function runAggregate(options) {
       errors: res.errors,
     });
   }
-  return {
+  const out = {
     ok: results.every((r) => r.ok),
     capability: requested,
     source: opts.source || null,
     data_dir: dataDir,
     results,
   };
+  const readModel = await maybeAutoRebuildReadModel(dataDir, opts, results);
+  if (readModel) out.read_model = readModel;
+  return out;
 }
 
 /**
@@ -239,7 +262,7 @@ async function runAggregate(options) {
  * 依次尝试候选源，采用第一个成功源的数据写归档（只写该源，不重复请求）；没有 order 的能力
  * 沿用原有全源聚合语义。attempts / fallback_used 写入 aggregation_log.jsonl，差异不静默覆盖。
  */
-async function runFailoverAggregate({ dataDir, cacheDir = resolveCacheDir(dataDir, false), requested, targets, providers, policy, actor }) {
+async function runFailoverAggregate({ dataDir, cacheDir = resolveCacheDir(dataDir, false), requested, targets, providers, policy, actor, readModel: readModelOpt, modelDir }) {
   const router = new SourceRouter({ providers, policy, cacheDir });
   const order = (policy && policy.order) || {};
   const actorName = actor || "academic_data_ops";
@@ -334,7 +357,10 @@ async function runFailoverAggregate({ dataDir, cacheDir = resolveCacheDir(dataDi
       fallback_used: fallbackUsed, attempts,
     });
   }
-  return { ok: results.every((r) => r.ok), capability: requested, source: null, data_dir: dataDir, mode: "failover", results };
+  const out = { ok: results.every((r) => r.ok), capability: requested, source: null, data_dir: dataDir, mode: "failover", results };
+  const readModel = await maybeAutoRebuildReadModel(dataDir, { readModel: readModelOpt, modelDir }, results);
+  if (readModel) out.read_model = readModel;
+  return out;
 }
 
 function formatCounts(map) {
@@ -727,6 +753,7 @@ function parseArgs(argv) {
     else if (arg === "--sources") out.flags.sources = rest[++i];
     else if (arg.startsWith("--sources=")) out.flags.sources = arg.slice("--sources=".length);
     else if (arg === "--failover") out.flags.failover = true;
+    else if (arg === "--no-readmodel-rebuild") out.flags.noReadModelRebuild = true;
     else if (arg === "--capabilities") out.flags.capabilities = rest[++i];
     else if (arg.startsWith("--capabilities=")) out.flags.capabilities = arg.slice("--capabilities=".length);
     else if (arg === "--reports-dir") out.flags.reportsDir = rest[++i];
@@ -761,6 +788,7 @@ function printHelp() {
   --sources <a,b,...>          fetch/crosscheck 使用的候选 provider 顺序（缺省读 config/source_policy.json）
   --params '<json>'            fetch/crosscheck/aggregate（单个 capability、非 failover）的取数参数 JSON（缺省用数据目录默认参数）
   --failover                   aggregate 时启用策略驱动的自动切换（需要 config/source_policy.json 的 order）
+  --no-readmodel-rebuild       aggregate 后不自动重建 DuckDB 读模型（默认：默认 data 目录写归档后自动重建，失败不影响归档）
   --capabilities <a,b,...>     healthcheck 只检查指定能力（缺省检查 source_policy 中列出的全部能力）
   --reports-dir <dir>          healthcheck --write 的快照目录（默认 <project>/reports）
   --json                       机器可读 JSON 输出（status/check/catalog/aggregate/healthcheck/accumulated）
@@ -835,7 +863,10 @@ async function main(argv) {
   if (args.command === "aggregate") {
     const capability = args.positionals[0] || "all";
     const params = args.flags.params !== undefined ? parseParamsFlag(args.flags.params) : undefined;
-    const result = await runAggregate({ dataDir, capability, source: args.flags.source, failover: Boolean(args.flags.failover), params });
+    const result = await runAggregate({
+      dataDir, capability, source: args.flags.source, failover: Boolean(args.flags.failover), params,
+      readModel: !args.flags.noReadModelRebuild,
+    });
     if (args.flags.json) console.log(JSON.stringify(result, null, 2));
     else if (!result.ok && result.error) {
       console.log(`聚合失败：${result.error.code} ${result.error.message}`);

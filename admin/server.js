@@ -428,7 +428,16 @@ async function aggregateInto(dataDir, capability, options) {
       actor,
     });
   }
-  return { ok: results.some((r) => r.ok), mode: "all-sources", results };
+  const out = { ok: results.some((r) => r.ok), mode: "all-sources", results };
+  // 聚合写归档后自动重建 DuckDB 派生读模型（fail-soft：失败不影响聚合结果；非默认 dataDir 默认跳过，除非显式配置模型目录）。
+  try {
+    const { autoRebuildReadModel } = require(path.join(ROOT, "src", "read_model.js"));
+    const info = await autoRebuildReadModel(dataDir, { modelDir: opts.modelDir });
+    if (info && !info.skipped) out.read_model = info;
+  } catch (err) {
+    out.read_model = { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+  return out;
 }
 
 function createAdminServer(opts) {

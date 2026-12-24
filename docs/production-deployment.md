@@ -41,3 +41,12 @@ node api/server.js --host 127.0.0.1 --require-key --workers 4 --rate-limit-per-m
 - **缓存治理（TTL-GC + 容量上限）**：实时共享缓存 `.cache/realtime` 默认每 5 分钟（`realtime_policy.cache.gc_interval_ms=300000`）清理超过 `staleUntil + gc_grace_ms`（默认 10 分钟）的文件、旧命名空间孤儿文件、过期锁/临时文件，超过 `max_disk_bytes`（默认 1 GiB）时按 `storedAt` 最旧优先淘汰；provider 缓存 `.cache/provider` 写后节流清理（TTL 过期即删；容量上限 `ACADEMIC_PROVIDER_CACHE_MAX_BYTES` 默认 512 MiB；间隔 `ACADEMIC_CACHE_GC_INTERVAL_MS` 默认 600000）。手工运维：`node tools/cache_gc.js status --json`（只读统计）、`node tools/cache_gc.js run --dry-run --json`、`node tools/cache_gc.js run --json`。仅作用于派生缓存，不触碰 `data/` 与日志凭据。
 - **观测**：`GET /api/v1/metrics`（需要 API Key / token；不计入限流与每日额度）返回进程、HTTP 状态计数（429/503/502）、限流器计数、实时网关 `statsSnapshot()`、归档视图/查询缓存计数、读模型命中计数与两个缓存目录的只读扫描。每个 worker 独立计数，可用 `process.pid` 区分。容器探针仍用公开的 `/api/v1/health`。
 - **容器持久卷**：`data/` 必须持久化只读挂载；`logs/`（`api_keys.json`、`api_quota.jsonl`、`api_calls.jsonl`）与 `.cache/`（`realtime`、`provider`、`readmodel`）按需持久化；`.cache` 均为可重建派生数据。Docker 镜像以 `node:20-bookworm-slim` 运行，`npm ci --omit=dev` 会按 lock 安装 Linux 版 DuckDB 绑定；若目标平台缺少预编译绑定，读模型自动回退 JSONL（不影响历史查询正确性）。
+
+## 运行增强（2026-12-24 后续）
+
+- **实时内存缓存字节预算**：`config/realtime_policy.json` 的 `cache.max_bytes`（默认 128 MiB，`0` 关闭）与 `max_entries` 同时生效；`/api/v1/metrics` 的 `realtime.cache_bytes/max_cache_bytes/cache_evictions` 可观测。
+- **导出流式化**：`/api/v1/archive/export` 采用 chunked 流式输出（无 `Content-Length`）；反代/网关需支持 chunked 或等待缓冲完整响应；支持 gzip 流式压缩。
+- **ETag/304**：归档查询端点返回弱 ETag（`Cache-Control: no-cache`），归档追加后自动失效；客户端可带 `If-None-Match` 减少重复传输。
+- **多 worker 指标聚合**：`GET /api/v1/metrics` 在 cluster 且 workers>1 时默认返回聚合视图（`aggregate` + `workers` + `collection`）；`?aggregate=1` 显式聚合、`?local=1` 仅本 worker。聚合通过 primary IPC 收集（上限约 1.5 s）；监控可按 `aggregate` 指标告警，缺失 worker 时看 `collection.complete`。
+- **聚合后自动重建读模型**：CLI `aggregate`（含 `--failover`）与后台聚合成功后自动重建（fail-soft）；非默认 dataDir 需显式 `ACADEMIC_READ_MODEL_DIR`/`modelDir`；`--no-readmodel-rebuild`、`ACADEMIC_READMODEL=off` 可关闭。
+- **已知行为**：多 worker 下 `--rate-limit-per-minute 0` 表示关闭限流（修复了此前被折算为每 worker 1 次/分钟的问题）。

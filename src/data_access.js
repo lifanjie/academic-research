@@ -473,6 +473,48 @@ async function exportArchiveAsync(dataDir, query, options) {
   return buildExportResult(format, rows, total, truncated);
 }
 
+/**
+ * 导出流式化：先取第一页以确定 total / X-Export-Rows / X-Export-Truncated 与 Content-Type，
+ * 之后按 500 条一页异步生成文本块（async generator），调用方逐块写出并等待背压，
+ * 避免在内存里拼出整份导出字符串（大归档时显著降低峰值内存）。格式与 exportArchive 完全一致。
+ * 注意：这是导出开始时的快照计数；导出过程中归档若有追加，后续页按同查询参数继续分页。
+ * @returns {Promise<{format:string, contentType:string, total:number, count:number, truncated:boolean, maxRows:number, chunks:AsyncGenerator<string>}>}
+ */
+async function createExportStream(dataDir, query, options) {
+  const { format, maxRows } = exportOptions(options);
+  const baseQuery = Object.assign({}, query || {});
+  const first = await queryArchiveAsync(dataDir, Object.assign({}, baseQuery, { limit: 500, offset: 0 }));
+  const total = first.total;
+  const count = Math.min(total, maxRows);
+  const truncated = total > maxRows;
+  const contentType = format === "csv" ? "text/csv; charset=utf-8" : "application/x-ndjson; charset=utf-8";
+  async function* generate() {
+    let emitted = 0;
+    if (format === "csv") yield EXPORT_COLUMNS.join(",") + "\n";
+    let page = first;
+    let offset = 0;
+    for (;;) {
+      const items = page.items || [];
+      if (!items.length) break;
+      const chunkRows = [];
+      for (const item of items) {
+        if (emitted >= maxRows) break;
+        chunkRows.push(item);
+        emitted += 1;
+      }
+      if (chunkRows.length) {
+        if (format === "csv") yield chunkRows.map((r) => EXPORT_COLUMNS.map((c) => csvEscape(r[c])).join(",")).join("\n") + "\n";
+        else yield chunkRows.map((r) => JSON.stringify(r)).join("\n") + "\n";
+      }
+      offset += items.length;
+      if (emitted >= maxRows || offset >= total) break;
+      page = await queryArchiveAsync(dataDir, Object.assign({}, baseQuery, { limit: 500, offset }));
+      if (!page.items || !page.items.length) break;
+    }
+  }
+  return { format, contentType, total, count, truncated, maxRows, chunks: generate() };
+}
+
 // 保留原 domain，按查询主题合并历史目录中的同义分类。
 const TOPICS = {
   market: ["市场行情", "行情", "技术面", "美股行情", "期货行情", "外汇行情"],
@@ -774,6 +816,7 @@ module.exports = {
   queryArchiveAsync,
   exportArchive,
   exportArchiveAsync,
+  createExportStream,
   clearArchiveCache,
   getArchiveMetrics,
   resetArchiveMetrics,

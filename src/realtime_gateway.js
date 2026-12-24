@@ -26,6 +26,7 @@ const { DataAccessError } = require("./data_access");
 const { sweepRealtimeCache, DEFAULT_GC_GRACE_MS, DEFAULT_GC_INTERVAL_MS, DEFAULT_REALTIME_MAX_BYTES } = require("./cache_gc");
 
 const REALTIME_DISCLAIMER = "实时/最新快照来自开放许可上游数据源，经短 TTL 缓存与并发限制返回（非逐笔、非交易所官方授权）；数据可能延迟或为最近交易日快照，请以返回的 fetched_at/source 为准；仅供学术研究，不构成投资建议。";
+const DEFAULT_MAX_CACHE_BYTES = 128 * 1024 * 1024; // 实时内存缓存字节预算默认 128 MiB（0 = 仅按条数限制）
 
 function isPlainObject(v) {
   return Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -80,6 +81,7 @@ function normalizePolicy(raw) {
       default_ttl_ms: intOr(cache.default_ttl_ms, 10000, 0),
       default_stale_ms: intOr(cache.default_stale_ms, 300000, 0),
       max_entries: intOr(cache.max_entries, 512, 1),
+      max_bytes: intOr(cache.max_bytes, DEFAULT_MAX_CACHE_BYTES, 0),
       shared_wait_ms: intOr(cache.shared_wait_ms, 30000, 1),
       gc_interval_ms: intOr(cache.gc_interval_ms, DEFAULT_GC_INTERVAL_MS, 0),
       max_disk_bytes: intOr(cache.max_disk_bytes, DEFAULT_REALTIME_MAX_BYTES, 0),
@@ -173,6 +175,10 @@ class RealtimeGateway {
     this.queueLimit = intOr(options.queueLimit, this.realtimePolicy.upstream.queue_limit, 0);
     this.queueTimeoutMs = intOr(options.queueTimeoutMs, this.realtimePolicy.upstream.queue_timeout_ms, 1);
     this.maxCacheEntries = this.realtimePolicy.cache.max_entries;
+    // 字节预算：按序列化后的响应大小近似计量（只影响进程内缓存，不改变返回内容）；
+    // max_bytes=0 时退化为仅按条数限制。
+    this.maxCacheBytes = intOr(options.maxCacheBytes, this.realtimePolicy.cache.max_bytes, 0);
+    this.cacheBytes = 0;
     // 可选：跨 worker（多进程）共享的实时快照缓存目录；为空则仅使用进程内缓存。
     this.sharedCacheDir = options.sharedCacheDir ? path.resolve(String(options.sharedCacheDir)) : "";
     // 共享快照按有效路由和时效策略隔离。生产网关在读取磁盘前先检查许可。
@@ -202,6 +208,7 @@ class RealtimeGateway {
       upstream_ok: 0, upstream_fail: 0, rejected_busy: 0,
       shared_hits: 0, shared_waits: 0, shared_writes: 0, shared_wait_timeouts: 0,
       gc_runs: 0, gc_removed_bytes: 0, gc_removed_files: 0,
+      cache_evictions: 0,
     };
     if (this.sharedCacheDir && this.gcIntervalMs > 0) {
       const initialDelay = intOr(options.gcInitialDelayMs, Math.min(this.gcIntervalMs, 2000), 0);
@@ -307,12 +314,33 @@ class RealtimeGateway {
   }
 
   _putCache(key, entry) {
+    const prev = this.cache.get(key);
+    if (prev === entry) {
+      // 命中时移到队尾（LRU），字节数不变。
+      this.cache.delete(key);
+      this.cache.set(key, entry);
+      return;
+    }
+    if (prev) {
+      this.cache.delete(key);
+      this.cacheBytes -= Number.isFinite(prev.bytes) ? prev.bytes : 0;
+    }
+    if (!Number.isFinite(entry.bytes)) {
+      try { entry.bytes = Buffer.byteLength(JSON.stringify(entry.response || {}), "utf8"); }
+      catch (err) { entry.bytes = 0; }
+    }
     this.cache.delete(key);
     this.cache.set(key, entry);
-    while (this.cache.size > this.maxCacheEntries) {
+    this.cacheBytes += entry.bytes;
+    while (this.cache.size > this.maxCacheEntries || (this.maxCacheBytes > 0 && this.cacheBytes > this.maxCacheBytes)) {
+      if (this.cache.size === 0) break;
       const oldest = this.cache.keys().next().value;
+      const old = this.cache.get(oldest);
       this.cache.delete(oldest);
+      this.cacheBytes -= Number.isFinite(old.bytes) ? old.bytes : 0;
+      this.stats.cache_evictions += 1;
     }
+    if (this.cacheBytes < 0) this.cacheBytes = 0;
   }
 
   /**
@@ -748,6 +776,9 @@ class RealtimeGateway {
     return {
       ...this.stats,
       cache_entries: this.cache.size,
+      cache_bytes: this.cacheBytes,
+      max_cache_bytes: this.maxCacheBytes,
+      cache_evictions: this.stats.cache_evictions,
       inflight: this.inflight.size,
       active_upstream: this.active,
       queued: this.waiters.length,
@@ -757,6 +788,7 @@ class RealtimeGateway {
       cache: {
         shared_cache_enabled: Boolean(this.sharedCacheDir),
         max_entries: this.maxCacheEntries,
+        max_bytes: this.maxCacheBytes,
         max_disk_bytes: this.maxDiskBytes,
         gc_interval_ms: this.gcIntervalMs,
         gc_grace_ms: this.gcGraceMs,

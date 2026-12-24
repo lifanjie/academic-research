@@ -168,6 +168,8 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
 - **历史 legacy 记录**可能没有 `schema_version / batch_id / params / authorization_ref`；API 不补造这些字段。
 - 示例中的数值均为合成样例。
 - **DuckDB 派生读模型（可选加速路径）**：`GET /api/v1/archive*`、`POST /api/v1/batch` 的归档项与 MCP `query_archive` 会优先使用 `<project>/.cache/readmodel` 的 DuckDB 读模型（`node tools/read_model.js build` 构建；`verify` 双跑对比）。模型只在 manifest 指纹（`mtimeNs:size:ino`）与当前归档一致时生效，命中时响应 `meta.read_model = { engine: "duckdb", model, fingerprint, built_at, rows }`；模型缺失/过期/出错时自动回退 JSONL 视图（无 `meta.read_model`），查询语义不变。`data/` 仍是唯一事实来源，`.cache/readmodel` 可随时删除重建；`ACADEMIC_READMODEL=off` 可禁用。DuckDB 依赖 `@duckdb/node-api`（`package.json` 已声明；缺失时自动回退）。
+- **聚合后自动重建**：`aggregate`（CLI `tools/academic_data_ops.js aggregate …`、`--failover`、后台 `POST /api/aggregate`）成功写入归档后自动重建读模型（fail-soft：重建失败只在结果 `read_model.ok=false` 体现，不影响归档写入；下一次查询自动回退 JSONL）。默认仅对项目默认 `data/` 目录生效；非默认 `dataDir` 不写模型，除非显式设置 `ACADEMIC_READ_MODEL_DIR` 或传入 `modelDir`。CLI 可用 `--no-readmodel-rebuild` 关闭；`ACADEMIC_READMODEL=off` 关闭引擎。聚合结果 JSON 中新增 `read_model` 字段（重建成功时含 file/rows/fingerprint/reused 等）。
+- **ETag / 304**：`GET /api/v1/archive` 与 `GET /api/v1/archive/{capability}` 返回弱 ETag `W/"<24hex>"`（由 `manifest.json` 的 `mtimeNs:size:ino` + 请求路径 + 排序后的查询参数计算）与 `Cache-Control: no-cache`。请求带 `If-None-Match`（支持列表、`*`、弱校验）且匹配时返回 **304** 空响应（无 Content-Encoding/Content-Length 体）；归档追加聚合后 manifest 指纹改变 → 旧 ETag 自动失效，下一次条件请求返回 200 与新 ETag。gzip 与 identity 表示共用同一弱 ETag。
 
 ### GET /api/v1/archive/export（历史数据下载到本地）
 
@@ -179,18 +181,23 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
 
 - 分页参数 `limit` / `offset` 不适用于导出：导出的是当前筛选条件下的**全部匹配记录**（上限 200000 行，超出时截断）。
 - 响应头：`Content-Disposition: attachment; filename="academic-<capability|archive>-<UTC时间>.jsonl|csv"`、`X-Export-Rows: <行数>`、`X-Export-Truncated: true|false`。
+- **流式化**：导出不再在内存中拼整份文本，而是先取第一页确定计数/截断标志与响应头，随后按 500 条一页由 async generator 逐块写出（`Transfer-Encoding: chunked`，**不设 `Content-Length`**；按块等待背压）。`X-Export-Rows` 表示导出开始时的快照预期行数（`min(total, maxRows)`）；若导出过程中归档被追加，后续页按同参数继续分页，实际行数可能与头略有差异。JSONL 每块均为完整行；CSV 带表头块。
 - 需要有效 API Key（`--require-key` 或配置静态 token 时；`X-API-Key` 或 `Authorization: Bearer <key>`）；复用归档只读视图缓存；只返回文本，不写归档、不在服务端写文件。客户端示例：`curl.exe -H "X-API-Key: <key>" -OJ "http://127.0.0.1:8787/api/v1/archive/export?capability=quote&latest=true&format=jsonl"`。
 
 ### GET /api/v1/metrics（运维观测；需要鉴权）
 
 - 只读；鉴权方式与其它数据接口相同（统一 API Key 或 Bearer token）。**不计入**每 IP 限流与每日额度（避免监控请求消耗额度），但无效凭据仍返回 401。
 - 每个 worker 独立计数（`process.pid` / `process.worker_id` 区分；`workers_configured` 为配置的 worker 数）。
+- **多 worker 聚合视图**：`?aggregate=1`（或 `aggregate=true`）返回聚合结果；cluster CLI 且 `workers>1` 时默认即为聚合视图；`?local=1` 强制只返回本 worker 的指标（不聚合）。聚合视图在本地字段基础上增加：
+  - `aggregate`：`workers`（实际收集到的 worker 数）、`collected_at`、`http{requests_total,status_counts,rate_limited,quota_exceeded,auth_failed,gzip_responses}`、`rate_limit{allowed_total,limited_total,tracked_ips}`、`realtime{...计数求和、cache_entries_sum、cache_bytes_sum}`、`archive{...}`、`read_model{...}`、`process{rss_bytes_sum,heap_used_bytes_sum,max_rss_bytes,max_heap_used_bytes}`、`cache.realtime/provider`（同一共享目录扫描取各 worker **最大值**，不重复求和）、`hit_rates{realtime_cache_hit_rate,realtime_upstream_success_rate,archive_query_cache_hit_rate,read_model_hit_rate}`、`notes`；
+  - `workers`：每个 worker 的摘要（pid/worker_id/rss/heap/HTTP 请求与 429·502·503/限流拒绝/实时请求·命中·未命中·合并/实时内存缓存条数与字节/队列/归档缓存/读模型/共享缓存目录扫描）；
+  - `collection`：`{expected_workers, collected_workers, complete}`；IPC 收集最多等待约 1.5 s，无响应 worker 只会计入 expected 而不阻塞响应。
 - 返回结构：
   - `process`：pid、worker_id、workers_configured、uptime_s、rss_bytes、heap_used_bytes、heap_total_bytes、external_bytes
   - `http`：`requests_total`、`status_counts`（如 `"200"`/`"429"`/`"503"`/`"502"`）、`rate_limited`、`quota_exceeded`、`auth_failed`、`gzip_responses`
   - `rate_limit`：configured_per_minute、effective_per_minute（多 worker 分摊后的每 worker 限额）、window_ms、tracked_ips、allowed_total、limited_total
   - `quota`：limit_per_day
-  - `realtime`：`RealtimeGateway.statsSnapshot()`（requests/hits/misses/coalesced/stale_hits/swr_served/upstream_ok/upstream_fail/rejected_busy/shared_hits/shared_waits/shared_writes/shared_wait_timeouts/gc_runs/gc_removed_bytes/gc_removed_files/cache_entries/inflight/active_upstream/queued/max_concurrency/queue_limit/cache{gc 配置}/last_gc）
+  - `realtime`：`RealtimeGateway.statsSnapshot()`（requests/hits/misses/coalesced/stale_hits/swr_served/upstream_ok/upstream_fail/rejected_busy/shared_hits/shared_waits/shared_writes/shared_wait_timeouts/gc_runs/gc_removed_bytes/gc_removed_files/cache_evictions/cache_entries/cache_bytes/max_cache_bytes/inflight/active_upstream/queued/max_concurrency/queue_limit/cache{gc 与字节预算配置}/last_gc）
   - `archive`：view_builds、view_reuses、capability_loads、capability_load_ms、query_cache_hits、query_cache_misses、views_cached、view_cache_max
   - `read_model`：enabled、engine、hits、misses、stale（指纹不一致回退次数）、errors、last_error、last_query_ms
   - `cache.realtime` / `cache.provider`：只读扫描 `files / bytes / fresh / stale / expired / corrupt / lock_dirs / tmp_files`（不修改文件）
@@ -198,7 +205,7 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
 
 ### 响应压缩（gzip）
 
-- 所有 JSON 响应（含 `/api/v1/archive*`、`/api/v1/batch`、`/api/v1/metrics`、`/mcp`、`/api/v1/openapi.json`）与导出响应（JSONL/CSV），当原始大小 ≥ 1 KiB 时带 `Vary: Accept-Encoding`；若请求头 `Accept-Encoding` 含 `gzip` 则返回 `Content-Encoding: gzip`（`Content-Length` 为压缩后字节数），否则返回 identity。小于 1 KiB 的响应（如 `/api/v1/health`）不压缩。
+- 所有 JSON 响应（含 `/api/v1/archive*`、`/api/v1/batch`、`/api/v1/metrics`、`/mcp`、`/api/v1/openapi.json`）与导出响应（JSONL/CSV），当原始大小 ≥ 1 KiB 时带 `Vary: Accept-Encoding`；若请求头 `Accept-Encoding` 含 `gzip` 则返回 `Content-Encoding: gzip`（普通 JSON 的 `Content-Length` 为压缩后字节数；流式导出为 chunked 无 `Content-Length`，经 gzip 流压缩），否则返回 identity。小于 1 KiB 的响应（如 `/api/v1/health`）不压缩。流式导出在客户端声明 gzip 时始终压缩。
 - 客户端（curl 需 `--compressed`、Node fetch/undici 自动解压、Python requests 自动解压、浏览器自动）需支持 gzip；压缩失败时自动退回 identity。
 
 ### GET /api/v1/realtime/{capability}（实时查询）
@@ -208,6 +215,7 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
 - **来源与合规**：只使用已启用且 `authorization=open-licensed` 的 provider（不使用 `synthetic` 样例），按 `config/source_policy.json` 的 `order` 自动切换；无 `order` 时使用已加载的非 synthetic 候选源。**不写归档**。
 - **参数**：`config/realtime_policy.json` 的 `params` 为能力默认参数，可被查询参数覆盖；查询参数按能力传递（如 `aShareSpot?code=sh600519&limit=50`、`sector` 无参数、`minute?code=sh600519&period=5&limit=50`）。`limit`/`count` 须为整数；数组/对象非法（400）。
 - **并发策略**（与历史查询分离）：按能力短 TTL 内存缓存（`ttl_ms`）→ 同 `(capability, 合并默认后的 params)` 在途合并（singleflight）→ 上游并发信号量（`upstream.max_concurrency`）+ 有界等待队列（`queue_limit`、`queue_timeout_ms`）→ 失败降级（详见 `concurrency-strategy.md`）。
+- **进程内缓存字节预算**：`config/realtime_policy.json` 的 `cache.max_bytes`（默认 128 MiB；`0` 关闭字节限制，仅按 `max_entries` 条数 LRU）。每个缓存条目按序列化响应大小计量，插入后若 `cache_bytes > max_bytes`（或条数超过 `max_entries`）则按 LRU 淘汰最旧条目；单条响应本身超过预算时不会被保留。`statsSnapshot()` 暴露 `cache_bytes/max_cache_bytes/cache_evictions`，`/api/v1/metrics` 的 `realtime` 字段同样可见。
 - **跨 worker 共享缓存（CLI 默认开启）**：`--workers > 1` 时各 worker 通过 `--realtime-cache-dir`（默认 `<project>/.cache/realtime`）共享快照；同一 key 用目录锁（`<hash>.json.lock`）选出唯一 leader 执行上游刷新（最多等待 `cache.shared_wait_ms`，默认 30s），其它 worker 等待并复用磁盘快照（`meta.shared=true`、`meta.shared_waited=true`）——冷启动 N 个 worker 不再触发 N 次相同上游请求；成功快照写入磁盘缓存，`stale` 降级也会读取共享快照。实测 `aShareSpot` 全市场 24 并发冷启动仅 1 次上游调用，热缓存 3.6MB 响应 32 并发约 47 rps。
 - `aShareSpot` 默认 `params` 为 `{ "limit": 6000 }`（全市场约 5582 行，`ttl_ms=15000`）；需要单只时传 `?code=sh600519`。`limit` 允许上限已从 500 提升到 6000（用于 `D:\dsh` 批量行情的数据源替换）。
 - **响应**（成功示例结构）：

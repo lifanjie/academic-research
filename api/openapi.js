@@ -200,7 +200,11 @@ function buildOpenApiSpec() {
           operationId: "getMetrics",
           tags: ["meta"],
           summary: "获取进程、限流、实时网关与缓存目录观测指标",
-          description: "只读；需要与数据接口相同的鉴权（API Key / Bearer token）。不计入每 IP 限流与每日额度。每个 worker 进程独立计数（process.pid 区分）。返回 realtime.statsSnapshot()、archive 视图/查询缓存计数、read_model（DuckDB 读模型）命中计数、HTTP 429/503/502 状态计数、限流器计数与 .cache/realtime、.cache/provider 目录扫描。",
+          description: "只读；需要与数据接口相同的鉴权（API Key / Bearer token）。不计入每 IP 限流与每日额度。返回 realtime.statsSnapshot()、archive 视图/查询缓存计数、read_model（DuckDB 读模型）命中计数、HTTP 429/503/502 状态计数、限流器计数与 .cache/realtime、.cache/provider 目录扫描。默认返回本 worker 的指标；?aggregate=1 返回多 worker 聚合视图（附加 aggregate 与 workers：计数类指标求和、共享缓存目录扫描取最大值、进程内实时缓存之和、派生命中率；cluster CLI 且 workers>1 时默认聚合）；?local=1 强制仅本 worker。",
+          parameters: [
+            { name: "aggregate", in: "query", schema: { type: "string", enum: ["1", "true"] }, description: "返回多 worker 聚合视图（附加 aggregate/workers/collection）" },
+            { name: "local", in: "query", schema: { type: "string", enum: ["1"] }, description: "只返回当前 worker 的指标（不聚合）" },
+          ],
           responses: {
             200: { description: "指标 JSON（process/http/rate_limit/quota/realtime/archive/read_model/cache）", content: { "application/json": {} } },
             401: { $ref: "#/components/responses/Unauthorized" },
@@ -243,7 +247,7 @@ function buildOpenApiSpec() {
           operationId: "queryArchive",
           tags: ["archive"],
           summary: "查询本地归档记录",
-          description: "按能力、来源、状态、授权、关键词筛选并分页；默认 latest=true，同一 source+key 只返回最新快照。",
+          description: "按能力、来源、状态、授权、关键词筛选并分页；默认 latest=true，同一 source+key 只返回最新快照。响应带弱 ETag（W/\"…\"，由 manifest 指纹 + 路径 + 查询参数决定）与 Cache-Control: no-cache；请求带 If-None-Match 匹配时返回 304 空响应；响应 ≥1 KiB 且客户端 Accept-Encoding 含 gzip 时压缩。",
           parameters: [
             { $ref: "#/components/parameters/CapabilityQuery" },
             { $ref: "#/components/parameters/SourceQuery" },
@@ -256,7 +260,12 @@ function buildOpenApiSpec() {
             { $ref: "#/components/parameters/OffsetQuery" },
           ],
           responses: {
-            200: { description: "归档查询结果", content: jsonContent("#/components/schemas/ArchiveResponse") },
+            200: {
+              description: "归档查询结果（带 ETag；支持 gzip；可条件请求返回 304）",
+              headers: { ETag: { schema: { type: "string" }, description: "弱 ETag，归档 manifest 变化后失效" } },
+              content: jsonContent("#/components/schemas/ArchiveResponse"),
+            },
+            304: { description: "If-None-Match 匹配，归档与查询参数未变化；空响应体" },
             400: { $ref: "#/components/responses/BadRequest" },
             401: { $ref: "#/components/responses/Unauthorized" },
             405: { $ref: "#/components/responses/MethodNotAllowed" },
@@ -281,7 +290,12 @@ function buildOpenApiSpec() {
             { $ref: "#/components/parameters/OffsetQuery" },
           ],
           responses: {
-            200: { description: "归档查询结果", content: jsonContent("#/components/schemas/ArchiveResponse") },
+            200: {
+              description: "归档查询结果（带 ETag；支持 gzip；可条件请求返回 304）",
+              headers: { ETag: { schema: { type: "string" }, description: "弱 ETag，归档 manifest 变化后失效" } },
+              content: jsonContent("#/components/schemas/ArchiveResponse"),
+            },
+            304: { description: "If-None-Match 匹配，归档与查询参数未变化；空响应体" },
             400: { $ref: "#/components/responses/BadRequest" },
             401: { $ref: "#/components/responses/Unauthorized" },
             404: { $ref: "#/components/responses/NotFound" },
@@ -295,7 +309,7 @@ function buildOpenApiSpec() {
           operationId: "exportArchive",
           tags: ["archive"],
           summary: "导出归档查询结果（下载历史数据到本地）",
-          description: "与 /api/v1/archive 相同的过滤、latest 去重与排序语义，但以附件流返回全部匹配记录（分页上限不适用，默认最多 200000 行，响应头 X-Export-Rows / X-Export-Truncated 标明行数与是否截断）。format=jsonl（默认，每行一条归档记录）或 csv（UTF-8，含表头，params/value 为 JSON 字符串）。只读；不写归档、不写文件。",
+          description: "与 /api/v1/archive 相同的过滤、latest 去重与排序语义，但以附件流返回全部匹配记录（分页上限不适用，默认最多 200000 行，响应头 X-Export-Rows / X-Export-Truncated 标明行数与是否截断；注意该计数为导出开始时的快照，若导出过程中归档追加可能略有差异）。流式传输（无 Content-Length，chunked；按页生成、不整段拼接）；客户端 Accept-Encoding 含 gzip 时以 gzip 压缩流返回。format=jsonl（默认，每行一条归档记录）或 csv（UTF-8，含表头，params/value 为 JSON 字符串）。只读；不写归档、不写文件。",
           parameters: [
             { $ref: "#/components/parameters/CapabilityQuery" },
             { $ref: "#/components/parameters/SourceQuery" },
