@@ -6,7 +6,7 @@
 - World Bank 自行制作并以开放数据发布的数据集默认采用 **CC BY 4.0**：允许复制、修改、分发（包括商业用途），须适当署名并说明是否修改。
 - 部分数据集采用其他许可（ODbL、Microdata Research License、第三方/自定义许可）；本轮**仅使用 World Bank 自产、通过 World Development Indicators API 读取的指标**，不扩展到微数据或其他许可数据集。
 - 署名：`World Bank, World Development Indicators (CC BY 4.0)`。
-- 项目使用范围：用户 2026-12-16 要求持续收集公开免费数据源并用于学术研究数据聚合；本项目仅用于本人非商业学术研究、本地缓存/归档，不公开、不再分发。
+- 项目使用范围：用户 2026-12-16 要求持续收集公开免费数据源并用于学术研究数据聚合
 - 许可记录：[licenses/worldbank/LICENSE.md](../licenses/worldbank/LICENSE.md)
 
 ## 2. 实现

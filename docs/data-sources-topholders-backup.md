@@ -5,7 +5,7 @@
 ## 1. 来源与许可
 
 - 通道：AKShare `stock_main_stock_holder(symbol=...)`（新浪财经；返回列：`编号`、`股东名称`、`持股数量`、`持股比例`、`股本性质`、`截至日期`、`公告日期`、`股东说明`、`股东总数`、`平均持股数`）；经项目受控 bridge 新 action `top_shareholders_sina` 调用（白名单、串行、最小间隔、超时与输出限制沿用 `src/akshare_bridge.js`）。
-- 许可：同属 AKShare 已确认的学术研究使用范围 `licenses/akshare/LICENSE.md`（仅本人非商业学术研究、本地缓存/归档、不公开不再分发）；Provider `authorization=open-licensed`、`authorizationRef=licenses/akshare/LICENSE.md`，与既有 `akshare_announcement_cninfo`、`akshare_dividend_cninfo`、`akshare_shareholder_cninfo` 等备用频道一致。
+- 许可：同属 AKShare 已确认的学术研究使用范围 `licenses/akshare/LICENSE.md`；Provider `authorization=open-licensed`、`authorizationRef=licenses/akshare/LICENSE.md`，与既有 `akshare_announcement_cninfo`、`akshare_dividend_cninfo`、`akshare_shareholder_cninfo` 等备用频道一致。
 - 实测（2026-12-17）：`stock_main_stock_holder(symbol="600519")` 返回 906 行、10 列；2026-09-30 期十大股东：#1 中国贵州茅台酒厂(集团)有限责任公司 681282935 股 / 54.50%；#2 贵州省国有资本运营有限责任公司 56996777 股 / 4.56%；#3 香港中央结算有限公司（股数与比例为 NaN → 映射为 null）；#4 贵州茅台酒厂(集团)技术开发有限公司 27849688 股 / 2.23%。
 
 ## 2. 行为与降级字段

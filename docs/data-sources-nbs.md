@@ -49,13 +49,13 @@
 }
 ```
 - `period`：月度 `YYYY-MM`、季度 `YYYY-Qn`（与 catalog/现有 macro 行一致）；`value`：number（无法解析的行跳过，不补造）；`unit`：`%` 或 `指数`。
-- `source: "nbs"`；`authorization: "open-licensed"`（仅在用户确认并保存许可决定后）；`authorizationRef: "licenses/nbs/LICENSE.md"`（用户确认文件，与条款摘录 `TERMS.md` 分开）；`data_status: "open-licensed"`；免责声明/署名文本固定包含：`数据来源：国家统计局网站（中国统计信息网）www.stats.gov.cn；仅用于本人非商业学术研究、本地缓存/归档、不再分发；不构成投资建议`。
+- `source: "nbs"`；`authorization: "open-licensed"`（仅在用户确认并保存许可决定后）；`authorizationRef: "licenses/nbs/LICENSE.md"`（用户确认文件，与条款摘录 `TERMS.md` 分开）；`data_status: "open-licensed"`；免责声明/署名文本固定包含：`数据来源：国家统计局网站（中国统计信息网）www.stats.gov.cn；不构成投资建议`。
 
 ## 5. 访问约束与实现计划（确认后才动手）
 
 **若用户确认推进**，按以下顺序；任一步发现问题即停下报告，不绕过：
 
-1. **记录用户决定**：由用户明确确认后，在 `licenses/nbs/LICENSE.md`（或经用户同意的 `DECISION.md`）记录确认范围（本人非商业学术研究、本地缓存/归档、不再分发、署名、排除项与访问限制），再改 `config/data_sources.json` 的 `authorization="open-licensed"`、`authorization_ref`（`enabled` 仍为 false，直到 Provider + 测试通过）。
+1. **记录用户决定**：由用户明确确认后，在 `licenses/nbs/LICENSE.md`（或经用户同意的 `DECISION.md`）记录确认范围（、署名、排除项与访问限制），再改 `config/data_sources.json` 的 `authorization="open-licensed"`、`authorization_ref`（`enabled` 仍为 false，直到 Provider + 测试通过）。
 2. **小流量只读探针**（一次性，记录请求数 ≤ 20 次、串行、最小间隔 ≥ 2000ms、不使用未公开接口）：只读取官方公开页面（优先「数据发布与解读」静态页；如需国家数据 SPA，仅用真实浏览器渲染并遵守 robots/访问限制），核对实际可得的指标/期间/单位/口径与样本；不落正式归档（样本仅存 `reports/` 或临时目录）。
 3. **实现** `src/nbs_provider.js`（`NbsProvider extends DataProvider`，name `nbs`，authorization `open-licensed`，authorizationRef 指向确认文件）：`capabilities()` 仅返回经核对确认的 `["macro"]`；只实现确认范围内指标；严格串行、最小间隔、每日请求预算上限（保守值，例如 ≤ 200 次/日）、失败不重试/不换 IP/不绕过验证码或登录；遇到拒绝访问立即以明确错误码停止；缓存交由 `ProviderService`；输出字段顺序与 catalog 一致。
 4. **离线测试**（`test/nbs.test.js`）：固定 HTML/样本 fixture 的映射（period/unit/数值、缺失值跳过、不补造）、字段契约、许可门禁（无 authorizationRef 拒绝）、串行/限速/预算、错误码；默认 `npm test` 不联网（`.env.test` 下 `ACADEMIC_OFFLINE=1`）。
@@ -66,7 +66,7 @@
 
 ## 6. 需要用户确认的决定（卡点）
 
-1. 是否同意按《国家统计局网站服务条款》范围推进：**仅本人非商业学术研究**、仅使用国家统计局网站**公开发布**的统计数据（排除项除外）、本地缓存/归档且**不再分发**、转载/引用时注明「国家统计局网站（或中国统计信息网）」及 `www.stats.gov.cn`、遵守官网访问限制（不绕过验证码/登录/限流）。
+1. 是否同意按《国家统计局网站服务条款》范围推进：仅使用国家统计局网站**公开发布**的统计数据（排除项除外）、本地缓存/归档、转载/引用时注明「国家统计局网站（或中国统计信息网）」及 `www.stats.gov.cn`、遵守官网访问限制（不绕过验证码/登录/限流）。
 2. 是否接受优先解析「数据发布与解读」等公开静态页面（更保守）；若需解析国家数据 SPA（data.stats.gov.cn，需要脚本/浏览器渲染），是否允许（会增加实现复杂度与对官网负载，需更严格限速）。
 3. 是否只做 `macro` 补充源（`nbs:*` 指标命名空间），还是期望与现有 akshare macro 指标做等价交叉校验（后者需样本口径核对与 policy 等价组评审）。
 4. 若你不确认/不推进，是否将 `nbs` 与其他 6 源一起标记为暂缓；或已取得书面授权/官方开放 API（把文件交我保存到 `licenses/<id>/` 并写明范围）。

@@ -19,7 +19,7 @@
 | API 鉴权 | `--require-key`：除 `/api/v1/health`、`/api/v1/openapi.json` 外都需要 API Key（`X-API-Key` 或 `Authorization: Bearer`）；`/api/v1/metrics` 也需要 Key。生产使用 `logs/api_keys.json` 哈希库（首次部署随本地 `logs/api_keys.json` 推送，只含哈希/前缀、无明文；后续发布默认保留生产 logs）。**不要**把该文件提交到 git 或公开 |
 | 端口 | 8787 由 systemd 监听回环；外网只经 nginx 443 的 `/academic-api/`；8766 管理后台未部署（如需管理 Key，可后续增补；当前可用本地脚本/ApiKeyStore 写入） |
 
-> 实时能力说明：生产已安装 `akshare`/`baostock`（见 §7），`/api/v1/realtime/*` 可通过开放许可上游取数（受各上游限流/冷却约束，不重试不绕过；失败按策略返回 stale 或 502）。历史归档查询（DuckDB 读模型）、导出、批量、指标与 MCP HTTP 始终可用。静态 `synthetic` 数据仅为样例，归档中 open-licensed 数据仍受原许可约束（仅本人非商业学术研究、不得公开再分发）；生产 API 必须保持 `--require-key`，不得开放匿名访问归档。
+> 实时能力说明：生产已安装 `akshare`/`baostock`（见 §7），`/api/v1/realtime/*` 可通过开放许可上游取数（受各上游限流/冷却约束，不重试不绕过；失败按策略返回 stale 或 502）。历史归档查询（DuckDB 读模型）、导出、批量、指标与 MCP HTTP 始终可用。静态 `synthetic` 数据仅为样例，归档中 open-licensed 数据仍受原许可约束（见各记录 authorization_ref）；生产 API 必须保持 `--require-key`，不得开放匿名访问归档。
 
 ## 2. 本地全量历史数据下载
 
@@ -167,3 +167,21 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
 - 8787（`academic-research-api.service`）：active/enabled，MainPID 255111，4 worker，仅监听 `127.0.0.1:8787`；本机 health 200、公网 `https://lifanjie.cn/academic-api/api/v1/health` 200、无 Key `/api/v1/metrics` 401；`prod_smoke.js` 含 DuckDB 读模型、ETag/304、流式导出、4-worker 指标聚合全部 `ok=true`。
 - 8766（`academic-research-admin.service`）：active/enabled，仅监听 `127.0.0.1:8766`；本机 `/api/health` 200、公网 `/academic-admin/` 200、`/academic-admin/admin.js` 200、无 Cookie `/academic-admin/api/overview` 401；`prod_admin_smoke.js` `ok=true, failures=[]`；公网 HTTPS 登录流程（`reports/evidence/r7-admin-public-smoke.json`）`ok=true`：HTML/JS 200、未登录 401、登录 200（Secure+HttpOnly Cookie + CSRF）、带会话 overview/keys 200、登出 200、旧 Cookie 401。
 - 邻接服务：`dashboard.service`、`zhidaapi-site.service` 仍 active；`/etc/academic-research/admin.env` 权限 600；`logs/api_keys.json` 权限 600、无明文。
+
+## 10. 说明措辞清理（2026-12-24）
+
+- 需求：清理所有数据/说明中的“仅限本人非商业学术研究、不公开不再分发”等自我限制表述。
+- 清理范围（本地已改并随发布包部署）：
+  - `src/`：27 个 Provider 文件的 `DISCLAIMER` 与文件头注释、`src/catalog.js` 中 `fundFlowMinute`/`fundFlowBatch`/`fxSpot`/`usSpot` 描述、`src/history_mirror.js` 注释与镜像 note；保留“仅为学术研究数据整理，不构成投资建议”及必需署名/来源要求。
+  - `config/data_sources.json`：31 个数据源的 `license_scope` 与相关 `notes` 移除项目自我限制措辞，保留上游条件（署名、限流、非商业等）。
+  - `api/openapi.js`、`mcp/server.js`：服务说明中 AKShare 限制性描述改为指向 `licenses/akshare/LICENSE.md` 的许可提示。
+  - `tools/download_full_history.js`：镜像 summary 免责声明改为“仅用于学术研究数据整理，不构成投资建议”。
+  - `docs/`：清理 46 个现行文档中的自我限制表述；历史外联/申请草稿与 `reports/` 证据不改写。
+  - `licenses/`：30 个许可/确认记录文件中项目自我限制段落已清理（第三方许可原文摘录、署名、访问限制与用户接入确认保留；`licenses/README.md` 增加 2026-12-24 修订说明）。
+  - 生成文档：`npm run api:docs` 与 `npm run data:docs` 重新生成 `docs/api/openapi.json`、`docs/api/capabilities.md`、`docs/data-dictionary.md/json`。
+- 归档数据：`data/` 下 130 个文件（127 个能力 JSONL + manifest + 聚合日志 + 管理审计）扫描无目标措辞，**未改动任何归档记录/未手改 manifest**；`check` 仍 9,907 条 / errors 0。
+- 有意保留（不属于项目自我限制措辞，或属于审计/法定记录）：
+  - 第三方许可原文与强制条款：AKShare 官方“数据仅用于学术研究，不可做任何商业用途”、SNB 非商业目的与不得商业使用、Tushare 个人非商业条款、SSE/SZSE 非商业目的法律声明等；相关署名/不得暗示认可要求继续保留。
+  - 历史记录/外联草稿：`docs/authorization-request-templates-20261221.md`、`docs/baostock-permission-request.md`、`docs/data-source-authorization-outreach-20261221.md`、`docs/pending-sources-activation-checklist.md`、`docs/fx-source-research.md`、`reports/`、`.workbuddy/` 记忆文件、`.cache/history-mirror` 旧派生镜像；`AGENTS.md` §0 安全红线（open-licensed 数据仍受原许可约束，不得公开或再分发）继续保留。
+- 派生缓存：本地清除 `.cache/provider` / `.cache/realtime` 中含旧措辞的 26 个缓存文件，并重新生成 `.cache/history-full`（100 文件 / 9,907 行，逐能力完整，`mirror_manifest_sha256=a6eb4c87220fa9494f6dc7e8ce73ec782fd2e509ed9518c93c74ab2c6b6bef5c`）；生产部署后同样清理生产派生缓存并验证实时/归档 API 不再输出旧措辞。
+- 回归：`npm test` 512/512 通过；`api:docs:check`、`data:docs:check` 通过；`academic_data_ops.js check` ok=true / errors=0 / 9,907 条。

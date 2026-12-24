@@ -2,7 +2,7 @@
 
 [多源部署、分类查询与故障切换验证](multi-source-deployment.md)
 
-本项目提供**只读**的数据访问接口，把本地归档与当前合规 provider 暴露给研究脚本、HTTP 客户端和 MCP 客户端。已配置 `synthetic`（`data_status=sample`）、`AKShare`（`data_status=open-licensed`）、`World Bank WDI`（`macro`，CC BY 4.0）、`BIS`（`macro`，`WS_XRU/WS_CBPOL`）、`ECB`（`macro`，`EXR/FM`）、`Eurostat`（`macro`，`une_rt_m`）、`OECD`（`macro`，CLI）与 `Bank of England`（`macro`，Bank Rate）；归档可能包含多类来源，请以记录字段为准。**不代表真实行情、财务或新闻**；AKShare 数据仅限学术研究、不可商用、不得公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB)`；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。
+本项目提供**只读**的数据访问接口，把本地归档与当前合规 provider 暴露给研究脚本、HTTP 客户端和 MCP 客户端。已配置 `synthetic`（`data_status=sample`）、`AKShare`（`data_status=open-licensed`）、`World Bank WDI`（`macro`，CC BY 4.0）、`BIS`（`macro`，`WS_XRU/WS_CBPOL`）、`ECB`（`macro`，`EXR/FM`）、`Eurostat`（`macro`，`une_rt_m`）、`OECD`（`macro`，CLI）与 `Bank of England`（`macro`，Bank Rate）；归档可能包含多类来源，请以记录字段为准。**不代表真实行情、财务或新闻**；AKShare 数据使用须遵守其许可条款（licenses/akshare/LICENSE.md）；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB)`；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。
 
 ## 三种调用方式
 

@@ -6,7 +6,7 @@
 - API 文档：https://stats.bis.org/api-doc/v2/
 - 本轮使用：BIS SDMX API v2 的 `WS_XRU`（Exchange rates against USD）、`WS_CBPOL`（Central bank policy rates）月度序列与 `WS_LONG_CPI` 年度 CPI 指数。
 - 条款核对（2026-12-16）：BIS 统计使用是 unrestricted，但须注明 BIS 来源、翻译须声明非官方翻译、不得误导或暗示 BIS 认可、商业使用另有条件、不保证数据准确性；API 按 as-is 提供，BIS 可限制访问。
-- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合；本项目仅用于本人非商业学术研究、本地缓存/归档，不公开、不再分发。
+- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合
 - 署名：统计数据须注明 BIS 来源；本项目汇率行署名为 `Bank for International Settlements (BIS), WS_XRU`，政策利率行署名为 `Bank for International Settlements (BIS), WS_CBPOL`，CPI 行署名为 `Bank for International Settlements (BIS), WS_LONG_CPI`。
 - 许可记录：[licenses/bis/LICENSE.md](../licenses/bis/LICENSE.md)
 

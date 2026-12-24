@@ -47,7 +47,7 @@ node tools/history_mirror.js bench --dir .cache\history-mirror --rounds 5000
 }
 ```
 
-- 镜像**不含 API Key**；数据来自本地归档（开放许可来源，仅限本地学术研究、不再分发）。`.cache/` 已在 `.gitignore`。
+- 镜像**不含 API Key**；数据来自本地归档（开放许可来源，见各记录 authorization_ref）。`.cache/` 已在 `.gitignore`。
 
 ## 语义与 fail-closed
 

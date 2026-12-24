@@ -14,7 +14,7 @@
   - `sz000029`：`第九届董事会第五次会议决议公告`（name `深深房Ａ`）
   - `sh600519`：`贵州茅台2026年中期权益分派实施公告`
 - 归一规则（仅比较时生效）：
-  1. `fullwidth_to_halfwidth`：全角 ASCII 等价字符（U+FF01–U+FF5E）→ 半角（含全角括号 `（）`→`()`、全角 Ａ→A），全角空格 U+3000→ 空格；
+  1. `fullwidth_to_halfwidth`：全角 ASCII 等价字符（U+FF01–U+FF5E）→ 半角（含全角括号 ``→`()`、全角 Ａ→A），全角空格 U+3000→ 空格；
   2. `strip_name_colon_prefix`：若字符串以同行 `name` 字段（原始或半角归一后）+ `:`/`：` 开头，去掉该前缀（只去自身简称前缀，不匹配其他公司前缀则保持原样）。
 - `normalize.announcement = { name: ["fullwidth_to_halfwidth"], title: ["fullwidth_to_halfwidth", "strip_name_colon_prefix"] }`：东财标题 `中集集团:中国国际海运集装箱（集团）股份有限公司…` 归一为 `中国国际海运集装箱(集团)股份有限公司…`，与巨潮标题归一后相等；东财 `深深房Ａ:第九届…` 归一为 `第九届…`，与巨潮 `第九届…` 相等；name `深深房A`/`深深房Ａ` 归一后均为 `深深房A`。归一只用于比较与对齐键构造（`rowForKey` 对键字段同样归一），**原始行/归档/其他能力输出不变**；discrepancy 保留原始 `values` 并附 `normalized_values`。
 

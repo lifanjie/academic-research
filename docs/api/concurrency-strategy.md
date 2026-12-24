@@ -118,7 +118,7 @@ curl.exe -H "Authorization: Bearer afk_<your-key>" -o quote.csv "http://127.0.0.
 ### 3.3 本地保存建议
 
 - JSONL 适合研究脚本逐行读取（每行一条完整归档记录，可直接 `json.loads`/`JSON.parse`）；CSV 适合表格工具（`params`/`value` 列是 JSON 字符串）。
-- 下载文件包含数据来源与许可属性（`source/authorization/data_status/authorization_ref`）；请保留这些字段，按许可范围使用（`synthetic` 为合成样例、`open-licensed` 受各自许可约束，不得公开或再分发未授权数据）。
+- 下载文件包含数据来源与许可属性（`source/authorization/data_status/authorization_ref`）；请保留这些字段，按许可范围使用（`synthetic` 为合成样例、`open-licensed` 受各自许可约束，见各记录 authorization_ref）。
 - 历史文件为下载时点的归档快照；后续聚合会追加新快照，重新下载即可获得最新归档状态。
 
 ## 4. 与 D:\dsh（8008 看板）的数据源替换对接（第 1 阶段，2026-12-20）
@@ -758,7 +758,7 @@ curl.exe -H "Authorization: Bearer afk_<your-key>" -o quote.csv "http://127.0.0.
 
 ### 第 73 阶段补充（2026-12-20）· 新实时能力 `fxSpot`（外汇即期 USD/CNH、USD/CNY，第 99 个能力）+ 新 provider `sina_fx`（用户确认的 Sina hq FX 端点）+ D:\dsh `/api/fx` opt-in 适配器
 
-- **授权**：`licenses/sina_fx/USER-AUTHORIZATION.md`（R72 用户 ask_user_question 确认「允许：把 Sina hq FX 端点注册为 academic 新 provider」；仅本人非商业学术研究、本地缓存；为用户确认记录，非第三方许可原文）。
+- **授权**：`licenses/sina_fx/USER-AUTHORIZATION.md`（R72 用户 ask_user_question 确认「允许：把 Sina hq FX 端点注册为 academic 新 provider」；为用户确认记录，非第三方许可原文）。
 - **academic**：新增 `src/sina_fx_provider.js`（`SinaFxProvider`；name `sina_fx`；authorization `open-licensed`，authorizationRef `licenses/sina_fx/USER-AUTHORIZATION.md`；capabilities `["fxSpot"]`；Node https GET `https://hq.sinajs.cn/list=fx_susdcnh,fx_susdcny` 带 Referer；解析 f[0]=time f[3]=price f[8]=prev f[11]=chg；`pct = chg/prev*100`（prev>0）→ rows `{pair:"cnh"|"cny", name, time, price, prev, chg, pct}`；错误 `SINA_FX_UPSTREAM_ERROR`/`SINA_FX_NO_DATA`）；`src/catalog.js` 新增 `fxSpot`（fields pair/name/time/price/prev/chg/pct；key `pair|time`；defaultParams {}）；`src/synthetic_provider.js` 加 sample 两行；`config/data_sources.json` 新增 provider `sina_fx`（enabled=true，provider_module src/sina_fx_provider.js，class SinaFxProvider，capabilities ["fxSpot"]，notes R73）+ synthetic capabilities 追加 fxSpot；`config/realtime_policy.json` 加 `fxSpot {ttl_ms:30000, stale_ms:300000, params:{}}`（实时能力 21）。
 - **测试**：计数 98→99（admin/admin_api_keys/catalog/http_api/mcp/ops/unified_keys）；provider cases 加 `["fxSpot",{}]`；`sources.test.js`：summary total 36→37、enabled 28→29、requested_external 35→36（result 与 parsed 两处）、豁免 enabled 源过滤加 `sina_fx`；admin.test.js source_registry.enabled 28→29、requested_external 35→36；http_api.test.js summary.enabled 28→29；mcp.test.js summary.enabled 28→29；admin `capabilities_without_records` 97→98。**`npm test` 360/360 fail 0**；`api:docs:check`/`data:docs:check` exit 0；`academic_data_ops check` exit 0（归档通过 文件 116 记录 9827；v2 9774 / legacy 53；合成契约 通过 能力 99）。证据 `reports/evidence/dsh-round73-academic-npm-test.txt`。
 - **8787 重启**（旧 job `pwsh-02aa238fa8444005` → 新 job **`pwsh-f850fbbfafc74813`**）：`GET /api/v1/realtime/fxSpot`（x-api-key）→ **200** ok capability=fxSpot source=**sina_fx** data_status=open-licensed count=2：cnh `{time:"05:59:57", price:6.7109, prev:6.7109, chg:-0.0013, pct:-0.019371}`；cny `{time:"03:00:01", price:6.703, prev:6.703, chg:0, pct:0}`；2nd call `meta.cache=hit cached=true age_ms=3`。

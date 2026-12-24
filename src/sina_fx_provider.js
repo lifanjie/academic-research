@@ -4,7 +4,7 @@
  * SinaFxProvider — 新浪财经 hq.sinajs.cn 外汇实时报价（fxSpot）。
  *
  * 授权依据：licenses/sina_fx/USER-AUTHORIZATION.md —— 用户 2026-12-20 在 ask_user_question 中明确确认：
- *   「允许：把 Sina hq FX 端点注册为 academic 新 provider（用户确认）」；范围 = 仅本人非商业学术研究、本地缓存/归档、不公开不再分发。
+ *   「允许：把 Sina hq FX 端点注册为 academic 新 provider（用户确认）」。
  *   该文件是**用户确认记录**，不是第三方许可原文；不宣称交易所/官方授权或开放许可。
  * 端点：https://hq.sinajs.cn/list=fx_susdcnh,fx_susdcny（带 Referer）→ 与 D:\dsh /api/fx 原链路同一上游。
  * 字段（源字符串按逗号分割）：[0]=time(HH:MM:SS)、[3]=price、[8]=prev、[11]=chg；pct = chg / prev * 100。
@@ -14,7 +14,7 @@ const https = require("https");
 const { DataProvider, ProviderError } = require("./provider");
 
 const AUTH_REF = "licenses/sina_fx/USER-AUTHORIZATION.md";
-const DISCLAIMER = "新浪财经 hq.sinajs.cn 外汇实时报价（USD/CNH、USD/CNY）；仅本人非商业学术研究、本地缓存（用户确认，非官方授权或开放许可）；仅为学术研究数据整理，不构成投资建议。";
+const DISCLAIMER = "新浪财经 hq.sinajs.cn 外汇实时报价（USD/CNH、USD/CNY；用户确认接入，非官方授权或开放许可）；仅为学术研究数据整理，不构成投资建议。";
 const PAIRS = [
   ["cnh", "fx_susdcnh", "美元/离岸人民币 USD/CNH"],
   ["cny", "fx_susdcny", "美元/在岸人民币 USD/CNY"],

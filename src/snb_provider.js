@@ -4,8 +4,7 @@
  * Swiss National Bank (SNB) Data Portal Provider（macro）。
  *
  * 许可：licenses/snb/LICENSE.md（SNB 数据可用于非商业目的并须注明来源；不得商业使用）；
- * 项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发。
- *
+  *
  * 使用 SNB data portal 序列：
  * - snboffzisa：Switzerland - SNB policy rate（月频）
  * - devkum：USD/CHF 月均汇率（CHF per USD）
@@ -14,7 +13,7 @@
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/snb/LICENSE.md";
-const DISCLAIMER = "Swiss National Bank 数据仅用于非商业目的并须注明来源；本项目仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/snb/LICENSE.md";
+const DISCLAIMER = "Swiss National Bank 数据仅用于非商业目的并须注明来源；不构成投资建议。许可：licenses/snb/LICENSE.md";
 const ATTRIBUTION = "Swiss National Bank";
 const CAPABILITIES = ["macro"];
 const BASE_URL = "https://data.snb.ch/api/cube";

@@ -4,7 +4,7 @@
  * Eurostat Provider（macro）。
  *
  * 许可：licenses/eurostat/LICENSE.md（Eurostat 免费复用，须注明来源、如修改须说明；
- * 第三方/微数据等例外另有限制）。项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发。
+ * 第三方/微数据等例外另有限制）。
  *
  * 使用 Eurostat SDMX 2.1 API 的 une_rt_m（月度失业率）数据。
  */
@@ -12,7 +12,7 @@
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/eurostat/LICENSE.md";
-const DISCLAIMER = "Eurostat 数据可免费复用，须注明来源；如修改须说明；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/eurostat/LICENSE.md";
+const DISCLAIMER = "Eurostat 数据可免费复用，须注明来源；如修改须说明；不构成投资建议。许可：licenses/eurostat/LICENSE.md";
 const ATTRIBUTION = "Eurostat";
 const CAPABILITIES = ["macro"];
 const GEOS = [

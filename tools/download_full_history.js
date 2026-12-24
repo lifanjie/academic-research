@@ -124,7 +124,7 @@ async function main(argv) {
     expected_full_rows: args.latest ? null : archiveManifest.records,
     rows_match_archive: args.latest ? null : completeness.coverage.rows_complete,
     per_capability_complete: completeness.coverage.per_capability_complete,
-    disclaimer: "镜像数据仅限本地学术研究使用，不得公开或再分发；synthetic 为合成样例，open-licensed 以每条记录 authorization_ref 为准。",
+    disclaimer: "镜像数据仅用于学术研究数据整理，不构成投资建议；synthetic 为合成样例，open-licensed 以每条记录 authorization_ref 为准。",
   };
   if (!verified.ok) throw new Error(`镜像校验失败：${(verified.errors || []).join("；")}`);
   if (!completeness.ok) throw new Error(`全量完整性核对失败：${completeness.errors.join("；")}`);

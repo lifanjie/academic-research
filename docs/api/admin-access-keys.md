@@ -100,4 +100,4 @@ curl.exe -H "Authorization: Bearer afk_<your-key>" -o quote.jsonl "http://127.0.
 - 泄露或不再使用时立即在 8766 后台撤销；撤销即时生效（8787 各 worker 下次校验自动刷新）。
 - 8787 与 8766 均只允许监听回环地址；其他机器接入须经本机端口转发/网关，并自行确保传输安全。
 - 密钥文件损坏时 fail-closed（拒绝所有 key、管理操作报错、不覆盖损坏文件）；迁移/备份请保持权限最小化（POSIX 写入 mode 0600；Windows 依赖目录 ACL）。
-- 数据仍为本地归档内容：可能包含 `data_status=sample` 合成样例与 `open-licensed` 开放许可数据（受各自许可约束，不得公开或再分发）；仅为学术研究数据整理，不构成投资建议。
+- 数据仍为本地归档内容：可能包含 `data_status=sample` 合成样例与 `open-licensed` 开放许可数据（受各自许可约束，见各记录 authorization_ref）；仅为学术研究数据整理，不构成投资建议。

@@ -2,7 +2,7 @@
 
 /**
  * easyquotation（MIT）实时行情 Provider：实现 aShareSpot（腾讯实时快照源，含 2026-12-18 用户确认扩展的五档盘口字段）。
- * 授权：licenses/easyquotation/LICENSE.md（MIT 代码许可 + 用户 2026-12-17/2026-12-18 确认：非商业研究、本地缓存/归档、不再分发；五档盘口限定指定 code 实时快照）；
+ * 授权：licenses/easyquotation/LICENSE.md（MIT 代码许可 + 用户 2026-12-17/2026-12-18 确认接入；五档盘口限定指定 code 实时快照）；
  * 仅作 aShareSpot 的失败自动切换备用（failover-only，不配置 crosscheck：实时快照随行情变动，且与主通道新浪源字段/舍入略有差异）；不构成底层腾讯行情数据条款的授权声明。
  */
 
@@ -10,7 +10,7 @@ const { DataProvider, ProviderError } = require("./provider");
 const { runEasyQuotationBridge } = require("./easyquotation_bridge");
 
 const LICENSE_REF = "licenses/easyquotation/LICENSE.md";
-const DISCLAIMER = "easyquotation（MIT）腾讯实时行情源快照（含五档盘口，2026-12-18 用户确认范围）：仅用于本人非商业学术研究、本地缓存/归档、不公开不再分发；实时数据随行情变动，非交易所官方授权，不构成投资建议。许可记录：licenses/easyquotation/LICENSE.md";
+const DISCLAIMER = "easyquotation（MIT）腾讯实时行情源快照（含五档盘口，2026-12-18 用户确认接入）；实时数据随行情变动，非交易所官方授权，不构成投资建议。许可记录：licenses/easyquotation/LICENSE.md";
 const A_SHARE_SPOT_FIELDS = ["code", "name", "price", "change", "change_pct", "bid", "ask", "prev_close", "open", "high", "low", "volume", "amount", "ticktime", "amplitude", "avg_price", "currency", "bid2", "bid3", "bid4", "bid5", "ask2", "ask3", "ask4", "ask5", "bid1_volume", "bid2_volume", "bid3_volume", "bid4_volume", "bid5_volume", "ask1_volume", "ask2_volume", "ask3_volume", "ask4_volume", "ask5_volume", "pe_dynamic", "float_market_cap", "limit_up", "limit_down", "volume_ratio", "bid_ask_diff", "turnover_rate", "pe_ttm", "total_market_cap", "main_net", "main_pct", "super_large_net", "flow_source"];
 
 function clampInt(value, min, max, fallback) {

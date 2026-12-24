@@ -9,7 +9,7 @@
   - ESCB 统计可免费复用（commercial or non-commercial），条件是**引用来源**且**不得修改统计数据（含 metadata）**；
   - 免费复用不适用于第三方数据；
   - 不保证统计连续性；极端情况下可能限制访问。
-- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合；本项目仅用于本人非商业学术研究、本地缓存/归档，不公开、不再分发。
+- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合
 - 署名：`European Central Bank (ECB), EXR`。
 - 许可记录：[licenses/ecb/LICENSE.md](../licenses/ecb/LICENSE.md)
 

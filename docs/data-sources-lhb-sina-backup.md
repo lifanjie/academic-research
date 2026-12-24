@@ -5,7 +5,7 @@
 ## 1. 来源与许可
 
 - 通道：AKShare `stock_lhb_detail_daily_sina(date="YYYYMMDD")`（新浪财经；返回列：`序号`、`股票代码`、`股票名称`、`收盘价`、`对应值`、`成交量`、`成交额`、`指标`）；经项目受控 bridge 新 action `lhb_detail_sina` 调用（白名单、串行、最小间隔、超时与输出限制沿用 `src/akshare_bridge.js`）。
-- 许可：同属 AKShare 已确认的学术研究使用范围 `licenses/akshare/LICENSE.md`（仅本人非商业学术研究、本地缓存/归档、不公开不再分发）；Provider `authorization=open-licensed`、`authorizationRef=licenses/akshare/LICENSE.md`，与既有 `akshare_announcement_cninfo`、`akshare_topshareholders_sina` 等备用频道一致。
+- 许可：同属 AKShare 已确认的学术研究使用范围 `licenses/akshare/LICENSE.md`；Provider `authorization=open-licensed`、`authorizationRef=licenses/akshare/LICENSE.md`，与既有 `akshare_announcement_cninfo`、`akshare_topshareholders_sina` 等备用频道一致。
 - 实测（2026-12-17）：`stock_lhb_detail_daily_sina(date="20261216")` 返回 73 行、8 列；样例：000158 常山北明 收盘价 20.39 指标「跌幅偏离值达7%的证券」；000521 长虹美菱 5.21。受控聚合默认日期 2026-12-17 实际写入 71 行（去重/无效行过滤后，见 §4）。
 
 ## 2. 行为与降级字段

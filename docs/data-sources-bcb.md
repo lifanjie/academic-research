@@ -8,7 +8,7 @@
 
 - BCB 开放数据门户（<https://opendata.bcb.gov.br>）数据集元数据 `license_id: "odc-odbl"`、`license_title: "Open Data Commons Open Database License (ODbL)"`（2026-12-24 经门户 CKAN API `package_search` 核对：如 “Exchange rate - Free - United States dollar (buy)”、 “Broad national consumer price index (IPCA) - Diffusion index” 均为 `odc-odbl`）。
 - ODbL 1.0（<https://opendatacommons.org/licenses/odbl/1-0/>）要点：可复制/分发/使用/衍生；条件为**署名**（保留版权、许可、免责声明并注明来源）、**相同方式共享**（如对外公开使用衍生数据库须按 ODbL 提供）、不得附加技术限制。
-- 项目边界：仅本人非商业学术研究、本地缓存/归档、**不公开不再分发**；行内 `attribution: "Banco Central do Brasil (BCB), SGS"`；不篡改数值、仅字段归一；不暗示 BCB 认可；不声称交易所或 L2 官方授权。
+- 项目边界：行内 `attribution: "Banco Central do Brasil (BCB), SGS"`；不篡改数值、仅字段归一；不暗示 BCB 认可；不声称交易所或 L2 官方授权。
 - 许可记录：[`licenses/bcb/LICENSE.md`](../licenses/bcb/LICENSE.md)。无需 API Key、无需申请、无付费。
 
 ## 接口与数据

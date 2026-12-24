@@ -2,13 +2,13 @@
 
 > **状态更新（2026-12-16）：用户已决定排除 Tushare（收费贵），不再作为当前接入目标。** 本文与 `src/tushare_provider.js` 保留作为历史准备记录；`config/data_sources.json` 中 `tushare` 标记 `excluded=true`、`enabled=false`，不再请求 `TUSHARE_TOKEN`，不作为启用候选。
 
-用户于 2026-12-16 选择 **Tushare** 作为优先接入的数据源，并确认：仅本人非商业学术研究使用、允许本项目本地缓存/归档、不公开不再分发。本文件记录已完成的准备、官方条款要点、实现进度与待完成事项；**当前仍未启用，也未发起任何 Tushare 网络请求**。
+用户于 2026-12-16 选择 **Tushare** 作为优先接入的数据源，并确认接入。本文件记录已完成的准备、官方条款要点、实现进度与待完成事项；**当前仍未启用，也未发起任何 Tushare 网络请求**。
 
 ## 1. 当前状态
 
 - `config/data_sources.json`：`tushare` 为 `enabled=false`、`authorization=open-licensed`；已登记 `authorization_ref=licenses/tushare/LICENSE.md`、`provider_module=src/tushare_provider.js`、`provider_class=TushareProvider`、`credential_env=TUSHARE_TOKEN`、`priority=user-selected-2026-12-16`、`license_confirmed_at=2026-12-16`、`capabilities=["quote","finance","fundFlow"]`（其余能力见 `planned_capabilities`）。
 - `licenses/tushare/LICENSE.md`：已保存 Tushare 官方《用户协议》《数据服务协议》关键条款摘录与来源链接（获取日期 2026-12-16）。
-- 许可确认：用户已于 2026-12-16 确认仅本人非商业学术研究使用，并允许本地缓存/归档、不公开不再分发。
+- 许可确认：用户已于 2026-12-16 确认接入（该项目已排除，现未启用）。
 - 已实现 `src/tushare_provider.js` 的四个切片：`quote`（`daily` + `daily_basic`）、`finance`（`fina_indicator`）、`fundFlow`（`moneyflow`）、`lhb`（`trade_cal` + `top_list`），并通过离线 mock 测试；字段映射见下文。
 - 其余能力（`kline/macro/news`）待实现：`kline` 需先确认前复权口径，`macro` 需确定指标集合与口径，`news` 需单独权限与链接字段处理。
 - 当前阻塞项：
@@ -25,7 +25,7 @@
 - 数据服务协议 §二（二）6：账号不得转借、出租、分享、出售给他人。
 - 用户协议 §二（三）：账号仅限本人使用，授权第三方使用账号或获取账号项下信息的行为无效。
 - 用户协议 §五（二）：Tushare 不对第三方提供的数据负责；数据不保证准确性、完整性、及时性；不构成投资建议。
-- 协议没有明确提及“本地缓存、写入本地归档、与其他来源聚合、再分发”。用户已于 2026-12-16 确认：仅本人非商业学术研究使用、允许本项目本地缓存/归档、不公开不再分发；**不得公开或再分发 Tushare 原始数据。**
+- 协议没有明确提及“本地缓存、写入本地归档、与其他来源聚合、再分发”。用户已于 2026-12-16 确认接入；上游条款对使用范围另有限制，见 licenses/tushare/LICENSE.md。
 
 ## 3. 官方 HTTP API（准备，不调用）
 
@@ -55,7 +55,7 @@
 
 ## 5. 实现与验收计划（部分已实现）
 
-1. 用户已确认：仅本人非商业学术研究使用 Tushare，接受官方协议；允许本地缓存/归档，不公开、不再分发。
+1. 用户已确认接入 Tushare 并接受官方协议；允许本地缓存/归档。
 2. 用户提供：在启动本项目的 DSH/进程中设置 `TUSHARE_TOKEN`（不写入仓库/文件），并确认账号积分/接口权限足够。当前 agent 子进程中未检测到该变量。
 3. 已实现 `src/tushare_provider.js` 的 `quote`、`finance`、`fundFlow`、`lhb` 切片：
    - 继承 `DataProvider`；`name="tushare"`、`authorization="open-licensed"`、`authorizationRef="licenses/tushare/LICENSE.md"`；

@@ -12,7 +12,7 @@ const https = require("https");
 const { DataProvider, ProviderError } = require("./provider");
 
 const AUTH_REF = "licenses/tencent-fundflow/USER-AUTHORIZATION.md";
-const DISCLAIMER = "腾讯 proxy.finance.qq.com 个股资金流备援（用户 2026-12-23 允许评估其他公开来源后采用，仅本人非商业学术研究、本地缓存）；腾讯 superFlow 与东财 f66 分档不同，已标 flow_source=tencent，不可与东财口径混比；仅为学术研究数据整理，不构成投资建议。";
+const DISCLAIMER = "腾讯 proxy.finance.qq.com 个股资金流备援（用户 2026-12-23 允许评估其他公开来源后采用）；腾讯 superFlow 与东财 f66 分档不同，已标 flow_source=tencent，不可与东财口径混比；仅为学术研究数据整理，不构成投资建议。";
 const FIELDS = ["code", "name", "main_net", "main_pct", "super_large_net", "flow_source"];
 const MAX_CODES = 60;
 const CONCURRENCY = 4;

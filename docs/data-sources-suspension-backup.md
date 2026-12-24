@@ -5,7 +5,7 @@
 ## 1. 来源与许可
 
 - 通道：BaoStock `query_history_k_data_plus(code, fields, start_date, end_date, frequency="d", adjustflag="3")`，经既有受控 `scripts/baostock_bridge.py` 的 `kline_history` action（`KLINE_FIELDS` 已包含 `tradestatus`，本轮 **未新增** bridge action）与 `src/baostock_bridge.js`（串行队列、默认最小间隔 1000ms、每日预算默认 40000 次（官方上限 50000）、黑名单 fail-closed、不重试不换 IP）。
-- 许可：`licenses/baostock/TERMS.md`（BaoStock 官方公开说明摘录；仅本人非商业学术研究、本地缓存/归档、不再分发）；Provider `authorization=open-licensed`、`authorizationRef=licenses/baostock/TERMS.md`。
+- 许可：`licenses/baostock/TERMS.md`（BaoStock 官方公开说明摘录）；Provider `authorization=open-licensed`、`authorizationRef=licenses/baostock/TERMS.md`。
 - 实测（2026-12-17）：`akshare` 主通道 `fetch suspension --params '{"date":"20261217"}'` 返回 6 只停牌（sh600180 *ST瑞茂 suspend_date=2026-12-15；sh603183 建研院 suspend_date=2026-12-16；sh603213 镇洋发展 2026-12-04；sh603359 *ST东珠 2026-12-15；sh688311 盟升电子 2026-12-16；另有 1 只）。BaoStock 直接探测：sh.603183 于 2026-12-16 `tradestatus=0`（无成交，close 沿用 4.59、volume 空）、2026-12-17 恢复 `tradestatus=1`；sh.600180 于 2026-12-15..2026-12-17 连续 `tradestatus=0`。与主通道 `suspend_date` 一致（600180 自 12-15 起、603183 12-16 停牌）。
 
 ## 2. 行为与降级字段

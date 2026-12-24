@@ -4,15 +4,14 @@
  * Norges Bank open data Provider（macro）。
  *
  * 许可：licenses/norges/LICENSE.md（NLOD 2.0；须注明贡献者/来源）。
- * 项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发。
- *
+  *
  * 使用 Norges Bank EXR 数据流：B.USD.NOK.SP 与 B.EUR.NOK.SP。
  */
 
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/norges/LICENSE.md";
-const DISCLAIMER = "Norges Bank 开放数据适用 NLOD 2.0，须注明来源；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/norges/LICENSE.md";
+const DISCLAIMER = "Norges Bank 开放数据适用 NLOD 2.0，须注明来源；不构成投资建议。许可：licenses/norges/LICENSE.md";
 const ATTRIBUTION = "Norges Bank";
 const CAPABILITIES = ["macro"];
 const BASE_URL = "https://data.norges-bank.no/api/data/EXR";

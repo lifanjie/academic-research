@@ -9,7 +9,7 @@
   - RBA 材料除 Excluded Material 外适用 **CC BY 4.0**；第三方材料（含 ABS 等）不在该许可下；
   - **Cash Rate / Cash Rate Materials** 另有特殊条款（Notice 第 4 节）：允许个人或商业使用/复制/发布/引用，但须按第 3 节署名，且不得明示或暗示 RBA 认可相关使用/产品/服务；不得用于非法目的或不当商业利用；
   - 数据按 as-is 提供。
-- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合；本项目仅使用 RBA 自编 `Cash Rate Target` 月均序列；用于本人非商业学术研究、本地缓存/归档，不公开、不再分发；不宣称 RBA 认可。
+- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合；本项目仅使用 RBA 自编 `Cash Rate Target` 月均序列；用于研究；不宣称 RBA 认可。
 - 署名：`Reserve Bank of Australia`。
 - 许可记录：[licenses/rba/LICENSE.md](../licenses/rba/LICENSE.md)
 

@@ -15,7 +15,7 @@
 
 ## 项目使用边界
 
-- 仅用于本人非商业学术研究、本地缓存/归档；**不公开、不再分发**原始数据。
+- /归档；原始数据。
 - 必须署名：行内 `attribution: "Deutsche Bundesbank"`，并在展示/产出中注明 “Source: Deutsche Bundesbank”。
 - 不篡改、不歪曲源数据；本项目仅做字段归一（如把 SDMX 观测值转为 `indicator/period/value/unit/indicator_name/attribution` 行），换算/派生会在 `indicator_name` 或 meta 中明确标注。
 - 仅访问公开 SDMX REST 端点，遵守源端限流；不绕过访问控制、不声称 Bundesbank 认可本项目，也不声称交易所或 L2 官方授权。

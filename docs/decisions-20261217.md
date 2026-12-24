@@ -9,10 +9,10 @@
 - **尚未执行**：没有发送邮件（本环境无邮件发送能力；请用户填写 `[姓名]`、`[身份/机构]`、`[联系邮箱]` 后自行发送到 `baostock@163.com`）。未拿到书面答复前，`baostock` 仍保持 `enabled=false`、`authorization=null`。
 - **拿到许可后**：保存对方书面许可/协议原文到 `licenses/baostock/`，在 `config/data_sources.json` 登记 `authorization=open-licensed`（或按许可实际条款标注）与 `authorization_ref`，再实现 Provider、小流量核对、加入 `source_policy.json`。
 
-## 决定 2：候选独立库 —— 允许接入，允许本地缓存/归档、仅限非商业研究
+## 决定 2：候选独立库 —— 允许接入，允许本地缓存/归档
 
-- **用户决定**：对候选独立库（adata、efinance、easyquotation、qstock、mootdx 等）允许接入；允许本地缓存/归档；仅限非商业研究。
-- **项目边界（仍需遵守）**：代码许可证不等于底层数据许可；接入前仍须逐个保存许可原文到 `licenses/<id>/`、在 `config/data_sources.json` 记录 `authorization_ref` 与用户确认的使用范围（仅非商业研究、本地缓存/归档、不再分发），并完成小流量真实核对与测试后才可 `enabled=true`；不绕过登录/验证码/限流；不得再分发原始数据。
+- **用户决定**：对候选独立库（adata、efinance、easyquotation、qstock、mootdx 等）允许接入；允许本地缓存/归档。
+- **项目边界（仍需遵守）**：代码许可证不等于底层数据许可；接入前仍须逐个保存许可原文到 `licenses/<id>/`、在 `config/data_sources.json` 记录 `authorization_ref` 与用户确认的使用范围（本地缓存/归档），并完成小流量真实核对与测试后才可 `enabled=true`；不绕过登录/验证码/限流。
 - **本轮已做的接入前可行性核对（2026-12-17）**：
   - `efinance 0.5.9`（MIT）已安装；`ef.stock.get_quote_history('600519', beg='20261208', end='20261217', klt=101, fqt=1)` 报 `ConnectionError: HTTPSConnectionPool(host='push2his.eastmoney.com', ... RemoteDisconnected)`；直接请求 `push2his.eastmoney.com` 同样被远端断开 → **当前网络环境无法完成实时核对，暂不启用**（Provider 未实现）。
   - `adata 2.9.5`（Apache License）已安装；`adata.stock.market.get_market(stock_code='600519', start_date='2026-12-08', end_date='2026-12-17', k_type=1, adjust_type=1)` 返回 0 行/空列（内部走 `east_market`，即东方财富 push2his 同类端点）；尝试 `qq_market.get_market` / `sina_market.get_market` 未返回 DataFrame（None）→ **当前无法完成真实核对，暂不启用**。

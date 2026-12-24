@@ -5,7 +5,7 @@
 ## 1. 来源与许可
 
 - 通道：AKShare `stock_zh_a_disclosure_report_cninfo(symbol, market="沪深京", start_date, end_date)`，底层为巨潮资讯网（cninfo）公告检索；经项目受控 bridge 新 action `announcement_cninfo` 调用（白名单、串行、最小间隔、超时与输出限制沿用 `src/akshare_bridge.js`；不发散请求、不绕过访问控制）。
-- 许可：同属 AKShare 已确认的学术研究使用范围 `licenses/akshare/LICENSE.md`（仅本人非商业学术研究、本地缓存/归档、不公开不再分发）；Provider `authorization=open-licensed`、`authorizationRef=licenses/akshare/LICENSE.md`，与已有的 `akshare_dividend_cninfo`、`akshare_shareholder_cninfo`、`akshare_news_ths`、`akshare_sector_sina` 等备用频道同一处理。
+- 许可：同属 AKShare 已确认的学术研究使用范围 `licenses/akshare/LICENSE.md`；Provider `authorization=open-licensed`、`authorizationRef=licenses/akshare/LICENSE.md`，与已有的 `akshare_dividend_cninfo`、`akshare_shareholder_cninfo`、`akshare_news_ths`、`akshare_sector_sina` 等备用频道同一处理。
 - 实测（2026-12-17）：`stock_zh_a_disclosure_report_cninfo(symbol="600519", market="沪深京", start_date="20261001", end_date="20261217")` 返回 8 行、列 `['代码','简称','公告标题','公告时间','公告链接']`（含 `贵州茅台2026年中期权益分派实施公告` 2026-12-12 等）。
 
 ## 2. 行为与降级字段

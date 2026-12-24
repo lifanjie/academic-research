@@ -4,8 +4,7 @@
  * Bank of Canada Valet Provider（macro）。
  *
  * 许可：licenses/boc/LICENSE.md（Bank of Canada Terms of Use；注明来源、说明是否修改；
- * Valet API 无需注册或访问密钥）。项目使用范围：本人非商业学术研究、本地缓存/归档、
- * 不公开不再分发。
+ * Valet API 无需注册或访问密钥）。
  *
  * 使用 Bank of Canada Valet 观测序列：FXUSDCAD、V39079、V122514。
  */
@@ -13,7 +12,7 @@
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/boc/LICENSE.md";
-const DISCLAIMER = "Bank of Canada 数据须注明来源并说明是否修改；Valet API 无需访问密钥；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/boc/LICENSE.md";
+const DISCLAIMER = "Bank of Canada 数据须注明来源并说明是否修改；Valet API 无需访问密钥；不构成投资建议。许可：licenses/boc/LICENSE.md";
 const ATTRIBUTION = "Bank of Canada";
 const CAPABILITIES = ["macro"];
 const SERIES = [

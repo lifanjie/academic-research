@@ -76,7 +76,7 @@
 
 ## 3. 合规红线（不可绕过）
 
-- 本表所有候选在取得可核对许可原文、并由用户确认覆盖本项目用途（仅本人非商业学术研究、本地缓存/归档、不再分发）之前，**一律 `enabled=false`、`authorization=null`，不得抓取或入库**。
+- 本表所有候选在取得可核对许可原文、并由用户确认覆盖本项目用途之前，**一律 `enabled=false`、`authorization=null`，不得抓取或入库**。
 - **代码许可 ≠ 数据许可**：`zzshare`（MIT）、`chstockdata`（Apache-2.0）的许可只覆盖其 SDK 代码，不覆盖底层数据——详见 `licenses/zzshare/TERMS.md`、`licenses/chstockdata/TERMS.md`（两者结论均为**待授权、不启用**）。
 - 不得抓取未授权站点、不得绕过访问控制或限流。
 

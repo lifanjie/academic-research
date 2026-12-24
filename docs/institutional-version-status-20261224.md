@@ -32,7 +32,7 @@
 
 - 新增并启用：`imf`（IMF DataMapper，macro）、`bundesbank`（BBEX3 USD/EUR 日频参考汇率，macro；已并入 `crosscheck.macro` 与 `fx_eur_usd_monthly_avg` 等价投影，与 ECB 月均实网一致）、`bcb`（SGS 432 Selic 目标利率 / 433 IPCA 月率 / 1 USD/BRL 卖出价，ODbL 1.0）。
 - 复用既有 AKShare 东财/同花顺/腾讯通道扩展能力：同花顺大单追踪→`bigOrder`/`bigOrderFlow`，同花顺个股资金流→`bigOrderRank`，东财历史个股资金流→`bigOrderHistory`，东财龙虎榜 action→`lhbList`/`lhbDetail`/`youziSeats`，东财涨停池/炸板池→`dabanDaily`/`dabanLadder`，腾讯分时成交→`bigOrderFlowFull`。AKShare 声明能力 106 → **116**。
-- 合规：新源均为 open-licensed + 许可文件（`licenses/imf/LICENSE.md`、`licenses/bundesbank/LICENSE.md`、`licenses/bcb/LICENSE.md`）；仅本人非商业学术研究、本地缓存/归档、不公开不再分发；数据 API/MCP 只读、只绑回环。
+- 合规：新源均为 open-licensed + 许可文件（`licenses/imf/LICENSE.md`、`licenses/bundesbank/LICENSE.md`、`licenses/bcb/LICENSE.md`）；数据 API/MCP 只读、只绑回环。
 
 ## 四、L2 能力现状
 

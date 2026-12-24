@@ -4,16 +4,14 @@
  * U.S. Treasury Fiscal Data Provider（macro）。
  *
  * 许可：licenses/treasury/LICENSE.md（Treasury Fiscal Data 数据可自由复制、适配、
- * 再分发及用于非商业/商业用途；API 无需 token）。项目使用范围：本人非商业学术研究、
- * 本地缓存/归档、不公开不再分发。
- *
+ * 再分发及用于非商业/商业用途；API 无需 token）。 *
  * 使用 Treasury Fiscal Data API 的 Average Interest Rates on U.S. Treasury Securities。
  */
 
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/treasury/LICENSE.md";
-const DISCLAIMER = "U.S. Department of the Treasury, Bureau of the Fiscal Service Fiscal Data 为开放数据（可复制/适配/再分发，非商业或商业用途）；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；按 as-is 提供；不构成投资建议。许可：licenses/treasury/LICENSE.md";
+const DISCLAIMER = "U.S. Department of the Treasury, Bureau of the Fiscal Service Fiscal Data 为开放数据（可复制/适配/再分发，非商业或商业用途）；按 as-is 提供；不构成投资建议。许可：licenses/treasury/LICENSE.md";
 const ATTRIBUTION = "U.S. Department of the Treasury, Bureau of the Fiscal Service (Fiscal Data)";
 const CAPABILITIES = ["macro"];
 const BASE_URL = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates";

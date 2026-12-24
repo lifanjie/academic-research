@@ -5,7 +5,7 @@
 - 许可：**Statistics Canada Open Licence**（<https://www.statcan.gc.ca/en/reference/licence>）；使用条款页 <https://www.statcan.gc.ca/en/terms-conditions> 写明该许可管辖 Statistics Canada 发布的大多数数据产品，允许使用而「without restrictions on sharing and redistribution, for commercial and non-commercial purposes」；部分第三方材料/官方标志另有版权限制（不使用）。
 - 许可原文摘录与项目使用范围：`licenses/statcan/LICENSE.md`（授权类型 `open-licensed`，`authorization_ref: licenses/statcan/LICENSE.md`）。
 - 许可条件（关键）：准确复制；不得暗示 Statistics Canada 认可；不得歪曲信息或来源；须包含署名 `Source: Statistics Canada, name of product, reference date. Reproduced and distributed on an "as is" basis with the permission of Statistics Canada.`（Value-added Product 用 `Adapted from Statistics Canada, ... This does not constitute an endorsement by Statistics Canada of this product.`）；不得使用 Statistics Canada 名称/徽标/官方符号作宣传。
-- 项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发；每条记录带 `attribution: "Statistics Canada"`，Provider `disclaimer` 含上述 Source 署名、`Reproduced and distributed on an "as is" basis with the permission of Statistics Canada.` 与「不构成投资建议」。**不公开/不再分发数据**；许可允许再分发并不改变本项目的保守边界。
+- 项目使用范围：每条记录带 `attribution: "Statistics Canada"`，Provider `disclaimer` 含上述 Source 署名、`Reproduced and distributed on an "as is" basis with the permission of Statistics Canada.` 与「不构成投资建议」。使用须遵守 Statistics Canada Open Licence 的署名与免责条件。
 
 ## 2. 接口与序列
 
@@ -35,7 +35,7 @@
 
 - 仅 2 个加拿大宏观月度序列，不覆盖 GDP/CPI 同比（未在提供商侧做派生计算，避免自造口径；需要时另行设计并在 docs 说明）。
 - WDS 接口为公开 REST，字段以官方返回为准；`frequencyCode` 非月频、期间格式异常、数值缺失的行一律跳过，若某 vector 返回 `status != "SUCCESS"` 或缺失则整体报错（不静默降级）。
-- 许可的署名/不得暗示认可条件已写入 `licenses/statcan/LICENSE.md`、Provider disclaimer 与每条记录 `attribution`；不公开不再分发数据。
+- 许可的署名/不得暗示认可条件已写入 `licenses/statcan/LICENSE.md`、Provider disclaimer 与每条记录 `attribution`。
 - 未加入 `config/source_policy.json`：不参与 macro 等价交叉校验（无等价组），也不参与自动切换；作为独立官方宏观补充源。
 
 仅为学术研究数据整理，不构成投资建议。

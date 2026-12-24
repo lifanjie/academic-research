@@ -5,8 +5,7 @@
  *
  * 许可：licenses/bundesbank/LICENSE.md（Bundesbank 网站一般内容可为其个人或职业用途保存/转发/复制，
  *   不得篡改或歪曲，须注明 “Source: Deutsche Bundesbank”；不暗示 Bundesbank 认可）。
- * 项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发。
- *
+  *
  * 使用 BBEX3 数据流 USD/EUR 每日参考汇率（key D.USD.EUR.BB.AC.000），SDMX-JSON，无需 API Key。
  * 行 indicator：bundesbank:EUR:USD；unit：USD/欧元；attribution：Deutsche Bundesbank。
  */
@@ -15,7 +14,7 @@ const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/bundesbank/LICENSE.md";
 const ATTRIBUTION = "Deutsche Bundesbank";
-const DISCLAIMER = "Deutsche Bundesbank 数据使用须注明 “Source: Deutsche Bundesbank”，不得篡改/歪曲；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/bundesbank/LICENSE.md";
+const DISCLAIMER = "Deutsche Bundesbank 数据使用须注明 “Source: Deutsche Bundesbank”，不得篡改/歪曲；不构成投资建议。许可：licenses/bundesbank/LICENSE.md";
 const CAPABILITIES = ["macro"];
 const BASE_URL = "https://api.statistiken.bundesbank.de/rest/data";
 const SERIES = [

@@ -4,7 +4,7 @@
  * EastmoneyMinuteProvider — 东方财富个股分钟资金流（fundFlowMinute）。
  *
  * 授权依据：licenses/eastmoney-minute/USER-AUTHORIZATION.md（用户 2026-12-23 在 ask_user_question
- *   「授权新增东财分钟资金流桥接」确认）：仅本人非商业学术研究、本地缓存、不公开不再分发；
+ *   「授权新增东财分钟资金流桥接」确认）：
  *   经 scripts/akshare_bridge.py 白名单 action `fund_flow_minute` 访问（受统一串行、最小间隔与东财冷却约束）。
  * 数据口径：东方财富 push2 fflow/kline/get?klt=1；金额单位元；主力=超大单+大单等分档以源为准，
  *   不同厂商资金流口径不可直接横比。不宣称交易所/L2/官方授权；不构成投资建议。
@@ -14,7 +14,7 @@ const { DataProvider, ProviderError } = require("./provider");
 const { runAkshareBridge } = require("./akshare_bridge");
 
 const AUTH_REF = "licenses/eastmoney-minute/USER-AUTHORIZATION.md";
-const DISCLAIMER = "东方财富个股分钟资金流（push2 fflow/kline/get klt=1，经用户 2026-12-23 确认的受控桥接）；仅本人非商业学术研究、本地缓存、不公开不再分发；不同厂商分档口径不可直接横比，仅为学术研究数据整理，不构成投资建议。";
+const DISCLAIMER = "东方财富个股分钟资金流（push2 fflow/kline/get klt=1，经用户 2026-12-23 确认的受控桥接）；不同厂商分档口径不可直接横比，仅为学术研究数据整理，不构成投资建议。";
 const FIELDS = ["time", "main_net", "small_net", "medium_net", "large_net", "super_large_net"];
 
 function num(value) {

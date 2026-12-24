@@ -4,9 +4,7 @@
  * Bank of Japan (BOJ) Time-Series Data Search Provider（macro）。
  *
  * 许可：licenses/boj/LICENSE.md（BOJ 网站信息除商业用途等例外外可复制/转载，
- * 须注明来源 Bank of Japan；API 无需注册/密钥）。项目使用范围：本人非商业学术研究、
- * 本地缓存/归档、不公开不再分发。
- *
+ * 须注明来源 Bank of Japan；API 无需注册/密钥）。 *
  * 使用 BOJ 时间序列：FM08/FXERD04（USD/JPY 即期，日度）与 FM01/STRDCLUCON
  * （无担保隔夜拆借利率，日度）。
  */
@@ -14,7 +12,7 @@
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/boj/LICENSE.md";
-const DISCLAIMER = "Bank of Japan 数据须注明来源；商业用途复制/转载需事先许可；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/boj/LICENSE.md";
+const DISCLAIMER = "Bank of Japan 数据须注明来源；商业用途复制/转载需事先许可；不构成投资建议。许可：licenses/boj/LICENSE.md";
 const ATTRIBUTION = "Bank of Japan";
 const CAPABILITIES = ["macro"];
 const BASE_URL = "https://www.stat-search.boj.or.jp/api/v1/getDataCode";

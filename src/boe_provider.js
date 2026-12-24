@@ -4,7 +4,7 @@
  * Bank of England Provider（macro）。
  *
  * 许可：licenses/boe/LICENSE.md（Bank of England Database 数据适用 UK Open Government Licence v3.0；
- * 部分汇率/第三方序列除外）。项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发。
+ * 部分汇率/第三方序列除外）。
  *
  * 使用 Bank of England IADB 的 Bank Rate（IUDBEDR）与 SONIA（IUDSOIA）日度序列。
  */
@@ -12,7 +12,7 @@
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/boe/LICENSE.md";
-const DISCLAIMER = "Bank of England Database 数据适用 UK Open Government Licence v3.0；仅使用 Bank Rate（IUDBEDR）与 SONIA（IUDSOIA），不涉及被排除的汇率序列；SONIA 数据按官方要求署名；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/boe/LICENSE.md";
+const DISCLAIMER = "Bank of England Database 数据适用 UK Open Government Licence v3.0；仅使用 Bank Rate（IUDBEDR）与 SONIA（IUDSOIA），不涉及被排除的汇率序列；SONIA 数据按官方要求署名；不构成投资建议。许可：licenses/boe/LICENSE.md";
 const ATTRIBUTION = "Bank of England";
 const CAPABILITIES = ["macro"];
 const BASE_URL = "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp";

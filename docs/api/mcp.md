@@ -5,7 +5,7 @@
 - **stdio**：`node mcp/server.js`，newline-delimited JSON-RPC 2.0，stdout 只输出协议消息；
 - **Streamable HTTP**：`POST /mcp`，由 `api/server.js` 提供，**无状态 JSON 响应模式**（不提供 GET SSE 流、不维护会话）。
 
-所有工具**只读**，不写归档、不聚合、不删除、不访问外部网络。已配置 `synthetic`（`data_status=sample`）、AKShare（全部 79 个能力，`data_status=open-licensed`）、World Bank WDI（`macro`，CC BY 4.0）、BIS（`macro`，`WS_XRU/WS_CBPOL`）、ECB（`macro`，`EXR/FM`）、Eurostat（`macro`，`une_rt_m`）、OECD（`macro`，CLI）与 Bank of England（`macro`，Bank Rate）；归档可能包含多类来源，provider 取数工具仍使用 synthetic。AKShare 数据仅限学术研究、不得公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB), EXR`；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。
+所有工具**只读**，不写归档、不聚合、不删除、不访问外部网络。已配置 `synthetic`（`data_status=sample`）、AKShare（全部 79 个能力，`data_status=open-licensed`）、World Bank WDI（`macro`，CC BY 4.0）、BIS（`macro`，`WS_XRU/WS_CBPOL`）、ECB（`macro`，`EXR/FM`）、Eurostat（`macro`，`une_rt_m`）、OECD（`macro`，CLI）与 Bank of England（`macro`，Bank Rate）；归档可能包含多类来源，provider 取数工具仍使用 synthetic。AKShare 数据使用须遵守其许可条款（licenses/akshare/LICENSE.md）；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB), EXR`；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。
 
 ## 1. stdio server
 

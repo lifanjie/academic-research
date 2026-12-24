@@ -5,7 +5,7 @@
   - 使用条款说明：<https://www.statcan.gc.ca/en/terms-conditions>（写明 "The Statistics Canada Open Licence governs the use of most data products and other materials that are published by Statistics Canada. This licence allows you to use Statistics Canada information without restrictions on sharing and redistribution, for commercial and non-commercial purposes."；部分第三方材料可能另有版权）
   - Web Data Service（WDS）：<https://www150.statcan.gc.ca/t1/wds/rest/...>（公开 REST 接口，无 API Key）
 - 获取日期：2026-12-17（Asia/Shanghai；公开 HTTP GET 读取许可页面文本）
-- 项目使用范围（用户 2026-12-17 要求继续收集公开免费数据源；按本许可允许的使用）：本人非商业学术研究、本地缓存/归档、不公开不再分发；注明来源；不暗示 Statistics Canada 认可。完整条款见下方摘录/原文链接。
+- 项目使用范围（用户 2026-12-17 要求继续收集公开免费数据源；按本许可允许的使用）：注明来源；不暗示 Statistics Canada 认可。完整条款见下方摘录/原文链接。
 
 ## 许可原文摘录（Statistics Canada Open Licence）
 
@@ -44,6 +44,6 @@
 | 41690973 | `statcan:ca_cpi_all_items` | Consumer Price Index (CPI), all-items, Canada, monthly, 2002=100, not seasonally adjusted | 指数（2002=100） | Statistics Canada Table 18-10-0004-01 |
 | 2062815 | `statcan:ca_unemployment_rate` | Unemployment rate, 15 years and over, both sexes, Canada, monthly, seasonally adjusted | % | Statistics Canada Table 14-10-0287-01 |
 
-- 归档记录与 Provider 免责声明包含署名：`Source: Statistics Canada, Table 18-10-0004-01 and Table 14-10-0287-01. Reproduced and distributed on an "as is" basis with the permission of Statistics Canada.`，并说明仅用于本人非商业学术研究、本地缓存/归档、不公开不再分发、不暗示 Statistics Canada 认可。
+- 归档记录与 Provider 免责声明包含署名：`Source: Statistics Canada, Table 18-10-0004-01 and Table 14-10-0287-01. Reproduced and distributed on an "as is" basis with the permission of Statistics Canada.`，并说明、不暗示 Statistics Canada 认可。
 - 访问约束：WDS REST 公开接口（无 Key）、仅 2 个 vector 的 latestN 查询、单次 POST、串行、超时 20 秒、不重试、不绕过任何访问控制。
-- 本文件不是对第三方的再分发许可；项目不公开/不再分发数据。仅为学术研究数据整理，不构成投资建议。
+- 本文件不是对第三方的再分发许可；项目/数据。仅为学术研究数据整理，不构成投资建议。

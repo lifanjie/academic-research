@@ -2,7 +2,7 @@
 
 /**
  * BaoStock（证券宝）Provider：同一免费公开 API，当前仅实现 quote / kline / tradeCalendar。
- * - 授权：official 免费公开 API + 用户确认仅非商业学术研究、本地缓存/归档、不再分发；条款与限制记录见 licenses/baostock/TERMS.md
+ * - 授权：official 免费公开 API；条款与限制记录见 licenses/baostock/TERMS.md
  * - 访问限制：严格串行、相邻请求间隔默认 >=1000ms、每日预算默认 40000（官方上限 50000）；黑名单 fail-closed（见 src/baostock_bridge.js）
  * - 单位换算：BaoStock volume 为股 → 项目 volume 为手（/100）；amount 单位元；turn（换手率）已是 %；adjustflag=2 前复权 / 3 不复权
  */
@@ -14,7 +14,7 @@ const {
 } = require("./technical_calc");
 
 const LICENSE_REF = "licenses/baostock/TERMS.md";
-const DISCLAIMER = "BaoStock（证券宝）公开 API 数据：免费、无需注册；官方访问限制为每日 50,000 次且不支持并发；本项目仅用于本人非商业学术研究、本地缓存/归档、不公开不再分发；须注明来源 BaoStock（证券宝），不宣称交易所或 BaoStock 官方背书；不构成投资建议。条款记录：licenses/baostock/TERMS.md";
+const DISCLAIMER = "BaoStock（证券宝）公开 API 数据：免费、无需注册；官方访问限制为每日 50,000 次且不支持并发；须注明来源 BaoStock（证券宝），不宣称交易所或 BaoStock 官方背书；不构成投资建议。条款记录：licenses/baostock/TERMS.md";
 const QUOTE_FIELDS = ["date", "open", "high", "low", "close", "volume", "amount", "turnover"];
 const KLINE_FIELDS = ["date", "open", "high", "low", "close", "volume", "amount", "turnover"];
 const TRADE_CALENDAR_FIELDS = ["date", "is_open", "is_last_of_week", "is_last_of_month", "is_last_of_quarter", "is_last_of_year"];

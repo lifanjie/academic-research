@@ -13,7 +13,7 @@
  *     latest=false 导出全部快照。
  *   - fail-closed：任一能力导出失败/被截断/行数不符/JSON 非法 → 抛错且不更新 manifest（不会把残缺镜像当成功）。
  *   - 不含 API Key：请求头里的 key 由调用方传入，不写入 manifest/文件/日志。
- *   - 许可：镜像数据来自本地归档（开放许可来源，仅限学术研究、不再分发）；请勿把镜像目录公开或再次分发。
+ *   - 许可：镜像数据来自本地归档；请遵守各记录 authorization_ref 指向的许可条款。
  */
 
 const fs = require("fs");
@@ -171,7 +171,7 @@ async function pullMirror(opts) {
     files,
     total_rows: files.reduce((a, x) => a + x.rows, 0),
     total_bytes: files.reduce((a, x) => a + x.bytes, 0),
-    note: "本地历史快照（来自 academic-research 数据 API 的归档导出）；仅限本地学术研究使用，不再分发；latest=true 表示每个 source+key 只保留最新快照。",
+    note: "本地历史快照（来自 academic-research 数据 API 的归档导出）；latest=true 表示每个 source+key 只保留最新快照。",
   };
   const mtmp = path.join(outDir, `.${MIRROR_MANIFEST}.${process.pid}.tmp`);
   fs.writeFileSync(mtmp, JSON.stringify(manifest, null, 2) + "\n", "utf8");

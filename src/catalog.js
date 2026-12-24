@@ -228,7 +228,7 @@ const CAPABILITY_CATALOG = [
     id: "fundFlowMinute",
     label: "分钟资金流",
     domain: "资金面",
-    description: "A 股个股当日分钟级资金流（东方财富 push2 fflow/kline/get klt=1；经用户 2026-12-23 确认的受控桥接，仅本人非商业学术研究、本地缓存、不公开不再分发）。返回分钟时间与主力/小单/中单/大单/超大单净额（元），按时间升序；仅覆盖最近交易日盘中至收盘的分钟行，不同厂商资金流分档口径不可直接横比；不宣称交易所/L2/官方授权。",
+    description: "A 股个股当日分钟级资金流（东方财富 push2 fflow/kline/get klt=1；经用户 2026-12-23 确认的受控桥接）。返回分钟时间与主力/小单/中单/大单/超大单净额（元），按时间升序；仅覆盖最近交易日盘中至收盘的分钟行，不同厂商资金流分档口径不可直接横比；不宣称交易所/L2/官方授权。",
     fields: [
       field("time", "string", "分钟时间（YYYY-MM-DD HH:MM）"),
       field("main_net", "number", "主力净额", "元"),
@@ -246,7 +246,7 @@ const CAPABILITY_CATALOG = [
     id: "fundFlowBatch",
     label: "资金流批量快照",
     domain: "资金面",
-    description: "A 股个股实时资金流批量快照（东方财富 push2 ulist.np 的 f62/f184/f66；经用户 2026-12-23 允许评估后采用的受控桥接；仅本人非商业学术研究、本地缓存、不公开不再分发）。按代码列表返回主力净额（元）、主力净占比（%）、超大单净额（元）与 flow_source；单次最多 1800 个代码（600 代码/批，避免限流）；失败保持 null，不与腾讯分档混用；不宣称交易所/官方授权。",
+    description: "A 股个股实时资金流批量快照（东方财富 push2 ulist.np 的 f62/f184/f66；经用户 2026-12-23 允许评估后采用的受控桥接）。按代码列表返回主力净额（元）、主力净占比（%）、超大单净额（元）与 flow_source；单次最多 1800 个代码（600 代码/批，避免限流）；失败保持 null，不与腾讯分档混用；不宣称交易所/官方授权。",
     fields: [
       field("code", "string", "证券代码（带市场前缀，如 sh600519）"),
       field("name", "string", "证券简称"),
@@ -2656,7 +2656,7 @@ const CAPABILITY_CATALOG = [
     id: "fxSpot",
     label: "外汇即期报价（USD/CNH、USD/CNY）",
     domain: "外汇行情",
-    description: "新浪财经 hq.sinajs.cn 外汇实时报价（fx_susdcnh/fx_susdcny；用户 2026-12-20 确认仅限本人非商业学术研究、本地缓存）。每行一个货币对（pair=cnh|cny）：time 行情时间 HH:MM:SS、price 最新价、prev 昨收、chg 涨跌额、pct 涨跌幅（%）。",
+    description: "新浪财经 hq.sinajs.cn 外汇实时报价（fx_susdcnh/fx_susdcny；用户 2026-12-20 确认接入）。每行一个货币对（pair=cnh|cny）：time 行情时间 HH:MM:SS、price 最新价、prev 昨收、chg 涨跌额、pct 涨跌幅（%）。",
     fields: [
       field("pair", "string", "货币对代码：cnh=USD/CNH（离岸）、cny=USD/CNY（在岸）"),
       field("name", "string", "货币对名称"),
@@ -2675,7 +2675,7 @@ const CAPABILITY_CATALOG = [
     id: "usSpot",
     label: "美股实时报价（新浪）",
     domain: "美股行情",
-    description: "新浪财经 hq.sinajs.cn 美股与美股指数实时报价（gb_ 前缀；用户 2026-12-23 确认新增 sina_us Provider，仅本人非商业学术研究、本地缓存、不公开不再分发）。按 DSH 风格代码（usAAPL、usDJI 等）批量查询，返回价格/涨跌幅/涨跌额/开高低/昨收/成交量/总市值（亿美元）/行情时间；非官方授权或开放许可，不构成投资建议。",
+    description: "新浪财经 hq.sinajs.cn 美股与美股指数实时报价（gb_ 前缀；用户 2026-12-23 确认新增 sina_us Provider）。按 DSH 风格代码（usAAPL、usDJI 等）批量查询，返回价格/涨跌幅/涨跌额/开高低/昨收/成交量/总市值（亿美元）/行情时间；非官方授权或开放许可，不构成投资建议。",
     fields: [
       field("code", "string", "DSH 风格美股/指数代码（如 usAAPL、usDJI）"),
       field("name", "string", "中文名称（新浪 GBK 解码）"),

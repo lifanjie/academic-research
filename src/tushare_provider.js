@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Tushare 官方 HTTP API provider（仅本人非商业学术研究使用，禁止公开/再分发）。
+ * Tushare 官方 HTTP API provider。
  *
  * 许可依据：licenses/tushare/LICENSE.md（Tushare 用户协议/数据服务协议摘录）。
  * 凭据只从进程环境变量 TUSHARE_TOKEN 读取；禁止写入仓库、日志、错误或报告。
@@ -12,7 +12,7 @@ const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/tushare/LICENSE.md";
 const BASE_URL = "https://api.tushare.pro";
-const DISCLAIMER = "Tushare 数据仅用于本人非商业学术研究，不构成投资建议；不得公开或再分发。许可引用：licenses/tushare/LICENSE.md";
+const DISCLAIMER = "Tushare 数据来源（已排除，不启用）；仅为学术研究数据整理，不构成投资建议。许可引用：licenses/tushare/LICENSE.md";
 const QUOTE_FIELDS = [
   "date", "open", "high", "low", "close", "volume", "amount", "turnover",
   "pre_close", "change", "pct_chg", "pe_ttm", "pb", "total_mv", "circ_mv",

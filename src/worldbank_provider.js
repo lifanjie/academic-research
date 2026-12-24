@@ -4,16 +4,14 @@
  * World Bank Open Data Provider（macro）。
  *
  * 许可：licenses/worldbank/LICENSE.md（World Bank 自产 WDI 数据集默认 CC BY 4.0，
- * 需署名 World Bank；其他数据集需逐项核对）。项目使用范围：本人非商业学术研究、
- * 本地缓存/归档、不公开不再分发。
- *
+ * 需署名 World Bank；其他数据集需逐项核对）。 *
  * 通过 World Bank Data API v2 读取最近若干年观测值；无 API Key、无单独登录。
  */
 
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/worldbank/LICENSE.md";
-const DISCLAIMER = "World Bank 开放数据（WDI）按 CC BY 4.0 使用，署名：World Bank, World Development Indicators (CC BY 4.0)；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/worldbank/LICENSE.md";
+const DISCLAIMER = "World Bank 开放数据（WDI）按 CC BY 4.0 使用，署名：World Bank, World Development Indicators (CC BY 4.0)；不构成投资建议。许可：licenses/worldbank/LICENSE.md";
 const ATTRIBUTION = "World Bank, World Development Indicators (CC BY 4.0)";
 const CAPABILITIES = ["macro"];
 const INDICATORS = [

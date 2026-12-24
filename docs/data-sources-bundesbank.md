@@ -8,7 +8,7 @@
 
 - 条款依据：Bundesbank 官网 *Conditions for the general use of the website*（section 4.1，2026-12-24 访问）：
   “You are free to save, forward or reproduce the information produced in physical or electronic form by the Deutsche Bundesbank for your personal or professional use. This information must not be altered or distorted in any way. Any of the uses listed above … must cite the following: ‘Source: Deutsche Bundesbank’.”
-- 项目边界：仅本人非商业学术研究、本地缓存/归档、**不公开不再分发**；行内 `attribution: "Deutsche Bundesbank"`，meta 含 attribution 与许可链接，disclaimer 要求注明 “Source: Deutsche Bundesbank”；不篡改/歪曲源数据；不使用网站图片/照片/图表/视频；不暗示 Bundesbank 认可；不宣称交易所或 L2 官方授权。
+- 项目边界：行内 `attribution: "Deutsche Bundesbank"`，meta 含 attribution 与许可链接，disclaimer 要求注明 “Source: Deutsche Bundesbank”；不篡改/歪曲源数据；不使用网站图片/照片/图表/视频；不暗示 Bundesbank 认可；不宣称交易所或 L2 官方授权。
 - 许可记录：[`licenses/bundesbank/LICENSE.md`](../licenses/bundesbank/LICENSE.md)。无需 API Key、无需申请、无付费。
 
 ## 接口与数据

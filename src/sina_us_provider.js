@@ -4,7 +4,7 @@
  * SinaUsProvider — 新浪财经 hq.sinajs.cn 美股/美股指数实时报价（usSpot）。
  *
  * 授权依据：licenses/sina_us/USER-AUTHORIZATION.md —— 用户 2026-12-23 在 ask_user_question 确认新增
- *   sina_us Provider，复用新浪 hq `gb_*` 实时报价；范围 = 仅本人非商业学术研究、本地缓存、不公开不再分发。
+ *   sina_us Provider，复用新浪 hq `gb_*` 实时报价。
  *   该文件是用户确认记录，不是第三方许可原文；不宣称新浪/交易所/指数编制方官方授权。
  * 字段位置（实测 gb_aapl / gb_$dji）：
  *   f0=名称, f1=最新价, f2=涨跌幅%, f3=行情时间, f4=涨跌额, f5=开盘, f6=最高, f7=最低,
@@ -16,7 +16,7 @@ const https = require("https");
 const { DataProvider, ProviderError } = require("./provider");
 
 const AUTH_REF = "licenses/sina_us/USER-AUTHORIZATION.md";
-const DISCLAIMER = "新浪财经 hq.sinajs.cn 美股/美股指数实时报价（用户 2026-12-23 确认，仅本人非商业学术研究、本地缓存、不公开不再分发；非官方授权或开放许可）；行情可能延迟，仅为学术研究数据整理，不构成投资建议。";
+const DISCLAIMER = "新浪财经 hq.sinajs.cn 美股/美股指数实时报价（用户 2026-12-23 确认接入；非官方授权或开放许可）；行情可能延迟，仅为学术研究数据整理，不构成投资建议。";
 const FIELDS = ["code", "name", "price", "change_pct", "change", "prev_close", "open", "high", "low", "volume", "market_cap", "time"];
 const SINA_SPECIAL = { usDJI: "gb_$dji", usIXIC: "gb_ixic", usINX: "gb_$inx", usNDX: "gb_ndx" };
 

@@ -5,8 +5,7 @@
  *
  * 许可：licenses/bcb/LICENSE.md（BCB 开放数据门户数据集声明 Open Data Commons Open Database License (ODbL) v1.0；
  *   使用须注明来源，衍生数据库有 share-alike 要求；不暗示 BCB 认可）。
- * 项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发。
- *
+  *
  * 使用 BCB SGS 时间序列 API（https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados，JSON，无 API Key）：
  *   432 = Selic target rate（% p.a., daily）；433 = IPCA monthly inflation（%）；1 = USD/BRL sell rate（BRL per USD, daily）。
  * 通过日期窗口（dataInicial/dataFinal，DD/MM/YYYY）取数，并过滤掉源端可能返回的晚于当天的未来日期。
@@ -16,7 +15,7 @@ const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/bcb/LICENSE.md";
 const ATTRIBUTION = "Banco Central do Brasil (BCB), SGS";
-const DISCLAIMER = "Banco Central do Brasil 开放数据（SGS）适用 Open Data Commons Open Database License (ODbL) v1.0，须注明来源并保留许可声明；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/bcb/LICENSE.md";
+const DISCLAIMER = "Banco Central do Brasil 开放数据（SGS）适用 Open Data Commons Open Database License (ODbL) v1.0，须注明来源并保留许可声明；不构成投资建议。许可：licenses/bcb/LICENSE.md";
 const CAPABILITIES = ["macro"];
 const BASE_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs";
 const SERIES = [

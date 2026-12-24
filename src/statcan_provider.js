@@ -4,8 +4,7 @@
  * Statistics Canada（加拿大统计局）Web Data Service Provider（macro）。
  *
  * 许可：licenses/statcan/LICENSE.md（Statistics Canada Open Licence；须注明来源，不得暗示 Statistics Canada 认可）。
- * 项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发。
- *
+  *
  * 使用 WDS REST 接口 getDataFromVectorsAndLatestNPeriods（POST JSON；无 API Key）：
  *   - 41690973：Consumer Price Index (CPI), all-items, Canada, monthly, 2002=100, not seasonally adjusted（表 18-10-0004-01）
  *   - 2062815 ：Unemployment rate, 15 years and over, both sexes, Canada, monthly, seasonally adjusted（表 14-10-0287-01）
@@ -15,7 +14,7 @@ const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/statcan/LICENSE.md";
 const SOURCE_NAME = "Statistics Canada";
-const DISCLAIMER = "Statistics Canada（加拿大统计局）Web Data Service 公开数据，适用 Statistics Canada Open Licence（须注明来源；不得暗示 Statistics Canada 认可）：Source: Statistics Canada, Table 18-10-0004-01 and Table 14-10-0287-01. Reproduced and distributed on an \"as is\" basis with the permission of Statistics Canada. 仅用于本人非商业学术研究、本地缓存/归档、不公开不再分发；不构成投资建议。许可：licenses/statcan/LICENSE.md";
+const DISCLAIMER = "Statistics Canada（加拿大统计局）Web Data Service 公开数据，适用 Statistics Canada Open Licence（须注明来源；不得暗示 Statistics Canada 认可）：Source: Statistics Canada, Table 18-10-0004-01 and Table 14-10-0287-01. Reproduced and distributed on an \"as is\" basis with the permission of Statistics Canada. 不构成投资建议。许可：licenses/statcan/LICENSE.md";
 const CAPABILITIES = ["macro"];
 const ENDPOINT = "https://www150.statcan.gc.ca/t1/wds/rest/getDataFromVectorsAndLatestNPeriods";
 const DEFAULT_TIMEOUT_MS = 20000;

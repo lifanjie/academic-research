@@ -83,7 +83,7 @@
 
 - 本项目只接受 `synthetic` 或 `open-licensed`，且**必须有 `licenses/<source-id>/` 下的许可原文**（见 `licenses/README.md`）。
 - **代码许可 ≠ 数据许可**：Apache-2.0 / MIT 覆盖的是库代码，不覆盖其抓取的底层数据。上表所有候选的 `data_terms_status` 均为**未核对**。
-- 上述候选在取得可核对许可原文、并由用户确认覆盖本项目用途（仅本人非商业学术研究、本地缓存/归档、不再分发）之前，**一律保持 `enabled=false`、`authorization=null`，不得抓取或入库**。
+- 上述候选在取得可核对许可原文、并由用户确认覆盖本项目用途之前，**一律保持 `enabled=false`、`authorization=null`，不得抓取或入库**。
 - 不得抓取未授权站点、不得绕过访问控制或限流。
 
 ## 6. 建议的下一步（按投入产出比排序）

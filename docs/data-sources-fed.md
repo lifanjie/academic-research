@@ -10,7 +10,7 @@
   - 除非另有说明，Board 网站信息属于 **public domain**，可复制、分发而无需许可；请注明来源；
   - 非 Board 的图片/图形/材料可能受版权或商标保护；本项目不使用；
   - 数据按 as-is 提供；Board 不保证准确性/完整性；不得暗示 Board 认可。
-- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合；本项目仅用于本人非商业学术研究、本地缓存/归档，不公开、不再分发。
+- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合
 - 署名：`Board of Governors of the Federal Reserve System`。
 - 许可记录：[licenses/fed/LICENSE.md](../licenses/fed/LICENSE.md)
 

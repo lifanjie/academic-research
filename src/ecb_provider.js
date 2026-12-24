@@ -4,7 +4,7 @@
  * ECB Data Portal Provider（macro）。
  *
  * 许可：licenses/ecb/LICENSE.md（ESCB statistics 免费复用，须注明来源且不得修改；
- * 第三方数据不适用）。项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发。
+ * 第三方数据不适用）。
  *
  * 使用 ECB Data Portal SDMX API 的 EXR 月度汇率数据（reference exchange rate）。
  */
@@ -12,7 +12,7 @@
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/ecb/LICENSE.md";
-const DISCLAIMER = "ECB/ESCB 统计数据免费复用，须注明来源且不得修改统计内容；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/ecb/LICENSE.md";
+const DISCLAIMER = "ECB/ESCB 统计数据免费复用，须注明来源且不得修改统计内容；不构成投资建议。许可：licenses/ecb/LICENSE.md";
 const ATTRIBUTION = "European Central Bank (ECB), EXR";
 const CAPABILITIES = ["macro"];
 const SERIES = [

@@ -4,7 +4,7 @@
 
 ## 1. 来源与许可
 
-- BaoStock 官方免费 API（`licenses/baostock/TERMS.md`；仅本人非商业学术研究、本地缓存/归档、不再分发）；Provider `authorization=open-licensed`、`authorizationRef=licenses/baostock/TERMS.md`。不新增外部依赖/来源条目（baostock 已启用，enabled 仍 28）。
+- BaoStock 官方免费 API（`licenses/baostock/TERMS.md`）；Provider `authorization=open-licensed`、`authorizationRef=licenses/baostock/TERMS.md`。不新增外部依赖/来源条目（baostock 已启用，enabled 仍 28）。
 - 新 action：`scripts/baostock_bridge.py` 增加白名单 `stock_industry`（9→**10** 个 action）与 `_stock_industry(params)`：校验 `CODE_RE`（形如 `sh.600519`）→ `_quiet(bs.query_stock_industry, code=code)` → `_check(rs, "query_stock_industry")` → fields/rows 输出；dispatch 加分支 `elif action == "stock_industry": fields, rows = _stock_industry(params)`；docstring 更新。
 - 实测（2026-12-17）：`bs.query_stock_industry(code="sh.600519")` → 字段 `['updateDate','code','code_name','industry','industryClassification']`；行 `['2026-12-14','sh.600519','贵州茅台','C15酒、饮料和精制茶制造业','证监会行业分类']`；`sz.000001` → `['2026-12-14','sz.000001','平安银行','J66货币金融服务','证监会行业分类']`。主通道 `fetch companyProfile --sources akshare --params '{"code":"sh600519"}'` → `industry=酒、饮料和精制茶制造业, market=上交所, short_name=贵州茅台, company_name=贵州茅台酒股份有限公司`；去掉 BaoStock 前缀 `C15` 后与主通道 industry 名称一致。
 

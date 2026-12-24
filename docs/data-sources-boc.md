@@ -13,7 +13,7 @@
   - Bank of Canada 网站内容可自由使用、复制、分发，须注明来源 `Bank of Canada` 并说明是否修改；
   - Valet API 无需注册或访问密钥；
   - 数据按 as-is 提供；使用须遵守 Bank of Canada Terms of Use / Disclosures / Disclaimers。
-- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合；本项目仅用于本人非商业学术研究、本地缓存/归档，不公开、不再分发。
+- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合
 - 署名：`Bank of Canada`。
 - 许可记录：[licenses/boc/LICENSE.md](../licenses/boc/LICENSE.md)
 

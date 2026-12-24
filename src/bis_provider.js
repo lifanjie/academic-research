@@ -4,16 +4,14 @@
  * BIS Statistics Provider（macro）。
  *
  * 许可：licenses/bis/LICENSE.md（BIS statistics use unrestricted，须注明 BIS 来源、
- * 不得误导、商业使用另有条件；API 按 as-is 提供）。项目使用范围：本人非商业学术研究、
- * 本地缓存/归档、不公开不再分发。
- *
+ * 不得误导、商业使用另有条件；API 按 as-is 提供）。 *
  * 使用 BIS SDMX API v2 的 WS_XRU（Exchange rates against USD）月度序列。
  */
 
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/bis/LICENSE.md";
-const DISCLAIMER = "BIS 统计数据使用须注明 BIS 来源、不得误导；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/bis/LICENSE.md";
+const DISCLAIMER = "BIS 统计数据使用须注明 BIS 来源、不得误导；不构成投资建议。许可：licenses/bis/LICENSE.md";
 const ATTRIBUTION = "Bank for International Settlements (BIS)";
 const EXCHANGE_ATTRIBUTION = `${ATTRIBUTION}, WS_XRU`;
 const POLICY_ATTRIBUTION = `${ATTRIBUTION}, WS_CBPOL`;

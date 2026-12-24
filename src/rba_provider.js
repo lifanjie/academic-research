@@ -5,7 +5,7 @@
  *
  * 许可：licenses/rba/LICENSE.md（RBA 材料除 Excluded Material 外适用 CC BY 4.0；
  * Cash Rate 另受 RBA Copyright Notice 第 4 节特别条款约束，允许个人/商业使用并须署名，
- * 不得暗示 RBA 认可）。项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发。
+ * 不得暗示 RBA 认可）。
  *
  * 使用 RBA F1.1 表的 Cash Rate Target（月均）列，Series ID FIRMMCRT。
  */
@@ -13,7 +13,7 @@
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/rba/LICENSE.md";
-const DISCLAIMER = "RBA 数据适用其 Copyright and Disclaimer Notice（多数材料 CC BY 4.0；Cash Rate 另有特别条款）；须署名 Reserve Bank of Australia，不得暗示 RBA 认可；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/rba/LICENSE.md";
+const DISCLAIMER = "RBA 数据适用其 Copyright and Disclaimer Notice（多数材料 CC BY 4.0；Cash Rate 另有特别条款）；须署名 Reserve Bank of Australia，不得暗示 RBA 认可；不构成投资建议。许可：licenses/rba/LICENSE.md";
 const ATTRIBUTION = "Reserve Bank of Australia";
 const CAPABILITIES = ["macro"];
 const BASE_URL = "https://www.rba.gov.au/statistics/tables/csv/f1.1-data.csv";

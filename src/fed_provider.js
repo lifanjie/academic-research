@@ -4,8 +4,7 @@
  * Federal Reserve Board H.15 Provider（macro）。
  *
  * 许可：licenses/fed/LICENSE.md（Board 网站信息除另有说明外为 public domain，可复制/分发，
- * 须注明来源；不暗示 Board 认可）。项目使用范围：本人非商业学术研究、本地缓存/归档、
- * 不公开不再分发。
+ * 须注明来源；不暗示 Board 认可）。
  *
  * 使用 H.15 Selected Interest Rates 月度平均值，Series ID RIFSPFF_N.M
  * （Federal funds effective rate），通过 Data Download Program package CSV 读取。
@@ -14,7 +13,7 @@
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/fed/LICENSE.md";
-const DISCLAIMER = "Federal Reserve Board 网站信息除另有说明外为 public domain，可复制/分发并请注明来源；不暗示 Board 认可；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/fed/LICENSE.md";
+const DISCLAIMER = "Federal Reserve Board 网站信息除另有说明外为 public domain，可复制/分发并请注明来源；不暗示 Board 认可；不构成投资建议。许可：licenses/fed/LICENSE.md";
 const ATTRIBUTION = "Board of Governors of the Federal Reserve System";
 const CAPABILITIES = ["macro"];
 const PACKAGE_URL = "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=d7e27b7b09a3a7feae95b9c61781fcd8&lastobs=60&filetype=csv&label=include&layout=seriescolumn&type=package";

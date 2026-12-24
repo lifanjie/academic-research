@@ -34,7 +34,7 @@ total=15  multi_source=9  consistent=8  inconsistent=1  no_overlap=0  failed=0  
 | `fundFlow` 等 | `akshare` 单源 | 单源 | 策略候选含 efinance/adata 等（未启用） | healthcheck：single_source | 暂无同许可/独立可用备用源 |
 | `macro`（14 个真实源） | World Bank、BIS、ECB、Eurostat、OECD、Bank of England、U.S. Treasury、Bank of Canada、RBA、SNB、BOJ、Fed、Norges Bank、akshare | **逐指标等价交叉校验**（bis、boe、ecb、boc、norges、boj、snb、akshare 8 源；不配置 order，不做自动切换） | 8 组 equivalents：`fx_usd_nok_monthly_avg`、`fx_usd_jpy_monthly_avg`、`fx_eur_usd_monthly_avg`、`policy_gb_bank_rate_month_end`、`policy_ea_deposit_facility_rate_month_end`、`policy_ca_target_overnight_rate_month_end`、`policy_ch_snb_policy_rate_month_end`、`policy_cn_lpr_1y_month_end`；组级 rel_tol 1e-5 ~ 5e-4（见 source-resilience.md §11、§15、§16） | consistent：overlap 82 / matched 82 / compared 328 / agreed 328 / discrepancies 0；only_in_source bis 110、snb 37、akshare 26 | 其他 6 个源（World Bank/Eurostat/OECD/Treasury/RBA/Fed）指标无等价对照，不参与；akshare 以 `lpr_1y`（月末值）参与 CN LPR 组；`_avg` 口径由 BIS Provider 独立 indicator 提供；BIS/ECB 为逐序列串行请求（避免并发超时/断连） |
 
-所有 `*_cninfo` / `*_sina` / `*_csindex` / `*_news_ths` 备用频道与 `akshare` 共用 `licenses/akshare/LICENSE.md` 与同一用户确认范围（仅本人非商业学术研究、本地缓存/归档、不公开不再分发），**均不新增外部数据许可**。
+所有 `*_cninfo` / `*_sina` / `*_csindex` / `*_news_ths` 备用频道与 `akshare` 共用 `licenses/akshare/LICENSE.md` 与同一用户确认范围，**均不新增外部数据许可**。
 
 ## 3. 公开源调研与启用清单
 
@@ -77,7 +77,7 @@ node tools/academic_data_ops.js aggregate quote --failover --data-dir "$env:TEMP
 ## 6. 用户决策（2026-12-17）与后续动作
 > 详细记录见 [decisions-20261217.md](decisions-20261217.md)。
 1. **BaoStock**：已按官方免费 API 说明与用户确认启用（`open-licensed`，`licenses/baostock/TERMS.md`），当前实现 `quote`/`kline`/`tradeCalendar`；其余候选能力（finance/sector/indexMembership 等）待后续实现与验证。咨询草稿保留，不再以取得书面许可作为普通查询/本地留存的前提。
-2. **候选独立库**：用户允许接入（本地缓存/归档、仅限非商业研究）。项目仍要求逐个保存许可原文、登记 `authorization_ref`、完成小流量真实核对与测试后才启用。2026-12-17 环境内探测：`efinance`（MIT，已安装）访问 `push2his.eastmoney.com` 被远端断开（ConnectionError）；`adata`（Apache，已安装）`get_market` 返回空/None（其行情源同为东财 push2his 类端点）；`mootdx`（MIT）通达信服务器不可达（已卸载并恢复 httpx 0.29.0）→ 这几个候选**当前环境无法完成实时核对，暂不启用**；待网络可用或换环境后继续复核（优先 efinance/adata 或 easyquotation 的新浪/腾讯源）。
+2. **候选独立库**：用户允许接入（本地缓存/归档）。项目仍要求逐个保存许可原文、登记 `authorization_ref`、完成小流量真实核对与测试后才启用。2026-12-17 环境内探测：`efinance`（MIT，已安装）访问 `push2his.eastmoney.com` 被远端断开（ConnectionError）；`adata`（Apache，已安装）`get_market` 返回空/None（其行情源同为东财 push2his 类端点）；`mootdx`（MIT）通达信服务器不可达（已卸载并恢复 httpx 0.29.0）→ 这几个候选**当前环境无法完成实时核对，暂不启用**；待网络可用或换环境后继续复核（优先 efinance/adata 或 easyquotation 的新浪/腾讯源）。
 3. **指数成分口径**：研究用成分统一以官方 `indexMembership`（中证官网 `index_stock_cons_csindex`，已归档 300 条 2026-12-16 名单）为准；`indexConstituent`（新浪，含行情快照）仅作参考/快照用途、不再作为成员权威；第 61 轮起 `fields.indexConstituent=["index_code","code"]`（只比较成员身份字段，3 源 akshare/akshare_csindex/baostock 各 300 行，overlap 300、compared 600、discrepancies 0、consistent）；name 仅展示且受 XD/XR/DR 前缀与截断（akshare `XD中航机` vs 官方 `中航机载`）、全半角（`京东方Ａ` vs `京东方A`）、空格（`新 和 成` vs `新和成`）影响，不参与交叉校验；需要权重/成分用 `indexWeights`/`indexMembership`，需要快照用 `indexConstituent`。
 4. **可选工程项（未变）**：`macro` 官方源指标等价映射；定时巡检（第 24 轮已把 `healthcheck`/`--failover` 接入后台 8766 并提供健康巡检快照，尚未做定时任务）。
 

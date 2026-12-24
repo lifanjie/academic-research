@@ -1,13 +1,13 @@
 "use strict";
 
 /**
- * AKShare Provider（优先数据源；仅本人非商业学术研究使用，不公开/不再分发）。
+ * AKShare Provider（优先数据源）。
  *
  * 通过本机 Python + akshare 的受控 bridge 调用：
  * - quote: stock_zh_a_hist_tx（腾讯源，未复权；limit 默认 5）
  * - kline: stock_zh_a_hist_tx（腾讯源，qfq；period=day/week/month，count 默认 5）
  *
- * 许可与数据声明：licenses/akshare/LICENSE.md（MIT 代码 + 仅学术研究、不可商用声明）。
+ * 许可与数据声明：licenses/akshare/LICENSE.md（MIT 代码许可；数据条款见许可文件）。
  * 不包含 API Key/Token；所有调用遵守底层来源限流，不绕过验证码/访问控制。
  */
 
@@ -18,7 +18,7 @@ const {
 } = require("./technical_calc");
 
 const LICENSE_REF = "licenses/akshare/LICENSE.md";
-const DISCLAIMER = "AKShare 数据仅用于本人非商业学术研究，不构成投资建议；不得公开或再分发。许可与数据声明：licenses/akshare/LICENSE.md";
+const DISCLAIMER = "AKShare 数据来源；仅为学术研究数据整理，不构成投资建议。许可与数据声明：licenses/akshare/LICENSE.md";
 const QUOTE_FIELDS = ["date", "open", "high", "low", "close", "volume", "amount", "turnover"];
 const KLINE_FIELDS = ["date", "open", "high", "low", "close", "volume", "amount", "turnover"];
 const FINANCE_FIELDS = ["report_period", "metric", "value", "unit"];
@@ -2343,7 +2343,7 @@ class AKShareProvider extends DataProvider {
       },
       meta: {
         data_status: "open-licensed",
-        disclaimer: DISCLAIMER + "；dabanLadder 为项目基于东财涨停池（AKShare stock_zt_pool_em，action limit_up_pool）派生的连板梯队：streak=连板数、board_name=所属行业、limit_days=「涨停统计」首个整数（区间涨停天数）；is_repack（是否反包）源端不提供为 null；口径与 ashareapi 连板梯队可能不同，仅用于学术研究",
+        disclaimer: DISCLAIMER + "；dabanLadder 为项目基于东财涨停池（AKShare stock_zt_pool_em，action limit_up_pool）派生的连板梯队：streak=连板数、board_name=所属行业、limit_days=「涨停统计」首个整数（区间涨停天数）；is_repack（是否反包）源端不提供为 null；口径与 ashareapi 连板梯队可能不同，仅为学术研究数据整理，不构成投资建议",
       },
     };
   }
@@ -2430,7 +2430,7 @@ class AKShareProvider extends DataProvider {
       },
       meta: {
         data_status: "open-licensed",
-        disclaimer: DISCLAIMER + "；dabanDaily 为项目基于东财涨停池/炸板池（AKShare stock_zt_pool_em / stock_zt_pool_zbgc_em，action limit_up_pool / broken_board_pool）派生的打板日报：limit_up_count=涨停池去重代码数、broken_count=炸板池去重代码数、break_rate=broken/(limit_up+broken)*100、seal_rate=limit_up/(limit_up+broken)*100、max_streak=最大连板数、lianban_count=连板数≥2 家数；promotion_rate（晋级率）源端未提供口径为 null；与 ashareapi 打板日报口径可能不同，仅用于学术研究",
+        disclaimer: DISCLAIMER + "；dabanDaily 为项目基于东财涨停池/炸板池（AKShare stock_zt_pool_em / stock_zt_pool_zbgc_em，action limit_up_pool / broken_board_pool）派生的打板日报：limit_up_count=涨停池去重代码数、broken_count=炸板池去重代码数、break_rate=broken/(limit_up+broken)*100、seal_rate=limit_up/(limit_up+broken)*100、max_streak=最大连板数、lianban_count=连板数≥2 家数；promotion_rate（晋级率）源端未提供口径为 null；与 ashareapi 打板日报口径可能不同，仅为学术研究数据整理，不构成投资建议",
       },
     };
   }

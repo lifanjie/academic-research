@@ -10,7 +10,7 @@
   - U.S. Department of the Treasury, Bureau of the Fiscal Service 提供开放数据；
   - 数据可复制、适配、再分发及用于非商业或商业用途；API 无需账号/token；
   - 数据按 as-is 提供；使用时应标注来源。
-- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合；本项目仅用于本人非商业学术研究、本地缓存/归档，不公开、不再分发。
+- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合
 - 署名：`U.S. Department of the Treasury, Bureau of the Fiscal Service (Fiscal Data)`。
 - 许可记录：[licenses/treasury/LICENSE.md](../licenses/treasury/LICENSE.md)
 

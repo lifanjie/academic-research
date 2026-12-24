@@ -4,7 +4,7 @@
  * OECD Provider（macro）。
  *
  * 许可：licenses/oecd/LICENSE.md（OECD Terms & Conditions；特定数据集/第三方可能另有
- * 限制；使用须按数据引用格式署名）。项目使用范围：本人非商业学术研究、本地缓存/归档、不公开不再分发。
+ * 限制；使用须按数据引用格式署名）。
  *
  * 使用 OECD SDMX API 的 Composite leading indicators（CLI）月度数据。
  */
@@ -12,7 +12,7 @@
 const { DataProvider, ProviderError } = require("./provider");
 
 const LICENSE_REF = "licenses/oecd/LICENSE.md";
-const DISCLAIMER = "OECD 数据按 OECD Terms & Conditions 使用（特定数据集或第三方可能另有附加限制）；须按引用格式署名 OECD；仅用于本人非商业学术研究、本地缓存/归档，不公开不再分发；不构成投资建议。许可：licenses/oecd/LICENSE.md";
+const DISCLAIMER = "OECD 数据按 OECD Terms & Conditions 使用（特定数据集或第三方可能另有附加限制）；须按引用格式署名 OECD；不构成投资建议。许可：licenses/oecd/LICENSE.md";
 const ATTRIBUTION = "OECD";
 const CAPABILITIES = ["macro"];
 const AREAS = [

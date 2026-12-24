@@ -5,7 +5,7 @@
 ## 1. 来源与许可
 
 - 通道：BaoStock `query_forecast_report(code, start_date, end_date)`（业绩预告）；经 `scripts/baostock_bridge.py` 新增白名单 action `forecast_report`（7→**8** 个 action；`_forecast_report(params)`：校验 `CODE_RE` 形如 `sh.600519`、`_validate_range` YYYY-MM-DD 且 start≤end、`_quiet(bs.query_forecast_report, code, start_date=..., end_date=...)`、`_check`、按 fields/rows 输出）与既有 `src/baostock_bridge.js`（串行队列、默认最小间隔 1000ms、每日预算默认 40000 次（官方上限 50000）、黑名单 fail-closed、不重试不换 IP）。
-- 许可：`licenses/baostock/TERMS.md`（仅本人非商业学术研究、本地缓存/归档、不再分发）；Provider `authorization=open-licensed`、`authorizationRef=licenses/baostock/TERMS.md`。
+- 许可：`licenses/baostock/TERMS.md`；Provider `authorization=open-licensed`、`authorizationRef=licenses/baostock/TERMS.md`。
 - 实测（2026-12-17）：`bs.query_forecast_report("sh.688827", start_date="2026-09-01", end_date="2026-12-17")` → 字段 `['code','profitForcastExpPubDate','profitForcastExpStatDate','profitForcastType','profitForcastAbstract','profitForcastChgPctUp','profitForcastChgPctDwn']`；行 `['sh.688827','2026-11-04','2026-09-30','预增','预计2026年1-9月归属于上市公司股东的净利润盈利:6,800万元至7,800万元,同比上年增长:37.65%至57.89%。','57.890000','37.650000']`。`sh.688033 *ST天宜` 2026-09-30 行：预增/减亏类型「减亏」，摘要「…亏损:22,000万元至28,000万元,同比上年增长:24.53%至40.7%…」，上限 40.70 / 下限 24.53。主通道同日 `stock_yjyg_em(date="20260930")` 对 sh688827 返回 3 个预测指标（归母净利润、扣非净利润、营业收入），其中归母净利润 `forecast_change_pct=47.77`、`forecast_type=预增`、`announcement_date=2026-11-04`——与 BaoStock 的 (57.89+37.65)/2=**47.77** 及类型/公告日期一致。
 
 ## 2. 行为与降级字段

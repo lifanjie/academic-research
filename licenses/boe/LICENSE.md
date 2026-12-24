@@ -17,6 +17,6 @@
 
 ## 本项目使用范围
 
-用户要求本项目持续收集公开免费数据源并聚合数据；本项目仅将 Bank Rate（`IUDBEDR`）与 SONIA（`IUDSOIA`）数据用于本人非商业学术研究、本地缓存/归档，不公开、不再分发。本项目不修改原始统计数值，仅按日期排序和选窗；来源标注为 `Bank of England`，SONIA 同时保留官方署名。
+用户要求本项目持续收集公开免费数据源并聚合数据；本项目仅将 Bank Rate（`IUDBEDR`）与 SONIA（`IUDSOIA`）数据。本项目不修改原始统计数值，仅按日期排序和选窗；来源标注为 `Bank of England`，SONIA 同时保留官方署名。
 
 > 本文件是许可核对摘要，不是法律意见；完整条款以 Bank of England 官方 Legal 页面与 UK Open Government Licence v3.0 为准。

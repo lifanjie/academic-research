@@ -4,7 +4,7 @@
  * EastmoneyFundFlowProvider — 东方财富 push2 批量资金流（fundFlowBatch，受控 action fund_flow_batch）。
  *
  * 授权依据：licenses/eastmoney-fundflow/USER-AUTHORIZATION.md（用户 2026-12-23 允许评估其他公开来源后采用
- *   DSH 原同源的东财 ulist.np 批量接口）。仅本人非商业学术研究、本地缓存、不公开不再分发。
+ *   DSH 原同源的东财 ulist.np 批量接口）。
  * 用法：按代码列表取 f62/f184/f66；单次最多 1800 个代码（实测 3 批×600 稳定），失败保持 null、不混用分档口径。
  */
 
@@ -12,7 +12,7 @@ const { DataProvider, ProviderError } = require("./provider");
 const { runAkshareBridge } = require("./akshare_bridge");
 
 const AUTH_REF = "licenses/eastmoney-fundflow/USER-AUTHORIZATION.md";
-const DISCLAIMER = "东方财富 push2 批量资金流 f62/f184/f66（用户 2026-12-23 允许评估后采用的受控桥接）；仅本人非商业学术研究、本地缓存、不公开不再分发；不同厂商分档口径不可直接横比，仅为学术研究数据整理，不构成投资建议。";
+const DISCLAIMER = "东方财富 push2 批量资金流 f62/f184/f66（用户 2026-12-23 允许评估后采用的受控桥接）；不同厂商分档口径不可直接横比，仅为学术研究数据整理，不构成投资建议。";
 const FIELDS = ["code", "name", "main_net", "main_pct", "super_large_net", "flow_source"];
 
 function num(value) {

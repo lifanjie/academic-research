@@ -7,7 +7,7 @@
 - API 基础：https://data.norges-bank.no/api/data
 - 许可：Norwegian Licence for Open Government Data (NLOD) 2.0；须注明来源。
 - 本次使用：EXR 汇率序列 `B.USD.NOK.SP`（USD/NOK 即期）、`B.EUR.NOK.SP`（EUR/NOK 即期）。
-- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合；本项目仅用于本人非商业学术研究、本地缓存/归档，不公开、不再分发。
+- 项目使用范围：用户 2026-12-16 要求收集公开免费数据源并聚合
 - 署名：`Norges Bank`。
 - 许可记录：[licenses/norges/LICENSE.md](../licenses/norges/LICENSE.md)
 
