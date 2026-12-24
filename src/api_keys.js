@@ -5,7 +5,7 @@
  *
  * 数据模型（logs/api_keys.json，version 2）：
  *   users: [{ id: "usr_...", name, note, created_at, revoked_at }]
- *   keys:  [{ id: "key_...", label, prefix, hash(sha256), user_id, created_at, last_used_at, use_count, revoked_at }]
+ *   keys:  [{ id: "key_...", label, prefix, hash(sha256), user_id, order_id, plan, created_at, last_used_at, use_count, revoked_at }]
  *
  * - 多用户：每个用户可分配多把 key；撤销用户会让其所有 key 立即失效；撤销单个 key 不影响同用户其它 key。
  * - 生成：afk_ + 24 字节随机数（base64url），明文只在生成响应里返回一次；
@@ -21,6 +21,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const net = require("net");
+const { getKeyPlan } = require("./key_plans.js");
 
 const KEY_PREFIX = "afk_";
 const RANDOM_BYTES = 24;
@@ -103,6 +104,12 @@ function publicItem(k, pending, uid, userName) {
     revoked_at: k.revoked_at || null,
     status: k.revoked_at ? "revoked" : "active",
     allowed_ips: Array.isArray(k.allowed_ips) ? k.allowed_ips.slice() : [],
+    plan: k.plan || "free",
+    quota_total: k.quota_total === null ? null : (Number.isFinite(k.quota_total) ? k.quota_total : null),
+    daily_limit: Number.isFinite(k.daily_limit) ? k.daily_limit : null,
+    rate_limit_per_minute: Number.isFinite(k.rate_limit_per_minute) ? k.rate_limit_per_minute : null,
+    expires_at: k.expires_at || null,
+    order_id: k.order_id || null,
   };
 }
 
@@ -178,6 +185,12 @@ class ApiKeyStore {
           use_count: Number.isFinite(k.use_count) ? k.use_count : 0,
           revoked_at: k.revoked_at || null,
           allowed_ips: normalizeAllowedIps(k.allowed_ips || []),
+          plan: typeof k.plan === "string" ? k.plan : "free",
+          quota_total: k.quota_total === null ? null : (Number.isFinite(k.quota_total) ? k.quota_total : null),
+          daily_limit: Number.isFinite(k.daily_limit) ? k.daily_limit : null,
+          rate_limit_per_minute: Number.isFinite(k.rate_limit_per_minute) ? k.rate_limit_per_minute : null,
+          expires_at: k.expires_at || null,
+          order_id: typeof k.order_id === "string" && k.order_id ? k.order_id : null,
         }));
     } catch (err) {
       // fail-closed：密钥文件损坏时不接受任何 key，管理操作显式报错，不静默重建文件。
@@ -393,7 +406,7 @@ class ApiKeyStore {
   /**
    * 生成 key。userId 省略/为空 → 归属「默认用户」（兼容旧调用）；指定 userId 必须是存在且未撤销的用户。
    */
-  create(rawLabel, userId, allowedIps) {
+  create(rawLabel, userId, allowedIps, options) {
     return this._withLock(() => {
       this._refresh(true);
       if (this.error) throw new Error(this.error);
@@ -406,6 +419,8 @@ class ApiKeyStore {
         else throw new Error(`指定的用户不存在：${uid}`);
       }
       if (user.revoked_at) throw new Error(`指定的用户已撤销：${user.name}`);
+      const opts = options && typeof options === "object" ? options : {};
+      const plan = getKeyPlan(opts.plan || "free");
       const active = this.keys.filter((k) => !k.revoked_at).length;
       if (active >= MAX_KEYS) throw new Error(`活动密钥数量已达上限（${MAX_KEYS}），请先撤销不再使用的密钥`);
       const raw = KEY_PREFIX + crypto.randomBytes(RANDOM_BYTES).toString("base64url");
@@ -420,6 +435,12 @@ class ApiKeyStore {
         use_count: 0,
         revoked_at: null,
         allowed_ips: normalizeAllowedIps(allowedIps),
+        plan: plan.id,
+        quota_total: opts.quota_total === undefined ? plan.quota_total : opts.quota_total,
+        daily_limit: opts.daily_limit === undefined ? plan.daily_limit : Number(opts.daily_limit),
+        rate_limit_per_minute: opts.rate_limit_per_minute === undefined ? plan.rate_limit_per_minute : Number(opts.rate_limit_per_minute),
+        expires_at: opts.expires_at || (plan.subscription_days ? new Date(Date.now() + plan.subscription_days * 86400000).toISOString() : null),
+        order_id: typeof opts.order_id === "string" && opts.order_id.trim() ? opts.order_id.trim() : null,
       };
       this.keys.push(record);
       this._writeFile();
@@ -463,6 +484,9 @@ class ApiKeyStore {
     const owner = this.users.find((u) => u.id === uid);
     if (owner && owner.revoked_at) return null; // 防御：用户已撤销则其 key 一律拒绝
     if (uid !== DEFAULT_USER_ID && !owner) return null;
+    if (matched.expires_at && Date.parse(matched.expires_at) <= Date.now()) return null;
+    const pendingCount = (this.pendingUsage.get(matched.id) || { count: 0 }).count;
+    if (matched.quota_total !== null && Number.isFinite(matched.quota_total) && (matched.use_count || 0) + pendingCount >= matched.quota_total) return null;
     const now = new Date().toISOString();
     const cur = this.pendingUsage.get(matched.id) || { count: 0, last: null };
     cur.count += 1;
@@ -475,6 +499,11 @@ class ApiKeyStore {
       user_name: owner ? owner.name : DEFAULT_USER_NAME,
       ip_allowed: !allowedIps.length || (typeof remoteIp === "string" && allowedIps.includes(remoteIp)),
       allowed_ips: allowedIps.slice(),
+      plan: matched.plan || "free",
+      quota_total: matched.quota_total,
+      daily_limit: matched.daily_limit,
+      rate_limit_per_minute: matched.rate_limit_per_minute,
+      expires_at: matched.expires_at || null,
     };
   }
 

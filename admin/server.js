@@ -3,8 +3,7 @@
 
 /**
  * academic-research 管理后台（Node 内置模块实现，零依赖）。
- * 功能：数据源/归档概览、合规 Provider 聚合（synthetic / 已启用 open-licensed）、本地归档浏览、聚合/管理日志。
- * 无会员管理功能。
+ * 功能：数据源/归档概览、合规 Provider 聚合（synthetic / 已启用 open-licensed）、本地归档浏览、聚合/管理日志、API Key 与订单管理。
  * 安全：强制密码（ACADEMIC_ADMIN_PASSWORD / ZHIDAAPI_ADMIN_PASSWORD / --password）、
  *       HttpOnly+SameSite=Strict 会话 Cookie、CSRF Token、登录限流、CSP。
  */
@@ -38,6 +37,7 @@ const { inspectSources } = require(path.join(ROOT, "src", "source_registry.js"))
 const { loadConfiguredProviders } = require(path.join(ROOT, "src", "provider_loader.js"));
 const { loadSourcePolicy } = require(path.join(ROOT, "src", "source_router.js"));
 const { ApiKeyStore } = require(path.join(ROOT, "src", "api_keys.js"));
+const { KeyBilling } = require(path.join(ROOT, "src", "key_billing.js"));
 const {
   runHealthCheck, runFailoverAggregate, writeHealthcheckSnapshot,
 } = require(path.join(ROOT, "tools", "academic_data_ops.js"));
@@ -60,6 +60,7 @@ const DOC_FILE_LIST = [
   { name: "mcp.md", title: "MCP 详细说明" },
   { name: "external-integration.md", title: "外部系统接入指南" },
   { name: "admin-access-keys.md", title: "8766 外部只读接口与 API Key" },
+  { name: "key-plans-and-billing.md", title: "API Key 套餐与支付发放" },
   { name: "concurrency-strategy.md", title: "历史 / 实时查询并发策略与本地下载" },
   { name: "capabilities.md", title: "数据能力参考（自动生成）" },
 ];
@@ -192,7 +193,7 @@ function errJson(res, status, code, message) {
 function keyStoreErr(res, err, fallback) {
   const msg = (err && err.message) || fallback || "密钥存储操作失败";
   if (/正被其他进程占用/.test(msg)) return errJson(res, 503, "API_KEY_STORE_BUSY", msg);
-  if (/不能为空|已存在|保留名称|上限|不存在|已撤销/.test(msg)) return errJson(res, 400, "INVALID_PARAM", msg);
+  if (/不能为空|已存在|绑定|未知套餐|不支持|不允许|保留名称|上限|不存在|已撤销/.test(msg)) return errJson(res, 400, "INVALID_PARAM", msg);
   return errJson(res, 500, "API_KEY_STORE_ERROR", msg);
 }
 
@@ -234,6 +235,23 @@ function readJson(req) {
       }
     });
     req.on("error", (e) => { if (!tooLarge) reject(e); });
+  });
+}
+
+// Payment signatures are calculated over the exact request bytes. Keep this
+// separate from readJson so ordinary admin handlers retain their current API.
+function readSignedJson(req) {
+  return new Promise((resolve, reject) => {
+    const ctype = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    let size = 0; const chunks = [];
+    req.on("data", (c) => { size += c.length; if (size > MAX_BODY) { reject(Object.assign(new Error("请求体过大"), { status: 413, code: "PAYLOAD_TOO_LARGE" })); req.destroy(); return; } chunks.push(c); });
+    req.on("end", () => {
+      if (ctype !== "application/json") return reject(Object.assign(new Error("Content-Type 须为 application/json"), { status: 415, code: "UNSUPPORTED_MEDIA_TYPE" }));
+      const raw = Buffer.concat(chunks).toString("utf8");
+      try { const data = JSON.parse(raw); if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error(); resolve({ data, raw }); }
+      catch (e) { reject(Object.assign(new Error("请求体不是合法 JSON 对象"), { status: 400, code: "BAD_REQUEST" })); }
+    });
+    req.on("error", reject);
   });
 }
 
@@ -447,6 +465,11 @@ function createAdminServer(opts) {
   const dataDir = path.resolve((opts && opts.dataDir) || DEFAULT_DATA_DIR);
   const keysFilePath = path.resolve((opts && opts.keysFile) || process.env.ACADEMIC_API_KEYS_FILE || process.env.ACADEMIC_ADMIN_KEYS_FILE || path.join(ROOT, "logs", "api_keys.json"));
   const apiKeys = new ApiKeyStore(keysFilePath);
+  const billing = new KeyBilling({
+    store: apiKeys,
+    filePath: (opts && opts.ordersFile) || process.env.ACADEMIC_KEY_ORDERS_FILE || path.join(path.dirname(keysFilePath), "key_orders.json"),
+    secret: (opts && opts.paymentWebhookSecret) || process.env.ACADEMIC_PAYMENT_WEBHOOK_SECRET || "",
+  });
   const callLogPath = resolveCallLogPath(
     opts && opts.callLogPath !== undefined
       ? opts.callLogPath
@@ -570,6 +593,22 @@ function createAdminServer(opts) {
         const cookie = `academic_admin=${s.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL_MS / 1000}${cookieSecure ? "; Secure" : ""}`;
         return json(res, 200, { ok: true, csrf_token: s.csrf }, { "Set-Cookie": cookie });
       }
+      // Payment providers call this endpoint after a successful payment. It is
+      // deliberately outside the admin session flow and requires HMAC SHA-256.
+      if (pathname === "/api/billing/webhook" && req.method === "POST") {
+        let signed;
+        try { signed = await readSignedJson(req); } catch (err) { return errJson(res, err.status || 400, err.code || "BAD_REQUEST", err.message || "请求体不合法"); }
+        const body = signed.data;
+        const signature = String(req.headers["x-payment-signature"] || req.headers["x-webhook-signature"] || "").replace(/^sha256=/i, "");
+        if (!billing.verify(body, signature, signed.raw)) return errJson(res, 401, "INVALID_WEBHOOK_SIGNATURE", "支付回调签名无效");
+        const paymentState = String(body.status || body.event || body.trade_status || "paid").toLowerCase();
+        if (!["paid", "success", "succeeded", "completed", "payment_succeeded", "trade_success"].includes(paymentState)) return errJson(res, 202, "PAYMENT_NOT_COMPLETED", "支付尚未完成");
+        try {
+          const issued = billing.issuePayment(body);
+          audit("apikey_payment_issue", `order=${issued.order_id} plan=${issued.plan} key_id=${issued.key_id}`);
+          return json(res, 200, { ok: true, order_id: issued.order_id, idempotent: !!issued.idempotent, key: issued.key || undefined, item: issued.item || undefined });
+        } catch (err) { return errJson(res, 400, "PAYMENT_ISSUE_FAILED", err.message); }
+      }
       // ---------- auth required ----------
       const sess = getSession(req);
       let apiKeyPrincipal = null;
@@ -606,6 +645,76 @@ function createAdminServer(opts) {
         } catch (err) {
           return keyStoreErr(res, err, "读取用户列表失败");
         }
+      }
+      if (pathname === "/api/key-plans" && req.method === "GET") return json(res, 200, { ok: true, plans: billing.plans() });
+      if (pathname === "/api/orders" && req.method === "POST") {
+        try {
+          const body = await readJson(req); const order = billing.createPending(body);
+          audit("order_create", `order=${order.order_id} plan=${order.plan} source=${order.source}`);
+          return json(res, 200, { ok: true, order });
+        } catch (err) { return keyStoreErr(res, err, "创建订单失败"); }
+      }
+      if (pathname === "/api/orders" && req.method === "GET") {
+        try {
+          const result = billing.queryOrders({
+            status: (parsed.searchParams.get("status") || "").trim(), order_id: (parsed.searchParams.get("order_id") || "").trim(),
+            plan: (parsed.searchParams.get("plan") || "").trim(), source: (parsed.searchParams.get("source") || "").trim(),
+            contact: (parsed.searchParams.get("contact") || "").trim(), q: (parsed.searchParams.get("q") || "").trim(),
+            since: (parsed.searchParams.get("since") || "").trim(), until: (parsed.searchParams.get("until") || "").trim(),
+            limit: Number(parsed.searchParams.get("limit")), offset: Number(parsed.searchParams.get("offset")),
+          });
+          return json(res, 200, { ok: true, ...result });
+        } catch (err) { return keyStoreErr(res, err, "读取订单失败"); }
+      }
+      if (pathname === "/api/orders/summary" && req.method === "GET") {
+        try { return json(res, 200, { ok: true, summary: billing.summary() }); }
+        catch (err) { return keyStoreErr(res, err, "读取订单汇总失败"); }
+      }
+      const orderMatch = /^\/api\/orders\/([^/]+)$/.exec(pathname);
+      if (orderMatch && req.method === "GET") {
+        try {
+          const order = billing.getOrder(decodeURIComponent(orderMatch[1]));
+          if (!order) return errJson(res, 404, "ORDER_NOT_FOUND", "订单不存在");
+          return json(res, 200, { ok: true, order });
+        } catch (err) { return keyStoreErr(res, err, "读取订单失败"); }
+      }
+      if (pathname === "/api/orders/revoke" && req.method === "POST") {
+        try {
+          const body = await readJson(req); const orderId = typeof body.order_id === "string" ? body.order_id.trim() : "";
+          if (!orderId) return errJson(res, 400, "INVALID_PARAM", "缺少 order_id");
+          const order = billing.revokeOrder(orderId);
+          if (!order) return errJson(res, 404, "ORDER_NOT_FOUND", "订单不存在");
+          audit("order_revoke", `order=${order.order_id} key_id=${order.key_id}`);
+          return json(res, 200, { ok: true, order });
+        } catch (err) { return keyStoreErr(res, err, "撤销订单 key 失败"); }
+      }
+      if (pathname === "/api/orders/refund" && req.method === "POST") {
+        try {
+          const body = await readJson(req); const orderId = typeof body.order_id === "string" ? body.order_id.trim() : "";
+          if (!orderId) return errJson(res, 400, "INVALID_PARAM", "缺少 order_id");
+          const order = billing.refundOrder(orderId);
+          if (!order) return errJson(res, 404, "ORDER_NOT_FOUND", "订单不存在");
+          audit("order_refund", `order=${order.order_id} key_id=${order.key_id}`);
+          return json(res, 200, { ok: true, order });
+        } catch (err) { return keyStoreErr(res, err, "退款并撤销 key 失败"); }
+      }
+      if (pathname === "/api/orders/status" && req.method === "POST") {
+        try {
+          const body = await readJson(req); const orderId = typeof body.order_id === "string" ? body.order_id.trim() : "";
+          if (!orderId || typeof body.status !== "string") return errJson(res, 400, "INVALID_PARAM", "需要 order_id 与 status");
+          const order = billing.setStatus(orderId, body.status);
+          if (!order) return errJson(res, 404, "ORDER_NOT_FOUND", "订单不存在");
+          audit("order_status", `order=${order.order_id} status=${order.status}`);
+          return json(res, 200, { ok: true, order });
+        } catch (err) { return keyStoreErr(res, err, "更新订单状态失败"); }
+      }
+      if (pathname === "/api/keys/issue" && req.method === "POST") {
+        try {
+          const body = await readJson(req);
+          const created = billing.issueManual(body);
+          audit("apikey_manual_issue", `id=${created.item.id} plan=${created.item.plan} user=${created.item.user_id}`);
+          return json(res, 200, { ok: true, order_id: created.order_id, key: created.key, item: created.item, note: "请立即保存此 key，关闭后将不再显示明文。" });
+        } catch (err) { return keyStoreErr(res, err, "手动发放密钥失败"); }
       }
       if (pathname === "/api/users" && req.method === "POST") {
         let body;
@@ -658,10 +767,9 @@ function createAdminServer(opts) {
       if (pathname === "/api/keys" && req.method === "POST") {
         try {
           const body = await readJson(req);
-          const userId = typeof body.user_id === "string" ? body.user_id : "";
-          const created = apiKeys.create(body.label, userId, body.allowed_ips);
-          audit("apikey_create", `id=${created.item.id} user=${created.item.user_name}(${created.item.user_id}) label=${created.item.label} prefix=${created.item.prefix}`);
-          return json(res, 200, { ok: true, key: created.key, item: created.item, note: "请立即保存此 key，关闭后将不再显示明文。" });
+          const created = billing.issueManual(body);
+          audit("apikey_create", `id=${created.item.id} order=${created.order_id} user=${created.item.user_name}(${created.item.user_id}) label=${created.item.label} prefix=${created.item.prefix}`);
+          return json(res, 200, { ok: true, order_id: created.order_id, key: created.key, item: created.item, note: "请立即保存此 key，关闭后将不再显示明文。" });
         } catch (err) {
           if (err && err.status && err.code) return errJson(res, err.status, err.code, err.message);
           return keyStoreErr(res, err, "生成密钥失败");

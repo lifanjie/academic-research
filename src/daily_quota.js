@@ -24,8 +24,9 @@ class DailyQuota {
       this.offset = Buffer.byteLength(raw);
     } catch (err) { if (err.code !== "ENOENT") throw err; }
   }
-  check(key) {
-    if (this.limit <= 0) return { allowed: true, limited: false };
+  check(key, limitOverride) {
+    const effectiveLimit = Number.isInteger(limitOverride) ? Math.max(0, limitOverride) : this.limit;
+    if (effectiveLimit <= 0) return { allowed: true, limited: false, limit: effectiveLimit };
     this._load();
     this._sync();
     const now = this.now();
@@ -34,13 +35,13 @@ class DailyQuota {
     const mapKey = `${day}|${id}`;
     const used = this.counts.get(mapKey) || 0;
     const resetAt = Date.parse(`${day}T23:59:59.999Z`) + 1;
-    if (used >= this.limit) return { allowed: false, limited: true, limit: this.limit, used, remaining: 0, resetAt };
+    if (used >= effectiveLimit) return { allowed: false, limited: true, limit: effectiveLimit, used, remaining: 0, resetAt };
     this.counts.set(mapKey, used + 1);
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
     const line = `${JSON.stringify({ day, key: id, at: new Date(now).toISOString() })}\n`;
     fs.appendFileSync(this.filePath, line, { encoding: "utf8", mode: 0o600 });
     this.offset += Buffer.byteLength(line);
-    return { allowed: true, limited: true, limit: this.limit, used: used + 1, remaining: this.limit - used - 1, resetAt };
+    return { allowed: true, limited: true, limit: effectiveLimit, used: used + 1, remaining: effectiveLimit - used - 1, resetAt };
   }
 
   _sync() {

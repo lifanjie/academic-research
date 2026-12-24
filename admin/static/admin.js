@@ -7,7 +7,7 @@
   var docsCache = null;
   var docsState = { tab: "http" };
   var currentTab = "overview";
-  var TAB_NAMES = ["overview", "catalog", "archive", "quality", "docs", "sources", "logs"];
+  var TAB_NAMES = ["overview", "catalog", "archive", "quality", "docs", "billing", "sources", "logs"];
   var archiveState = { capability: "", source: "", status: "", q: "", offset: 0, limit: 50, total: 0 };
   // 反向代理前缀（如 /academic-admin）：由脚本自身 URL 推导（/admin.js → ""；/academic-admin/admin.js → "/academic-admin"）。
   var API_BASE = (function () {
@@ -207,7 +207,8 @@
     else if (name === "catalog") fetchCatalog(true).catch(toastError);
     else if (name === "archive") fetchCatalog(false).then(loadArchive).catch(toastError);
     else if (name === "quality") fetchCatalog(false).then(loadQuality).catch(toastError);
-    else if (name === "docs") { loadDocumentation(false); loadKeys(); }
+    else if (name === "docs") loadDocumentation(false);
+    else if (name === "billing") loadKeys();
     else if (name === "sources") fetchCatalog(false).then(loadSources).catch(toastError);
     else if (name === "logs") loadLogs();
   }
@@ -1117,17 +1118,47 @@
     btn.addEventListener("click", function () { setDocTab(btn.dataset.docTab); });
   });
   $("refresh-docs").addEventListener("click", function () { docsCache = null; loadDocumentation(true); });
+  $("jump-key-management").addEventListener("click", function () { setTab("billing", true); });
 
   // ---------------- 统一 API Key 与多用户管理（8766 只读接口 + 8787 数据 API） ----------------
 
   var keyUsers = [];
+  var KEY_PLAN_LABELS = { free: "免费版", trial: "体验版", standard: "标准版", professional: "专业版", institution: "机构版" };
 
   function loadKeys() {
-    return Promise.all([api("/api/keys"), api("/api/users")]).then(function (res) {
+    return Promise.all([api("/api/keys"), api("/api/users"), api("/api/orders"), api("/api/orders/summary")]).then(function (res) {
       renderUsers(res[1].items || []);
       renderKeys(res[0].items || []);
+      renderOrders(res[2].items || [], res[3].summary || {});
       return res;
     }).catch(function (err) { toastError(err); });
+  }
+
+  function renderOrders(items, summary) {
+    var tbody = $("orders-body");
+    tbody.replaceChildren();
+    if (!items.length) {
+      tbody.appendChild(h("tr", null, h("td", { colspan: "9", text: "尚无订单" })));
+    } else {
+      items.forEach(function (o) {
+        var revoked = o.status === "revoked";
+        var action = revoked ? h("span", { class: "muted", text: "-" }) : h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "撤销 Key" });
+        if (!revoked) action.addEventListener("click", function () { revokeOrder(o.order_id, action); });
+        tbody.appendChild(h("tr", null,
+          h("td", null, h("code", { text: o.order_id || "-" })),
+          h("td", { text: o.source === "payment" ? "支付回调" : "手动" }),
+          h("td", { text: KEY_PLAN_LABELS[o.plan] || o.plan || "-" }),
+          h("td", { text: o.amount_cents == null ? "-" : "¥" + (Number(o.amount_cents) / 100).toFixed(2) }),
+          h("td", null, h("code", { text: (o.key && o.key.prefix || o.key_prefix || "-") + "…" })),
+          h("td", { text: o.issued_at || "-" }),
+          h("td", { text: String(o.key && o.key.use_count || 0) }),
+          h("td", null, badge(o.status === "active" || o.status === "paid" ? "有效" : o.status, revoked ? "warn" : "ok")),
+          h("td", null, action)
+        ));
+      });
+    }
+    var cents = Number(summary && summary.revenue_cents) || 0;
+    $("orders-summary").textContent = "共 " + (summary && summary.total_orders != null ? summary.total_orders : items.length) + " 个订单，已发放 " + (summary && summary.issued_orders || 0) + " 个，累计金额 ¥" + (cents / 100).toFixed(2) + "。订单号与发放的 key 一一关联。";
   }
 
   function renderUsers(users) {
@@ -1171,7 +1202,7 @@
     var tbody = $("keys-body");
     tbody.replaceChildren();
     if (!items.length) {
-      tbody.appendChild(h("tr", null, h("td", { colspan: "8", text: "尚未生成访问密钥" })));
+      tbody.appendChild(h("tr", null, h("td", { colspan: "9", text: "尚未生成访问密钥" })));
     } else {
       items.forEach(function (k) {
         var revoked = Boolean(k.revoked_at);
@@ -1181,6 +1212,7 @@
         if (!revoked) action.addEventListener("click", function () { revokeKey(k.id, k.label, action); });
         tbody.appendChild(h("tr", null,
           h("td", { text: k.user_name || "默认用户" }),
+          h("td", { text: KEY_PLAN_LABELS[k.plan] || k.plan || "免费版" }),
           h("td", { text: k.label || "-" }),
           h("td", null, h("code", { text: (k.prefix || "-") + "…" })),
           h("td", { text: k.created_at || "-" }),
@@ -1192,7 +1224,7 @@
       });
     }
     var active = items.filter(function (k) { return !k.revoked_at; }).length;
-    $("keys-summary").textContent = "共 " + items.length + " 个密钥（有效 " + active + " 个）。服务端仅保存哈希；明文只在生成时显示一次。";
+    $("keys-summary").textContent = "共 " + items.length + " 个密钥（有效 " + active + " 个）。套餐额度按总量、每日和每分钟限制执行。服务端仅保存哈希；明文只在生成时显示一次。";
   }
 
   function createUser() {
@@ -1229,18 +1261,21 @@
   function generateKey() {
     var label = $("key-label").value.trim();
     var userId = $("key-user").value;
+    var plan = $("key-plan").value || "free";
+    var orderId = $("key-order-id").value.trim();
     if (!userId) { toast("请先创建并选择一个有效用户", true); return; }
     var btn = $("generate-key");
     if (btn.disabled) return;
     btn.disabled = true;
     $("key-status").textContent = "生成中…";
-    api("/api/keys", { method: "POST", body: { label: label, user_id: userId } }).then(function (data) {
+    api("/api/keys", { method: "POST", body: { label: label, user_id: userId, plan: plan, order_id: orderId || undefined } }).then(function (data) {
       $("key-label").value = "";
+      $("key-order-id").value = "";
       $("key-status").textContent = "已生成，请立即复制保存";
       var box = $("key-new");
       box.hidden = false;
       box.replaceChildren(
-        h("strong", { text: "新 API Key（归属用户：" + (data.item.user_name || "-") + "；仅显示这一次）：" }),
+        h("strong", { text: "新 API Key（订单：" + (data.order_id || data.item.order_id || "-") + "；归属用户：" + (data.item.user_name || "-") + "；仅显示这一次）：" }),
         h("pre", { class: "doc-raw", text: data.key }),
         h("div", { class: "muted", text: "外部服务调用 8787 数据 API（/api/v1/* 与 POST /mcp；8787 默认要求 key）或 8766 只读接口时，在请求头携带：X-API-Key: <key> 或 Authorization: Bearer <key>" })
       );
@@ -1249,6 +1284,17 @@
       $("key-status").textContent = "";
       toastError(err);
     }).then(function () { btn.disabled = false; });
+  }
+
+  function revokeOrder(orderId, btn) {
+    if (btn) btn.disabled = true;
+    api("/api/orders/revoke", { method: "POST", body: { order_id: orderId } }).then(function () {
+      toast("已撤销订单对应的 key：" + orderId);
+      return loadKeys();
+    }).catch(function (err) {
+      if (btn) btn.disabled = false;
+      toastError(err);
+    });
   }
 
   function revokeKey(id, label, btn) {
@@ -1266,6 +1312,8 @@
   $("user-note").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); createUser(); } });
   $("generate-key").addEventListener("click", generateKey);
   $("key-label").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); generateKey(); } });
+  $("refresh-orders").addEventListener("click", loadKeys);
+  $("refresh-billing").addEventListener("click", loadKeys);
 
   // ---------------- 启动 ----------------
 

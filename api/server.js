@@ -392,6 +392,28 @@ function createDataApiServer(opts) {
     filePath: options.quotaFile || process.env.ACADEMIC_API_QUOTA_FILE || path.join(ROOT, "logs", "api_quota.jsonl"),
     limit: integerOption(options.dailyQuota === undefined ? process.env.ACADEMIC_API_DAILY_QUOTA : options.dailyQuota, 100000, 0),
   });
+  // Per-key tier limiter. The existing IP limiter remains the outer abuse
+  // guard, while this window enforces each plan's advertised RPM.
+  const keyRateWindows = new Map();
+  function checkKeyRate(principal) {
+    const limit = principal && Number.isInteger(principal.rate_limit_per_minute)
+      ? Math.max(0, principal.rate_limit_per_minute) : 0;
+    if (!limit) return { allowed: true, limited: false };
+    const now = Date.now();
+    const id = String(principal.id || "unknown");
+    const current = (keyRateWindows.get(id) || []).filter((t) => now - t < 60000);
+    if (current.length >= limit) {
+      const retryAfterMs = Math.max(1, 60000 - (now - current[0]));
+      keyRateWindows.set(id, current);
+      return { allowed: false, limited: true, limit, used: current.length, retryAfterMs };
+    }
+    current.push(now);
+    keyRateWindows.set(id, current);
+    if (keyRateWindows.size > 10000) {
+      for (const [key, values] of keyRateWindows) if (!values.length || now - values[values.length - 1] >= 60000) keyRateWindows.delete(key);
+    }
+    return { allowed: true, limited: true, limit, used: current.length, remaining: limit - current.length };
+  }
   const providerCacheDir = path.resolve(options.providerCacheDir || process.env.ACADEMIC_CACHE_DIR || path.join(ROOT, ".cache", "provider"));
   // 进程级 HTTP 观测计数（供 GET /api/v1/metrics 读取；每个 worker 独立计数，响应带 pid 便于区分）。
   const httpMetrics = {
@@ -512,7 +534,13 @@ function createDataApiServer(opts) {
   async function readAuthenticatedJson(req, res) {
     const principal = requireAuth(req, res);
     if (!principal) { httpMetrics.auth_failed += 1; return; }
-    const quota = dailyQuota.check(principal.id);
+    const keyRate = checkKeyRate(principal);
+    if (!keyRate.allowed) {
+      httpMetrics.rate_limited += 1;
+      writeError(res, 429, "KEY_RATE_LIMITED", "已超过该 API Key 的每分钟调用额度", { limit: keyRate.limit, used: keyRate.used }, { "Retry-After": String(Math.max(1, Math.ceil(keyRate.retryAfterMs / 1000))) });
+      return;
+    }
+    const quota = dailyQuota.check(principal.id, Number.isInteger(principal.daily_limit) ? principal.daily_limit : undefined);
     if (!quota.allowed) {
       httpMetrics.quota_exceeded += 1;
       writeError(res, 429, "DAILY_QUOTA_EXCEEDED", "已超过每日调用额度", { limit: quota.limit, used: quota.used, reset_at: new Date(quota.resetAt).toISOString() }, { "Retry-After": String(Math.max(1, Math.ceil((quota.resetAt - Date.now()) / 1000))) });
@@ -714,6 +742,12 @@ function createDataApiServer(opts) {
     }
     const principal = requireAuth(req, res);
     if (!principal) { httpMetrics.auth_failed += 1; return; }
+    const keyRate = checkKeyRate(principal);
+    if (!keyRate.allowed) {
+      httpMetrics.rate_limited += 1;
+      writeError(res, 429, "KEY_RATE_LIMITED", "已超过该 API Key 的每分钟调用额度", { limit: keyRate.limit, used: keyRate.used }, { "Retry-After": String(Math.max(1, Math.ceil(keyRate.retryAfterMs / 1000))) });
+      return;
+    }
     if (pathname === "/api/v1/metrics") {
       logMeta.action = "GET /api/v1/metrics";
       const local = metricsPayload();
@@ -744,7 +778,7 @@ function createDataApiServer(opts) {
       writeJson(res, 200, payload);
       return;
     }
-    const quota = dailyQuota.check(principal.id);
+    const quota = dailyQuota.check(principal.id, Number.isInteger(principal.daily_limit) ? principal.daily_limit : undefined);
     if (!quota.allowed) {
       httpMetrics.quota_exceeded += 1;
       writeError(res, 429, "DAILY_QUOTA_EXCEEDED", "已超过每日调用额度", { limit: quota.limit, used: quota.used, reset_at: new Date(quota.resetAt).toISOString() }, { "Retry-After": String(Math.max(1, Math.ceil((quota.resetAt - Date.now()) / 1000))) });

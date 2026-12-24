@@ -31,6 +31,7 @@
         <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="archive">归档数据</button>
         <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="quality">数据质量</button>
         <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="docs">接口文档</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="billing">订单与 Key</button>
         <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="sources">数据源与聚合</button>
         <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="logs">日志</button>
       </nav>
@@ -181,6 +182,10 @@
           <button class="btn btn-ghost btn-sm" type="button" id="refresh-docs">刷新</button>
         </div>
         <div class="alert ok" id="docs-meta"></div>
+        <div class="toolbar">
+          <button class="btn btn-primary btn-sm" type="button" id="jump-key-management">打开 Key 与订单管理</button>
+          <span class="muted">可手动发放不同套餐的 key，并按订单号查询或撤销。</span>
+        </div>
         <div class="subtab-bar" role="tablist" aria-label="接口文档类型">
           <button class="subtab-btn active" type="button" role="tab" aria-selected="true" data-doc-tab="http" id="docs-tab-http">HTTP 接口</button>
           <button class="subtab-btn" type="button" role="tab" aria-selected="false" data-doc-tab="mcp" id="docs-tab-mcp">MCP 接口</button>
@@ -207,7 +212,21 @@
           <pre id="docs-mcp-raw" class="doc-raw">加载中…</pre>
         </div>
 
-        <h2>统一 API Key（多用户 · 8766 只读接口 + 8787 数据 API）</h2>
+        <h2>更多文档</h2>
+        <div id="docs-files" class="toolbar"></div>
+        <pre id="docs-other-raw" class="doc-raw" hidden></pre>
+        <p class="notice" id="docs-disclaimer"></p>
+      </section>
+
+      <section id="tab-billing" class="tab-panel" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>订单与 Key 发放</h1>
+            <p class="muted">独立的订单管理与 API Key 发放栏目。订单号会和发放的 key 自动关联。</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="refresh-billing">刷新</button>
+        </div>
+        <h2 id="key-management">统一 API Key（多用户 · 8766 只读接口 + 8787 数据 API）与订单管理</h2>
         <p class="notice">同一把 API Key 同时用于：① 8766 后台只读数据接口（<code>/api/archive</code>、<code>/api/archive/export</code>、<code>/api/catalog</code>、<code>/api/documentation</code>、<code>/api/docs/{name}</code>、<code>/api/healthcheck</code>）；② 8787 数据 API 的 REST（<code>/api/v1/*</code>）与 MCP Streamable HTTP（<code>POST /mcp</code>）——8787 启动时默认要求提供有效 key（<code>/api/v1/health</code>、<code>/api/v1/openapi.json</code> 公开；仅 <code>--no-require-key</code> 可关闭，供本地开发）。请求头二选一：<code>X-API-Key: &lt;key&gt;</code> 或 <code>Authorization: Bearer &lt;key&gt;</code>。聚合、巡检、密钥管理等管理/写入接口仍只允许管理员会话 + CSRF，不接受 API Key（API Key 在 8766 仅可访问只读数据面，8787 本身为只读数据 API）。明文 key 只在生成时显示一次，服务端仅保存 SHA-256 哈希；撤销后 8766 与 8787 均立即失效。</p>
         <p class="notice">多用户分配：先新建「用户」（调用方/团队主体），再为该用户生成任意多把 API Key（每把可单独备注与撤销）；撤销用户会同时撤销其名下全部有效 key。旧版未归属的 key 自动归入「默认用户」。</p>
         <h3>用户（调用方）</h3>
@@ -237,22 +256,41 @@
           <label>密钥用途备注
             <input id="key-label" type="text" maxlength="60" placeholder="例如：研究平台数据同步">
           </label>
+          <label>订单号（可选）
+            <input id="key-order-id" type="text" maxlength="100" placeholder="留空自动生成 MAN-...">
+          </label>
+          <label>套餐
+            <select id="key-plan">
+              <option value="free">免费版 · 2,000 次</option>
+              <option value="trial">体验版 · ¥9.9 / 1 万次</option>
+              <option value="standard">标准版 · ¥29.9 / 10 万次</option>
+              <option value="professional">专业版 · ¥99 / 50 万次</option>
+              <option value="institution">机构版 · ¥199 / 月</option>
+            </select>
+          </label>
           <button class="btn btn-primary btn-sm" type="button" id="generate-key">生成 API Key</button>
           <span id="key-status" class="muted"></span>
         </div>
         <div id="key-new" class="alert ok" hidden></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>用户</th><th>备注</th><th>前缀</th><th>创建时间</th><th>最近使用</th><th>调用次数</th><th>状态</th><th>操作</th></tr></thead>
+            <thead><tr><th>用户</th><th>套餐</th><th>备注</th><th>前缀</th><th>创建时间</th><th>最近使用</th><th>调用次数</th><th>状态</th><th>操作</th></tr></thead>
             <tbody id="keys-body"></tbody>
           </table>
         </div>
         <p class="notice" id="keys-summary"></p>
+        <h3>订单管理</h3>
+        <div class="toolbar">
+          <button class="btn btn-ghost btn-sm" type="button" id="refresh-orders">刷新订单</button>
+          <span id="orders-summary" class="muted"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>订单号</th><th>来源</th><th>套餐</th><th>金额</th><th>Key 前缀</th><th>发放时间</th><th>使用次数</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="orders-body"></tbody>
+          </table>
+        </div>
 
-        <h2>更多文档</h2>
-        <div id="docs-files" class="toolbar"></div>
-        <pre id="docs-other-raw" class="doc-raw" hidden></pre>
-        <p class="notice" id="docs-disclaimer"></p>
       </section>
 
       <section id="tab-sources" class="tab-panel" role="tabpanel" hidden>

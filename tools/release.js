@@ -12,7 +12,7 @@
  *
  * 子命令：
  *   node tools/release.js build [--out-dir releases] [--data-dir data] [--no-keys] [--allow-dirty]
- *       构建发布包：git 受控文件（当前 HEAD，要求工作区干净）+ data/ 归档全量 + logs/api_keys.json（哈希库，默认包含）
+ *       构建发布包：git 受控文件（当前 HEAD，要求工作区干净）+ data/ 归档全量 + logs/api_keys.json（哈希库）+ logs/key_orders.json（订单关联，默认包含）
  *       + deploy/ 文件；输出 releases/academic-research-<version>-<commit>-<ts>.tar.gz 与 .manifest.json（sha256）。
  *   node tools/release.js verify [bundle]
  *       校验发布包 sha256（对比 .manifest.json）与归档数据摘要。
@@ -51,6 +51,7 @@ const DEFAULTS = {
   outDir: path.join(ROOT, "releases"),
   dataDir: path.join(ROOT, "data"),
   keysFile: path.join(ROOT, "logs", "api_keys.json"),
+  ordersFile: path.join(ROOT, "logs", "key_orders.json"),
   port: 8787,
 };
 const SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"];
@@ -141,10 +142,15 @@ function buildRelease(opts) {
     fs.cpSync(dataDir, path.join(staging, "data"), { recursive: true });
     let keysIncluded = false;
     const keysFile = path.join(ROOT, "logs", "api_keys.json");
+    const ordersFile = path.join(ROOT, "logs", "key_orders.json");
     if (!opts.noKeys && fs.existsSync(keysFile)) {
       fs.mkdirSync(path.join(staging, "logs"), { recursive: true });
       fs.copyFileSync(keysFile, path.join(staging, "logs", "api_keys.json"));
       keysIncluded = true;
+    }
+    if (!opts.noKeys && fs.existsSync(ordersFile)) {
+      fs.mkdirSync(path.join(staging, "logs"), { recursive: true });
+      fs.copyFileSync(ordersFile, path.join(staging, "logs", "key_orders.json"));
     }
     for (const d of ["logs", ".cache/realtime", ".cache/provider", ".cache/readmodel"]) fs.mkdirSync(path.join(staging, d), { recursive: true });
     run("tar", ["-czf", bundlePath, "-C", staging, "."], { cwd: ROOT });
@@ -154,7 +160,8 @@ function buildRelease(opts) {
   const manifest = {
     bundle: bundleName, path: bundlePath, sha256: sha256File(bundlePath), bytes: fs.statSync(bundlePath).size,
     version: pkg.version, commit, created_at: new Date().toISOString(), data: dataSummary(dataDir),
-    keys_included: !opts.noKeys && fs.existsSync(DEFAULTS.keysFile), runtime: { node: process.version },
+    keys_included: !opts.noKeys && fs.existsSync(DEFAULTS.keysFile),
+    orders_included: !opts.noKeys && fs.existsSync(DEFAULTS.ordersFile), runtime: { node: process.version },
   };
   fs.writeFileSync(bundlePath + ".manifest.json", JSON.stringify(manifest, null, 2), "utf8");
   return manifest;
