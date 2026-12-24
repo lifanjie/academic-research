@@ -213,8 +213,10 @@ function beginStream(req, res, status, headers) {
       if (!buf.length) return;
       if (!out.write(buf)) {
         await new Promise((resolve, reject) => {
-          out.once("drain", resolve);
-          out.once("error", reject);
+          const onDrain = () => { out.removeListener("error", onError); resolve(); };
+          const onError = (err) => { out.removeListener("drain", onDrain); reject(err); };
+          out.once("drain", onDrain);
+          out.once("error", onError);
         });
       }
     },

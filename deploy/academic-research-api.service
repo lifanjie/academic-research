@@ -1,0 +1,19 @@
+[Unit]
+Description=Academic Research Data API (read-only HTTP/MCP; 4 workers)
+Documentation=file:///opt/academic-research/docs/production-deployment.md
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/academic-research
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=768
+ExecStart=/usr/local/bin/node api/server.js --require-key --port 8787 --workers 4 --rate-limit-per-minute 60000 --keys-file /opt/academic-research/logs/api_keys.json
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

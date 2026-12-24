@@ -22,7 +22,13 @@
     "cache:status": "node tools/cache_gc.js status",
     "readmodel:build": "node tools/read_model.js build",
     "readmodel:status": "node tools/read_model.js status",
-    "readmodel:verify": "node tools/read_model.js verify"
+    "readmodel:verify": "node tools/read_model.js verify",
+    "release:build": "node tools/release.js build",
+    "release:verify": "node tools/release.js verify",
+    "release:deploy": "node tools/release.js deploy",
+    "release:status": "node tools/release.js status",
+    "release:rollback": "node tools/release.js rollback",
+    "history:download-full": "node tools/download_full_history.js --out .cache/history-full --latest false --json"
   },
   "engines": {
     "node": ">=18"

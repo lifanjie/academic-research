@@ -11,6 +11,7 @@ logs/
 node_modules/
 .cache/
 *.log
+releases/
 vendor/a-stock-data/.venv/
 
 # Local research archive data and generated evidence reports

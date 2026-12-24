@@ -109,3 +109,12 @@
 - 改数据访问 API/MCP：编辑 `src/data_access.js` / `api/server.js` / `mcp/server.js` / `api/openapi.js`，
   更新 `docs/api/*.md`，运行 `npm run api:docs` 重新生成 `openapi.json` 与 `capabilities.md`，
   再跑 `npm test` 与 `npm run api:docs:check`。
+
+## 生产发布（阿里云，2026-12-24 更新）
+
+- **目标环境**：`root@47.116.72.228`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）；代码与数据目录 `/opt/academic-research`；systemd 单元 `academic-research-api.service`（`127.0.0.1:8787`，4 worker，`--require-key`，`--rate-limit-per-minute 60000`）；nginx 在 `https://lifanjie.cn/academic-api/` 反向代理到该回环端口（去掉 `/academic-api/` 前缀）。完整流程与核验清单见 [`docs/aliyun-production-release.md`](../../docs/aliyun-production-release.md)。
+- **发布工具**：`tools/release.js`（`build` 生成 `releases/*.tar.gz` + sha256 manifest，包含 git 跟踪文件、`data/` 归档全量与 `logs/api_keys.json` 哈希库；`deploy` 执行本地门禁 → scp → 远端 sha256 校验 → 备份 → 解压 → `npm ci --omit=dev` → `check` → 生产机重建并 verify DuckDB 读模型 → systemd/nginx → `deploy/prod_smoke.js`；`status` 只读复核；`rollback` 回滚到最近备份）。`releases/` 已在 `.gitignore` 中，发布包不入库。
+- **数据推送**：首次发布（生产无 `data/manifest.json`）随包解压本地 `data/`（9,907 条 / 100 能力 / 127 文件）；后续发布默认**保留**生产 `data/` 与 `logs/`，只有显式 `--sync-data` 才用本地归档覆盖（覆盖前自动备份 `/opt/academic-research-backup-<ts>`）。生产机 `.cache/readmodel` 必须重建（本地模型指纹含本机 inode/mtime，不可复制）。
+- **全量下载**：`tools/download_full_history.js`（默认 `--latest false`）通过只读 API 导出全部快照到本地镜像（`mirror_manifest.json` 逐文件 sha256；校验行数=归档总记录数），可对本地离线归档或 `--base` 远程 API 使用。
+- **Agent 更新**：`cordis.patch.yml` 的 persona 与固定动作已加入生产发布职责、发布命令、数据推送策略与安全约束（不在日志/终端打印 API Key 明文；`data/`、`logs/`、`releases/` 不入 git；生产 API 必须保持 `--require-key` 与回环监听）。已安装的 bundle 通过 junction 指向本目录，新会话会自动使用更新后的 persona。
+- **生产现状备注**：未部署 8766 管理后台与 Python `akshare`/`baostock`；实时上游端点需另行安装依赖后启用；历史归档查询、导出、批量、指标与 MCP HTTP 可用。生产 `logs/api_keys.json` 使用随包推送的哈希库（首次）并在后续发布默认保留；`deploy/prod_smoke.js` 用一次性临时 Key 验证并立即撤销。

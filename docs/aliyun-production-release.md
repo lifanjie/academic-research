@@ -1,0 +1,98 @@
+# 阿里云生产环境发布流程（academic-research）
+
+> 适用：把「数据聚焦」数据服务（HTTP REST + MCP Streamable HTTP，只读）发布到阿里云 ECS，并把本地 `data/` 归档随发布包推送过去，避免生产重新从上游下载。
+> 真实主机与路径以本文「环境事实」为准；任何变更后请更新本文与 `reports/evidence/deploy-*.json`。
+
+## 1. 环境事实（2026-12-24 实测）
+
+| 项 | 值 |
+|---|---|
+| 生产主机 | `47.116.72.228`（阿里云 ECS，Alibaba Cloud Linux 3，主机名 `iZuf6ev6e814cg6n9p9yncZ`） |
+| 登录方式 | 本地开发机 SSH 密钥（`ssh -o BatchMode=yes root@47.116.72.228`），不使用/不打印密码 |
+| 规格 | 2 核 / 约 7.5 GiB 可用内存 / 40 GiB 盘（约 26 GiB 空闲） |
+| 运行时 | Node v22.13.1（`/usr/local/bin/node`）、npm 10.9.2；Python 3.13.3（**未安装 akshare/baostock**，实时上游桥不可用；归档/读模型/指标不受影响） |
+| 已有服务 | `dashboard.service`（`/opt/dashboard`，127.0.0.1:8008）、`zhidaapi-site.service`（`/opt/zhidaapi`，127.0.0.1:8765）、nginx（80/443，`https://lifanjie.cn/`） |
+| 本项目目录 | `/opt/academic-research`（代码 + `data/` + `logs/` + `.cache/`；新增） |
+| systemd 单元 | `academic-research-api.service`（`deploy/academic-research-api.service`，`Restart=always`，`NODE_OPTIONS=--max-old-space-size=768`，4 worker，`--require-key`，仅监听回环 `127.0.0.1:8787`） |
+| 反向代理 | `/etc/nginx/conf.d/nginx-dashboard.conf` 内 `location /academic-api/ { proxy_pass http://127.0.0.1:8787/; ... }`（幂等添加；HTTPS `https://lifanjie.cn/academic-api/...`，去掉前缀转给 API） |
+| API 鉴权 | `--require-key`：除 `/api/v1/health`、`/api/v1/openapi.json` 外都需要 API Key（`X-API-Key` 或 `Authorization: Bearer`）；`/api/v1/metrics` 也需要 Key。生产使用 `logs/api_keys.json` 哈希库（首次部署随本地 `logs/api_keys.json` 推送，只含哈希/前缀、无明文；后续发布默认保留生产 logs）。**不要**把该文件提交到 git 或公开 |
+| 端口 | 8787 由 systemd 监听回环；外网只经 nginx 443 的 `/academic-api/`；8766 管理后台未部署（如需管理 Key，可后续增补；当前可用本地脚本/ApiKeyStore 写入） |
+
+> 实时能力说明：生产未安装 `akshare`/`baostock` Python 包，`/api/v1/realtime/*` 若要真实取数需按 `docs/data-sources-akshare.md` 安装 Python 依赖；当前发布范围是历史归档查询（DuckDB 读模型）、导出、批量、指标与 MCP HTTP。静态 `synthetic` 数据仅为样例，归档中 open-licensed 数据仍受原许可约束（仅本人非商业学术研究、不得公开再分发）；生产 API 必须保持 `--require-key`，不得开放匿名访问归档。
+
+## 2. 本地全量历史数据下载
+
+工具：`tools/download_full_history.js`（复用 `src/history_mirror.js` 的 `pullMirror` / `verifyMirror`）。
+
+```powershell
+# 全量快照（latest=false，全部 append-only 历史）：在进程内临时只读 API 上走 /api/v1/archive/export 下载到本地镜像
+node tools/download_full_history.js --out .cache/history-full --latest false --json | Out-File -Encoding utf8 reports/evidence/full-history-download-20261224.json
+# 远程 API（提供只读 Key 文件；Key 不打印、不落盘）：
+node tools/download_full_history.js --base https://lifanjie.cn/academic-api --api-key-file <file> --out <dir> --latest false
+```
+
+- 输出目录：`<capability>.jsonl`（每能力一个文件）+ `mirror_manifest.json`（逐文件 rows/bytes/sha256）+ `full_history_summary.json`。
+- 校验：`verifyMirror` 逐文件核对；`latest=false` 时镜像行数必须等于 `data/manifest.json` 的归档总记录数。
+- 2026-12-24 实测：100 个有记录能力 / 100 文件 / **9,907 行** / 5,527,740 字节（镜像 102 文件合计 5,589,124 字节），verify ok，`rows_match_archive=true`，耗时约 1.9 s；证据 `reports/evidence/full-history-download-20261224.json`。
+
+## 3. 发布流程（一条命令 + 可回滚）
+
+工具：`tools/release.js`（本地执行；ssh/scp 使用 `BatchMode=yes`，任何 Key 明文不进入命令/日志）。
+
+```powershell
+# 0) 提交一切改动（发布包绑定干净 HEAD；不要提交 data/、logs/、releases/）
+git status --short            # 应为空
+git add -A; git commit -m "..."
+
+# 1) 构建发布包（默认包含：git 跟踪源码 + data/ 归档全量 + logs/api_keys.json 哈希库 + deploy/）
+node tools/release.js build
+#    → releases/academic-research-<version>-<commit>-<ts>.tar.gz 与 .manifest.json（sha256/bytes/commit/data 摘要）
+node tools/release.js verify            # 校验最新包 sha256
+
+# 2) 部署（本地门禁 → 构建 → scp → 远端 sha256 → 备份 → 解压 → npm ci → check → 读模型 build+verify → systemd/nginx → 冒烟）
+node tools/release.js deploy            # 可用 --bundle <path> 跳过重新构建；--skip-tests 跳过本地 npm test 门禁
+# 或显式指定目标
+node tools/release.js deploy --host 47.116.72.228 --remote-dir /opt/academic-research
+
+# 3) 复核与回滚
+node tools/release.js status            # 只读状态（service/health/nginx/readmodel/cache/mem/disk）
+node tools/release.js rollback          # 回到最近一次 /opt/academic-research-backup-*；或 --backup <dir>
+```
+
+**deploy 远端步骤（脚本内实现，逐步打印）**：
+1. `sha256sum -c` 校验 `/opt/academic-research-deploy-new.tar.gz` 与本机 manifest 一致；
+2. 若 `/opt/academic-research` 已存在：`systemctl stop academic-research-api`，`cp -a` 全量备份到 `/opt/academic-research-backup-<ts>`；
+3. 解压：首次部署（远端无 `data/manifest.json`）或 `--sync-data` 时**全量解压**（含 `data/`、`logs/`）；已有生产数据且未指定 `--sync-data` 时**保留远端 `data/` 与 `logs/`**，只覆盖代码/部署文件（避免后续发布误覆盖生产数据；备份仍保留）；
+4. `npm ci --omit=dev --audit=false --fund=false`（安装 `@duckdb/node-api` Linux 绑定与其余依赖，lock 文件锁定版本）；
+5. `node tools/academic_data_ops.js check --json`（必须 `ok=true, errors=0`）；
+6. `node tools/read_model.js build`（在**生产机**重建 DuckDB 模型——本地 `.cache/readmodel` 的 manifest 指纹含 inode/mtime，不可直接复用）与 `node tools/read_model.js verify`（必须 PASS、0 失败、0 回退）；
+7. 安装 `/etc/systemd/system/academic-research-api.service`（来自 `deploy/`），`daemon-reload`、`enable`、`restart`，`systemctl is-active` 必须 active；
+8. nginx：若 `/etc/nginx/conf.d/nginx-dashboard.conf` 无 `location /academic-api/`，备份后运行 `node deploy/nginx-add-academic.js` 插入并 `nginx -t`（失败自动回滚配置）→ `systemctl reload nginx`；
+9. 服务端冒烟 `node deploy/prod_smoke.js`：临时生成一次性 API Key（仅内存，不打印）→ 验证 health 200、无 Key 归档/指标 401、归档查询 200 且 `meta.read_model.engine=duckdb`、弱 ETag 与 304、流式导出（无 Content-Length、行数匹配 `X-Export-Rows`）、`/api/v1/metrics` 默认多 worker 聚合 `aggregate.workers=4` 且 `collection.complete=true`、`?local=1` 无 aggregate → 立即撤销该临时 Key；
+10. 打印 `local_health`/`public_health`（经 nginx 443 的 `/academic-api/api/v1/health` 应为 200）、`public_metrics_no_key`（应为 401）、`service=enabled/active`、`workers=4`、`release_backup=...`、`ACADEMIC_RELEASE_OK`。
+
+**回滚**：`node tools/release.js rollback` 停止服务 → 当前目录改名 `/opt/academic-research-failed-<ts>` → `cp -a` 最近备份回 `/opt/academic-research` → 重启并检查 health（打印 `ROLLBACK_OK`）。首次部署前不存在旧版本，故首次发布失败时可直接停止并移除新单元/nginx location（保留备份与发布包用于排查）。
+
+## 4. 发布后核验清单
+
+- [ ] 远端包 sha256 = 本地 manifest sha256；
+- [ ] `systemctl is-active academic-research-api` = active、`is-enabled` = enabled；`pgrep -P MainPID -f api/server.js` = 4；
+- [ ] `curl http://127.0.0.1:8787/api/v1/health` = 200（`capabilities=127, version=0.4.0`）；
+- [ ] `curl https://lifanjie.cn/academic-api/api/v1/health`（带 `--resolve` 在服务器本机测） = 200；`/api/v1/metrics` 无 Key = 401；
+- [ ] `/opt/academic-research/data` 记录数与本地归档一致（9,907 条 / 127 文件 / 100 能力 / errors 0；`manifest_sha256` 对比）；
+- [ ] `node tools/read_model.js status --json` → fresh=true、version=2、rows=9907；`verify` PASS（311 查询 / 0 失败 / 0 回退）；
+- [ ] `deploy/prod_smoke.js` → `ok=true`（全部检查通过，临时 Key 已撤销）；
+- [ ] `logs/api_keys.json` 权限 600、无明文；生产 `logs/` 里没有把 Key 写进日志（调用日志不含凭据）；
+- [ ] 发布前后 `dashboard.service` / `zhidaapi-site.service` 仍 active；nginx 配置有备份 `nginx-dashboard.conf.bak-academic-<ts>`；
+- [ ] 证据写入 `reports/evidence/deploy-<ts>.json`（release.js 输出）与 `reports/evidence/deploy-status-<ts>.json`。
+
+## 5. 首次上线实况（2026-12-24，将随实际执行更新）
+
+见 `reports/evidence/deploy-20261224.json`、`reports/evidence/deploy-status-20261224.json` 与 `docs/query-efficiency-cache-strategy.md` 的最终记录；`data/` 归档在本地与生产逐字节同源（发布包含 `data/`，`check` 两边均须 9,907 条 / errors 0）。
+
+## 6. 注意与后续
+
+- 发布包包含 `data/`（归档）与 `logs/api_keys.json`（仅哈希/前缀），因此 `releases/` 必须保持在 `.gitignore` 中、不得提交或公开；发布包与备份仅存放在本机/生产机受控目录。
+- `--sync-data` 会用本地 `data/` 覆盖生产归档（用于把本地数据同步到生产）；执行前务必确认生产没有比本地更新的追加记录，备份会保留在 `/opt/academic-research-backup-<ts>`。
+- 生产未部署 8766 管理后台与 Python 数据源运行时；启用 `realtime` 端点或 8766 需另按 `docs/production-deployment.md` 与 `docs/data-sources-akshare.md` 增补。
+- 发布脚本使用已信任的 SSH 主机密钥（不跳过 known_hosts 校验）；若主机密钥变化，先与用户确认，不绕过警告。
