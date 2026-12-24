@@ -49,7 +49,7 @@ test("data API: health, openapi, catalog, provider, status and archive query sem
     assert.equal(r.data.ok, true);
     assert.equal(r.data.service, "academic-research-data-api");
     assert.equal(r.data.api_version, "v1");
-    assert.equal(r.data.capabilities, 96);
+    assert.equal(r.data.capabilities, 110);
     assert.equal(r.data.links.catalog, "/api/v1/catalog");
     assert.match(r.data.disclaimer, /不构成投资建议/);
 
@@ -63,7 +63,7 @@ test("data API: health, openapi, catalog, provider, status and archive query sem
     r = await request(base, "GET", "/api/v1/catalog");
     assert.equal(r.status, 200);
     assert.equal(r.data.record_schema.version, 2);
-    assert.equal(r.data.capabilities.length, 96);
+    assert.equal(r.data.capabilities.length, 110);
     const quoteCap = r.data.capabilities.find((c) => c.id === "quote");
     assert.ok(quoteCap.fields.some((f) => f.name === "close" && f.unit === "元"));
     assert.equal(quoteCap.archive.total_records, 10);
@@ -81,7 +81,7 @@ test("data API: health, openapi, catalog, provider, status and archive query sem
     r = await request(base, "GET", "/api/v1/sources");
     assert.equal(r.status, 200);
     assert.equal(r.data.ok, true);
-    assert.equal(r.data.summary.enabled, 28);
+    assert.equal(r.data.summary.enabled, 33);
     assert.ok(r.data.sources.some((s) => s.id === "eurostat" && s.status === "enabled"));
     const akshare = r.data.sources.find((s) => s.id === "akshare");
     assert.ok(akshare);
@@ -92,7 +92,7 @@ test("data API: health, openapi, catalog, provider, status and archive query sem
 
     r = await request(base, "GET", "/api/v1/data-dictionary");
     assert.equal(r.status, 200);
-    assert.equal(r.data.dictionary.capabilities.length, 96);
+    assert.equal(r.data.dictionary.capabilities.length, 110);
     assert.ok(r.data.dictionary.providers.some((p) => p.id === "oecd"));
 
     r = await request(base, "GET", "/api/v1/provider/quote?code=sh600519&limit=2");
@@ -208,7 +208,7 @@ test("data API: optional bearer token protects data routes but not health/openap
     assert.equal(r.status, 401);
     r = await request(base, "GET", "/api/v1/catalog", undefined, { Authorization: "Bearer test-api-token-123" });
     assert.equal(r.status, 200);
-    assert.equal(r.data.capabilities.length, 96);
+    assert.equal(r.data.capabilities.length, 110);
     r = await request(base, "GET", "/api/v1/archive/quote");
     assert.equal(r.status, 401);
     r = await request(base, "GET", "/api/v1/archive/quote", undefined, { Authorization: "Bearer test-api-token-123" });
@@ -238,7 +238,7 @@ test("data API read-only: querying a missing data directory does not create it",
   try {
     let r = await request(base, "GET", "/api/v1/catalog");
     assert.equal(r.status, 200);
-    assert.equal(r.data.capabilities.length, 96);
+    assert.equal(r.data.capabilities.length, 110);
     r = await request(base, "GET", "/api/v1/archive/quote");
     assert.equal(r.status, 200);
     assert.equal(r.data.total, 0);
@@ -318,7 +318,7 @@ test("data API: MCP Streamable HTTP endpoint (stateless JSON response mode)", as
     r = await request(base, "POST", "/mcp", { jsonrpc: "2.0", id: 2, method: "tools/list" });
     assert.equal(r.status, 200);
     assert.deepEqual(r.data.result.tools.map((t) => t.name).sort(), [
-      "fetch_provider_data", "get_archive_status", "get_data_dictionary", "list_capabilities", "list_sources", "query_archive",
+      "fetch_provider_data", "fetch_realtime_data", "get_archive_status", "get_data_dictionary", "list_capabilities", "list_sources", "query_archive",
     ]);
     assert.ok(r.data.result.tools.every((t) => t.annotations && t.annotations.readOnlyHint === true));
 
@@ -346,5 +346,41 @@ test("data API: MCP Streamable HTTP endpoint (stateless JSON response mode)", as
     r = await request(base, "POST", "/mcp", { jsonrpc: "2.0", id: 5, method: "tools/list" },
       { Origin: "https://evil.example" });
     assert.equal(r.status, 403);
+  });
+});
+
+test("REST and MCP: same authenticated catalog and one realtime cache", async () => {
+  const { RealtimeGateway } = require("../src/realtime_gateway");
+  const gateway = new RealtimeGateway({ sourceIds: "akshare,baostock" });
+  let calls = 0;
+  gateway.router.fetchWithFailover = async () => {
+    calls++;
+    return { ok: true, source: "akshare", data: { rows: [] }, meta: { authorization: "open-licensed" } };
+  };
+  const auth = { Authorization: "Bearer local-test" };
+  await withApi({ realtimeGateway: gateway, token: "local-test" }, async ({ base }) => {
+    const get = route => request(base, "GET", "/api/v1/" + route, undefined, auth);
+    const call = (name, args) => request(base, "POST", "/mcp", {
+      jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args },
+    }, auth);
+    assert.equal((await get("catalog?api_key=invalid")).status, 400);
+    assert.equal((await get("catalog?category=invalid")).status, 400);
+    assert.equal((await request(base, "POST", "/mcp", {}, { ...auth, "X-API-Key": "another" })).status, 400);
+    const full = (await get("catalog?view=summary")).data;
+    assert.equal(full.categories.length, 11);
+    assert.ok(full.capabilities.every(c => c.category && !c.fields));
+    const quote = full.capabilities.find(c => c.id === "quote");
+    assert.equal(quote.realtime.backup_count, 1);
+    const rest = await get("catalog?view=summary&category=market");
+    const mcp = await call("list_capabilities", { view: "summary", category: "market" });
+    assert.deepEqual(mcp.data.result.structuredContent.capabilities, rest.data.capabilities);
+    assert.ok(rest.data.capabilities.every(c => c.category === "market"));
+    assert.equal((await get("realtime/quote?limit=2")).status, 200);
+    const result = await call("fetch_realtime_data", { capability: "quote", params: { limit: 2 } });
+    assert.equal(result.data.result.structuredContent.meta.cache, "hit");
+    assert.equal(calls, 1);
+    const invalid = await call("fetch_realtime_data", { capability: "quote", params: { token: "invalid" } });
+    assert.equal(invalid.data.result.structuredContent.error.code, "INVALID_PARAM");
+    assert.equal(calls, 1);
   });
 });

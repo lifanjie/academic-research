@@ -8,6 +8,7 @@ function keyFor(capability, params, row) {
   const p = params || {};
   switch (capability) {
     case "quote":
+    case "futuresKline":
     case "kline":
     case "technical":
       return `${row.code || p.code || ""}|${row.date || ""}`;
@@ -183,14 +184,14 @@ function keyFor(capability, params, row) {
  */
 class Aggregator {
   /**
-   * @param {{providers: Array, archiveDir?: string, now?: () => number, ttlMs?: object}} opts
+   * @param {{providers: Array, archiveDir?: string, cacheDir?: string, now?: () => number, ttlMs?: object}} opts
    */
   constructor(opts) {
     if (!opts || !Array.isArray(opts.providers) || opts.providers.length === 0) {
       throw new Error("Aggregator requires providers[]");
     }
     this.services = opts.providers.map((provider) => new ProviderService({
-      provider, now: opts.now, ttlMs: opts.ttlMs,
+      provider, now: opts.now, ttlMs: opts.ttlMs, cacheDir: opts.cacheDir,
     }));
     this.archive = opts.archiveDir ? new LocalArchive(opts.archiveDir, { now: opts.now }) : null;
   }
@@ -204,7 +205,9 @@ class Aggregator {
     for (const svc of this.services) {
       const declared = typeof svc.provider.capabilities === "function" ? svc.provider.capabilities() : [];
       if (Array.isArray(declared) && declared.length > 0 && !declared.includes(capability)) continue;
-      const res = await svc.get(capability, p, options);
+      // 多源聚合必须按源隔离取数：跨源共享缓存会让多个源返回同一份结果，
+      // conflicts 检测失效（同一 key 只有一个值），归档里会堆满重复快照。
+      const res = await svc.get(capability, p, { ...(options || {}), cacheScope: "provider" });
       if (!res.ok) {
         errors.push({ source: svc.provider.name, error: res.error });
         sourceResults.push({

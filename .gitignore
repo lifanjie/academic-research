@@ -11,6 +11,7 @@ logs/
 node_modules/
 .cache/
 *.log
+vendor/a-stock-data/.venv/
 
 # Local research archive data and generated evidence reports
 # (third-party/open-licensed data is for local academic use only; do not redistribute)
@@ -24,4 +25,3 @@ Thumbs.db
 # Python bytecode
 __pycache__/
 *.pyc
-

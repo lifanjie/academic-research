@@ -58,3 +58,19 @@ result.to_csv("D:\\history_A_stock_k_data.csv", index=False)
 
 - 2026-12-17 用 Python `baostock 0.9.3`（PyPI 元数据 License: BSD License）实际调用：`bs.login()` 成功（error_code=0）；`query_history_k_data_plus('sh.600519', 'date,code,open,high,low,close,volume,amount,turn,...', start_date='2026-12-08', end_date='2026-12-17', frequency='d', adjustflag='2')` 返回 7 行（2026-12-16 收盘 1514.02、成交量 2,820,869 股、成交额 4,272,482,854.47 元、换手率 0.2257%）；`query_trade_dates('2026-12-18','2026-12-22')` 返回 5 行（周末 is_trading_day=0）；`query_hs300_stocks()` 返回 300 行（updateDate 2026-12-14）。
 - 正式归档/自动切换/交叉校验结果见 `docs/data-sources-baostock.md` 与对应 `reports/`。
+
+## 5. 2026-12-21 追加：minute 能力（failover-only）
+
+- **接入范围**：新增 `minute` 能力，登记为 `open-licensed`，仅作 `order.minute = ["akshare","baostock"]` 的**自动切换备用**；**不配置 crosscheck**。依据 §2.6「只调用官方 SDK 正常接口」——使用 `query_history_k_data_plus(frequency=5/15/30/60, adjustflag=3)`，未抓取网页、未绕过访问控制。
+- **本机环境**：`C:\Python314\python`（baostock 00.9.30）。注意默认 `python`（3.13）与 `D:\Program Files (x86)\python`（3.11）均未安装 baostock/easyquotation/akshare。
+- **实测能力边界（均已写入 Provider 并显式报错，不静默降级）**：
+  - `frequency` 支持 `5/15/30/60`；**`1` 不支持**（实测 `error_code=10004012`「请求数据类型不正确」）→ 抛 `UNSUPPORTED_PERIOD`。
+  - **北交所不支持**（`bj.*` 实测 `error_code=10004011`「股票代码未标识sh或sz」）→ 抛 `UNSUPPORTED_MARKET`。
+  - 历史起点 **2020-01-02**；2016–2019 全年查询均返回 0 行且 `error_code=0`（**静默空**）→ 空结果抛 `NO_DATA` 并在消息中说明该起点。
+  - `volume` 单位为**股**（48 根 5min bar 合计 3,347,004 = 同日日线 volume），与 `minute` 契约一致，**不做日线的 /100（手）换算**。
+  - `time` 为 17 位 `YYYYMMDDHHMMSSmmm`，已转为契约格式 `YYYY-MM-DD HH:MM:SS`。
+- **为何不可 crosscheck**：与主通道新浪 `stock_zh_a_hist_min_sina` 逐 bar 对比（2026-12-18 `sh600519` `period=5`，48 bar，时间键完全一致）：OHLC 73 处不一致、`close` 7 处（最大差 1.44 元）、`volume` 21 处（±100~±1000 股）、`amount` 最大差约 196 万元——全面超出 `config/source_policy.json` 默认容差（abs/rel 1e-6，volume/amount rel 1e-4）。
+- **错误码设计**：`UNSUPPORTED_PERIOD` / `UNSUPPORTED_MARKET` 故意**不用** `INVALID_PARAM`——`src/source_router.js` 的 `NON_RETRYABLE` 含 `INVALID_PARAM`，会中断整条 failover 链、阻止其他本可提供 1 分钟或北交所的源被尝试。已用 `tools/academic_data_ops.js fetch` 实测对照验证。
+- **bridge 实现**：`scripts/baostock_bridge.py` 新增**独立白名单 action `kline_minute`**，未放宽现有 `kline_history` 的 `frequency` d/w/m 限制，已验证 `kline` 能力不受影响。
+- **测试**：`test/baostock_minute.test.js`（5 项全通过）；`test/baostock.test.js`、`test/sources.test.js` 的能力清单断言已同步。
+- **未改动**：`licenses/easyquotation/` 未涉及；本轮未归档任何数据（仅 `fetch` 只读验证）。

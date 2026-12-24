@@ -25,7 +25,7 @@ const {
 } = require(path.join(ROOT, "src/catalog.js"));
 const { runCheck, logSummary } = require(path.join(ROOT, "src/integrity.js"));
 const {
-  DISCLAIMER, readArchiveMeta, queryArchive, catalogPayload, sourceBreakdown,
+  DISCLAIMER, readArchiveMeta, queryArchive, exportArchive, catalogPayload, sourceBreakdown,
 } = require(path.join(ROOT, "src/data_access.js"));
 const { buildOpenApiSpec } = require(path.join(ROOT, "api", "openapi.js"));
 const {
@@ -37,6 +37,7 @@ const {
 const { inspectSources } = require(path.join(ROOT, "src", "source_registry.js"));
 const { loadConfiguredProviders } = require(path.join(ROOT, "src", "provider_loader.js"));
 const { loadSourcePolicy } = require(path.join(ROOT, "src", "source_router.js"));
+const { ApiKeyStore } = require(path.join(ROOT, "src", "api_keys.js"));
 const {
   runHealthCheck, runFailoverAggregate, writeHealthcheckSnapshot,
 } = require(path.join(ROOT, "tools", "academic_data_ops.js"));
@@ -58,9 +59,36 @@ const DOC_FILE_LIST = [
   { name: "http-api.md", title: "HTTP API 详细说明" },
   { name: "mcp.md", title: "MCP 详细说明" },
   { name: "external-integration.md", title: "外部系统接入指南" },
+  { name: "admin-access-keys.md", title: "8766 外部只读接口与 API Key" },
+  { name: "concurrency-strategy.md", title: "历史 / 实时查询并发策略与本地下载" },
   { name: "capabilities.md", title: "数据能力参考（自动生成）" },
 ];
 const DOC_FILE_NAMES = new Set(DOC_FILE_LIST.map((d) => d.name));
+// 外部服务用 API Key 可访问的只读 GET 端点（数据面）；后台管理面（/api/keys、/api/logs、/api/overview 等）仍只允许管理员会话。
+const KEY_READABLE_GET = [
+  /^\/api\/archive$/,
+  /^\/api\/archive\/export$/,
+  /^\/api\/catalog$/,
+  /^\/api\/documentation$/,
+  /^\/api\/docs\/[A-Za-z0-9._-]+$/,
+  /^\/api\/healthcheck$/,
+];
+const KEY_READABLE_PATHS = ["/api/archive", "/api/archive/export", "/api/catalog", "/api/documentation", "/api/docs/{name}", "/api/healthcheck"];
+
+function isKeyReadablePath(pathname) {
+  return KEY_READABLE_GET.some((re) => re.test(pathname));
+}
+
+function presentedApiKey(req) {
+  const headerKey = req.headers["x-api-key"];
+  if (typeof headerKey === "string" && headerKey.trim()) return headerKey.trim();
+  const auth = req.headers.authorization;
+  if (typeof auth === "string") {
+    const m = /^Bearer\s+(.+)$/i.exec(auth.trim());
+    if (m) return m[1].trim();
+  }
+  return "";
+}
 
 function resolveOpenApiParam(spec, param) {
   if (!param || typeof param !== "object") return null;
@@ -159,6 +187,13 @@ function json(res, status, payload, extraHeaders) {
 
 function errJson(res, status, code, message) {
   json(res, status, { ok: false, error: { code, message } });
+}
+
+function keyStoreErr(res, err, fallback) {
+  const msg = (err && err.message) || fallback || "密钥存储操作失败";
+  if (/正被其他进程占用/.test(msg)) return errJson(res, 503, "API_KEY_STORE_BUSY", msg);
+  if (/不能为空|已存在|保留名称|上限|不存在|已撤销/.test(msg)) return errJson(res, 400, "INVALID_PARAM", msg);
+  return errJson(res, 500, "API_KEY_STORE_ERROR", msg);
 }
 
 function parseCookies(req) {
@@ -401,6 +436,8 @@ function createAdminServer(opts) {
   if (!password) throw new Error("必须配置管理密码（ACADEMIC_ADMIN_PASSWORD / ZHIDAAPI_ADMIN_PASSWORD / --password）");
   const pwHash = sha256(password);
   const dataDir = path.resolve((opts && opts.dataDir) || DEFAULT_DATA_DIR);
+  const keysFilePath = path.resolve((opts && opts.keysFile) || process.env.ACADEMIC_API_KEYS_FILE || process.env.ACADEMIC_ADMIN_KEYS_FILE || path.join(ROOT, "logs", "api_keys.json"));
+  const apiKeys = new ApiKeyStore(keysFilePath);
   const callLogPath = resolveCallLogPath(
     opts && opts.callLogPath !== undefined
       ? opts.callLogPath
@@ -526,10 +563,117 @@ function createAdminServer(opts) {
       }
       // ---------- auth required ----------
       const sess = getSession(req);
-      if (!sess) return errJson(res, 401, "UNAUTHORIZED", "请先登录后台");
+      let apiKeyPrincipal = null;
+      if (!sess) {
+        const presented = presentedApiKey(req);
+        if (presented) {
+          if (req.method !== "GET" || !isKeyReadablePath(pathname)) {
+            return errJson(res, 403, "API_KEY_FORBIDDEN", "API Key 仅可用于只读 GET 数据接口（/api/archive、/api/archive/export、/api/catalog、/api/documentation、/api/docs/{name}、/api/healthcheck）");
+          }
+          apiKeyPrincipal = apiKeys.authenticate(presented);
+          if (!apiKeyPrincipal) return errJson(res, 401, "INVALID_API_KEY", "API Key 无效或已撤销");
+        }
+      }
+      if (!sess && !apiKeyPrincipal) return errJson(res, 401, "UNAUTHORIZED", "请先登录后台（外部服务请使用 X-API-Key 或 Authorization: Bearer <key>）");
       const needCsrf = ["POST", "PATCH", "PUT", "DELETE"].includes(req.method);
-      if (needCsrf && String(req.headers["x-csrf-token"] || "") !== sess.csrf) {
+      if (!apiKeyPrincipal && needCsrf && String(req.headers["x-csrf-token"] || "") !== sess.csrf) {
         return errJson(res, 403, "CSRF_FAILED", "缺少或错误的 X-CSRF-Token");
+      }
+      // ---------- users & external API keys (admin session only) ----------
+      if (pathname === "/api/users" && req.method === "GET") {
+        try {
+          const items = apiKeys.listUsers();
+          return json(res, 200, {
+            ok: true,
+            items,
+            summary: {
+              users: items.length,
+              active_users: items.filter((u) => !u.revoked_at).length,
+              total_keys: items.reduce((a, u) => a + (u.key_count || 0), 0),
+              active_keys: items.reduce((a, u) => a + (u.active_key_count || 0), 0),
+            },
+            note: "每个用户可分配多把 API Key；撤销用户会同时撤销其名下所有有效 key，撤销单个 key 只影响该 key。",
+          });
+        } catch (err) {
+          return keyStoreErr(res, err, "读取用户列表失败");
+        }
+      }
+      if (pathname === "/api/users" && req.method === "POST") {
+        let body;
+        try { body = await readJson(req); } catch (err) {
+          if (err && err.status && err.code) return errJson(res, err.status, err.code, err.message);
+          return errJson(res, 400, "BAD_REQUEST", "请求体不合法");
+        }
+        try {
+          const user = apiKeys.createUser(body.name, body.note);
+          audit("user_create", `id=${user.id} name=${user.name}`);
+          return json(res, 200, { ok: true, user });
+        } catch (err) {
+          return keyStoreErr(res, err, "新建用户失败");
+        }
+      }
+      if (pathname === "/api/users/revoke" && req.method === "POST") {
+        let body;
+        try { body = await readJson(req); } catch (err) {
+          if (err && err.status && err.code) return errJson(res, err.status, err.code, err.message);
+          return errJson(res, 400, "BAD_REQUEST", "请求体不合法");
+        }
+        const id = typeof body.id === "string" ? body.id.trim() : "";
+        if (!id) return errJson(res, 400, "INVALID_PARAM", "缺少用户 id");
+        try {
+          const result = apiKeys.revokeUser(id);
+          if (!result) return errJson(res, 404, "USER_NOT_FOUND", "用户不存在");
+          audit("user_revoke", `id=${result.user.id} name=${result.user.name} revoked_keys=${result.revoked_keys}`);
+          return json(res, 200, { ok: true, user: result.user, revoked_keys: result.revoked_keys });
+        } catch (err) {
+          return keyStoreErr(res, err, "撤销用户失败");
+        }
+      }
+      if (pathname === "/api/keys" && req.method === "GET") {
+        try {
+          let items = apiKeys.list();
+          const filterUserId = (parsed.searchParams.get("user_id") || "").trim();
+          if (filterUserId) items = items.filter((k) => k.user_id === filterUserId);
+          return json(res, 200, {
+            ok: true,
+            keys_file: keysFilePath,
+            items,
+            readable_paths: KEY_READABLE_PATHS,
+            header_names: ["X-API-Key", "Authorization: Bearer <key>"],
+            note: "明文 key 只在生成时显示一次；请勿写入代码仓库、归档或报告。每个 key 归属一个用户（user_id），同一用户可分配多把 key；外部服务仅可用 key 调用只读 GET 数据接口，不能调用管理/写入接口。",
+          });
+        } catch (err) {
+          return keyStoreErr(res, err, "读取密钥存储失败");
+        }
+      }
+      if (pathname === "/api/keys" && req.method === "POST") {
+        try {
+          const body = await readJson(req);
+          const userId = typeof body.user_id === "string" ? body.user_id : "";
+          const created = apiKeys.create(body.label, userId);
+          audit("apikey_create", `id=${created.item.id} user=${created.item.user_name}(${created.item.user_id}) label=${created.item.label} prefix=${created.item.prefix}`);
+          return json(res, 200, { ok: true, key: created.key, item: created.item, note: "请立即保存此 key，关闭后将不再显示明文。" });
+        } catch (err) {
+          if (err && err.status && err.code) return errJson(res, err.status, err.code, err.message);
+          return keyStoreErr(res, err, "生成密钥失败");
+        }
+      }
+      if (pathname === "/api/keys/revoke" && req.method === "POST") {
+        let body;
+        try { body = await readJson(req); } catch (err) {
+          if (err && err.status && err.code) return errJson(res, err.status, err.code, err.message);
+          return errJson(res, 400, "BAD_REQUEST", "请求体不合法");
+        }
+        const id = typeof body.id === "string" ? body.id.trim() : "";
+        if (!id) return errJson(res, 400, "INVALID_PARAM", "缺少密钥 id");
+        try {
+          const item = apiKeys.revoke(id);
+          if (!item) return errJson(res, 404, "KEY_NOT_FOUND", "密钥不存在");
+          audit("apikey_revoke", `id=${item.id} user=${item.user_name}(${item.user_id}) label=${item.label} prefix=${item.prefix}`);
+          return json(res, 200, { ok: true, item });
+        } catch (err) {
+          return keyStoreErr(res, err, "撤销密钥失败");
+        }
       }
       if (pathname === "/api/me" && req.method === "GET") {
         return json(res, 200, { ok: true, username: "admin", csrf_token: sess.csrf });
@@ -741,18 +885,51 @@ function createAdminServer(opts) {
         if (cap && !CAPS.includes(cap)) return errJson(res, 400, "INVALID_PARAM", "未知 capability");
         const limit = clampInt(parsed.searchParams.get("limit"), 50, 1, 500);
         const offset = clampInt(parsed.searchParams.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
+        const latestRaw = parsed.searchParams.get("latest");
         const result = queryArchive(dataDir, {
           capability: cap,
           source: parsed.searchParams.get("source") || "",
           data_status: parsed.searchParams.get("data_status") || "",
           authorization: parsed.searchParams.get("authorization") || "",
           q: parsed.searchParams.get("q") || "",
-          latest: false,
+          latest: latestRaw === null || latestRaw === "" ? true : latestRaw,
           order: "desc",
           limit,
           offset,
         });
         return json(res, 200, result);
+      }
+      if (pathname === "/api/archive/export" && req.method === "GET") {
+        const cap = parsed.searchParams.get("capability") || "";
+        if (cap && !CAPS.includes(cap)) return errJson(res, 400, "INVALID_PARAM", "未知 capability");
+        const formatRaw = parsed.searchParams.get("format");
+        const format = formatRaw === null || formatRaw === "" ? "jsonl" : String(formatRaw).trim().toLowerCase();
+        if (format !== "jsonl" && format !== "csv") return errJson(res, 400, "INVALID_PARAM", "format 只支持 jsonl / csv");
+        const latestRaw = parsed.searchParams.get("latest");
+        const out = exportArchive(dataDir, {
+          capability: cap,
+          source: parsed.searchParams.get("source") || "",
+          data_status: parsed.searchParams.get("data_status") || "",
+          authorization: parsed.searchParams.get("authorization") || "",
+          q: parsed.searchParams.get("q") || "",
+          latest: latestRaw === null || latestRaw === "" ? true : latestRaw,
+          order: "desc",
+        }, { format });
+        const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.(\d{3})Z$/, "Z");
+        const capPart = (cap || "archive").replace(/[^A-Za-z0-9_-]/g, "_");
+        const raw = Buffer.from(out.body, "utf8");
+        res.writeHead(200, {
+          "Content-Type": out.contentType,
+          "Content-Length": raw.length,
+          "Content-Disposition": `attachment; filename="academic-${capPart}-${stamp}.${format}"`,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "X-Export-Rows": String(out.count),
+          "X-Export-Truncated": String(out.truncated),
+        });
+        res.end(raw);
+        return;
       }
       if (pathname === "/api/logs" && req.method === "GET") {
         const kind = (parsed.searchParams.get("kind") || "").trim();
@@ -784,6 +961,7 @@ function createAdminServer(opts) {
 if (require.main === module) {
   const args = process.argv.slice(2);
   let host = "127.0.0.1", port = 8766, dataDir = DEFAULT_DATA_DIR, password = process.env.ACADEMIC_ADMIN_PASSWORD || process.env.ZHIDAAPI_ADMIN_PASSWORD || "";
+  let keysFile = process.env.ACADEMIC_API_KEYS_FILE || process.env.ACADEMIC_ADMIN_KEYS_FILE || path.join(ROOT, "logs", "api_keys.json");
   let cookieSecure = false;
   let callLogPath;
   for (let i = 0; i < args.length; i++) {
@@ -791,6 +969,7 @@ if (require.main === module) {
     else if (args[i] === "--port") port = parseInt(args[++i], 10);
     else if (args[i] === "--data-dir") dataDir = args[++i];
     else if (args[i] === "--password") password = args[++i];
+    else if (args[i] === "--keys-file") keysFile = args[++i];
     else if (args[i] === "--cookie-secure") cookieSecure = true;
     else if (args[i] === "--call-log") callLogPath = args[++i];
   }
@@ -798,7 +977,7 @@ if (require.main === module) {
     console.error("错误：必须通过环境变量 ACADEMIC_ADMIN_PASSWORD（或 ZHIDAAPI_ADMIN_PASSWORD）或 --password 设置管理密码");
     process.exit(1);
   }
-  const server = createAdminServer({ password, dataDir, cookieSecure, callLogPath });
+  const server = createAdminServer({ password, dataDir, cookieSecure, callLogPath, keysFile });
   server.listen(port, host, () => {
     console.log(`academic-research admin serving on http://${host}:${port} (data: ${dataDir})`);
   });

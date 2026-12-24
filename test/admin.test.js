@@ -63,10 +63,10 @@ test("academic admin: login, sources, aggregate, archive, logs; no member manage
     assert.equal(r.status, 200);
     assert.equal(r.data.providers.length, 1);
     assert.equal(r.data.providers[0].authorization, "synthetic");
-    assert.equal(r.data.capabilities.length, 96);
+    assert.equal(r.data.capabilities.length, 110);
     assert.ok(r.data.open_licensed_note);
-    assert.equal(r.data.source_registry.summary.requested_external, 35);
-    assert.equal(r.data.source_registry.summary.enabled, 28);
+    assert.equal(r.data.source_registry.summary.requested_external, 40);
+    assert.equal(r.data.source_registry.summary.enabled, 33);
     assert.ok(r.data.source_registry.sources.some((s) => s.id === "tushare" && s.status === "excluded"));
 
     r = await req(base, "GET", "/api/members", undefined, { Cookie: cookie });
@@ -92,7 +92,7 @@ test("academic admin: login, sources, aggregate, archive, logs; no member manage
 
     r = await req(base, "POST", "/api/aggregate", { capability: "all" }, { Cookie: cookie, "X-CSRF-Token": csrf });
     assert.equal(r.status, 200);
-    assert.equal(r.data.results.length, 96);
+    assert.equal(r.data.results.length, 110);
     assert.ok(r.data.results.every((x) => x.ok));
 
     r = await req(base, "GET", "/api/logs", undefined, { Cookie: cookie });
@@ -140,7 +140,7 @@ test("admin IA: overview, catalog, quality, archive pagination/filter and no mem
     r = await req(base, "GET", "/api/catalog", undefined, { Cookie: cookie });
     assert.equal(r.status, 200);
     assert.equal(r.data.record_schema.version, 2);
-    assert.equal(r.data.capabilities.length, 96);
+    assert.equal(r.data.capabilities.length, 110);
     const quoteCap = r.data.capabilities.find((c) => c.id === "quote");
     assert.ok(quoteCap.fields.some((f) => f.name === "turnover"));
     assert.equal(quoteCap.archive.total_records, 0);
@@ -177,7 +177,7 @@ test("admin IA: overview, catalog, quality, archive pagination/filter and no mem
     assert.equal(r.data.check.ok, true);
     assert.equal(r.data.check.archive.summary.parsed_records, 5);
     assert.equal(r.data.check.archive.summary.schema_v2_records, 5);
-    assert.equal(r.data.check.provider.checks.length, 96);
+    assert.equal(r.data.check.provider.checks.length, 110);
     assert.ok(r.data.check.provider.checks.every((c) => c.ok && c.fields_match));
     assert.equal(r.data.logs.aggregation.entries, 1);
 
@@ -244,14 +244,20 @@ test("admin docs & provenance: HTTP/MCP docs in UI, aggregation sources, call lo
 
     r = await req(base, "GET", "/api/documentation", undefined, { Cookie: cookie });
     assert.equal(r.status, 200);
-    assert.equal(r.data.http.endpoints.length, 9);
+    assert.equal(r.data.http.endpoints.length, 11);
+    const exportEndpoint = r.data.http.endpoints.find((e) => e.path === "/api/v1/archive/export");
+    assert.ok(exportEndpoint && exportEndpoint.method === "GET");
+    const realtimeEndpoint = r.data.http.endpoints.find((e) => e.path === "/api/v1/realtime/{capability}");
+    assert.ok(realtimeEndpoint && realtimeEndpoint.method === "GET");
+    assert.ok(r.data.docs.some((d) => d.name === "concurrency-strategy.md"));
     const archiveEndpoint = r.data.http.endpoints.find((e) => e.path === "/api/v1/archive");
     assert.ok(archiveEndpoint);
     const latestParam = archiveEndpoint.parameters.find((p) => p.name === "latest");
     assert.equal(latestParam.default, true);
     assert.equal(latestParam.type, "boolean");
-    assert.equal(r.data.mcp.tools.length, 6);
+    assert.equal(r.data.mcp.tools.length, 7);
     assert.ok(r.data.mcp.tools.some((t) => t.name === "query_archive"));
+    assert.ok(r.data.mcp.tools.some((t) => t.name === "fetch_realtime_data"));
     assert.equal(r.data.mcp.transports.length, 2);
     assert.equal(r.data.mcp.transports[0].id, "stdio");
     assert.ok(r.data.docs.some((d) => d.name === "http-api.md"));
@@ -310,10 +316,10 @@ test("admin docs & provenance: HTTP/MCP docs in UI, aggregation sources, call lo
     r = await req(base, "GET", "/api/overview", undefined, { Cookie: cookie });
     assert.equal(r.status, 200);
     assert.equal(r.data.logs.call_log.entries, 1);
-    assert.equal(r.data.archive_coverage.capabilities_total, 96);
+    assert.equal(r.data.archive_coverage.capabilities_total, 110);
     assert.equal(r.data.archive_coverage.capabilities_with_open_licensed, 0);
     assert.equal(r.data.archive_coverage.capabilities_only_synthetic, 1, "仅 quote 聚合过且为 synthetic");
-  assert.equal(r.data.archive_coverage.capabilities_without_records, 95);
+  assert.equal(r.data.archive_coverage.capabilities_without_records, 109);
     assert.equal(r.data.resilience_summary.crosscheck, 0, "离线仅 synthetic provider，不计入备份");
     r = await req(base, "GET", "/api/quality", undefined, { Cookie: cookie });
     assert.equal(r.status, 200);
@@ -360,7 +366,7 @@ test("admin empty archive: API exposes empty state without treating it as broken
 
     r = await req(base, "GET", "/api/sources", undefined, { Cookie: cookie });
     assert.equal(r.status, 200);
-    assert.equal(r.data.source_breakdown.length, 96);
+    assert.equal(r.data.source_breakdown.length, 110);
     assert.ok(r.data.source_breakdown.every((c) => c.total_records === 0 && c.sources.length === 0));
     assert.deepEqual(r.data.recent_batches, []);
   } finally {
@@ -458,9 +464,9 @@ test("admin resilience topology & read-only healthcheck snapshot (CSRF protected
       ["akshare_sina", "bis:XM:usd_exchange_rate_avg", "as_is", "none"],
     ]);
     assert.equal(byCap.fundFlow.mode, "no_source");
-    assert.equal(r.data.archive_coverage.capabilities_total, 96);
+    assert.equal(r.data.archive_coverage.capabilities_total, 110);
     assert.equal(r.data.archive_coverage.capabilities_with_open_licensed, 0);
-    assert.equal(r.data.archive_coverage.capabilities_without_records, 96);
+    assert.equal(r.data.archive_coverage.capabilities_without_records, 110);
     assert.equal(r.data.latest_healthcheck.exists, false);
 
     r = await req(base, "GET", "/api/healthcheck", undefined, { Cookie: cookie });
@@ -589,10 +595,10 @@ test("admin aggregate with failover=true switches to backup source, archives pro
       ["akshare", false, "HTTP_429"], ["akshare_sina", true, null],
     ]);
     assert.deepEqual(failoverBatch.source_details.map((s) => s.source), ["akshare_sina"]);
-    assert.equal(r.data.archive_coverage.capabilities_total, 96);
+    assert.equal(r.data.archive_coverage.capabilities_total, 110);
     assert.equal(r.data.archive_coverage.capabilities_with_open_licensed, 1, "quote 已有 open-licensed 记录");
     assert.equal(r.data.archive_coverage.capabilities_only_synthetic, 0);
-  assert.equal(r.data.archive_coverage.capabilities_without_records, 95);
+  assert.equal(r.data.archive_coverage.capabilities_without_records, 109);
     r = await req(base, "GET", "/api/overview", undefined, { Cookie: cookie });
     assert.equal(r.status, 200);
     assert.equal(r.data.archive_coverage.capabilities_with_open_licensed, 1);

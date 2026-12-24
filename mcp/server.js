@@ -14,11 +14,12 @@ const path = require("path");
 const readline = require("readline");
 
 const {
-  queryArchive, catalogPayload, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
+  queryArchive, catalogPayload, CATEGORIES, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
   DataAccessError, API_VERSION,
 } = require("../src/data_access");
 const { CAPABILITY_IDS } = require("../src/catalog");
 const { createCallLogger, DEFAULT_CALL_LOG_PATH } = require("../src/call_log");
+const { RealtimeGateway, loadRealtimePolicy } = require("../src/realtime_gateway");
 
 const ROOT = path.resolve(__dirname, "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
@@ -26,15 +27,22 @@ const DEFAULT_DATA_DIR = path.join(ROOT, "data");
 const SUPPORTED_PROTOCOL_VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18"];
 const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
 const SERVER_INFO = { name: "academic-research-data", version: pkg.version };
-const MCP_INSTRUCTIONS = "学术研究数据只读工具。已配置合成样例（synthetic，data_status=sample）、AKShare（全部 83 个能力，data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）、Bank of England（macro，Bank Rate）、U.S. Treasury（macro）、Bank of Canada（macro）与 RBA（macro）；归档可能包含多类来源，provider 取数工具仍返回合成样例；不代表真实行情、财务或新闻。AKShare 数据仅限学术研究、不得公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 European Central Bank (ECB), EXR；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。不提供写入、聚合或删除工具。";
+const MCP_INSTRUCTIONS = "学术研究数据只读工具。已配置合成样例（synthetic，data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）、Bank of England（macro，Bank Rate）、U.S. Treasury（macro）、Bank of Canada（macro）与 RBA（macro）；归档可能包含多类来源，provider 取数工具仍返回合成样例；不代表真实行情、财务或新闻。fetch_realtime_data 为实时查询：仅使用开放许可上游（按 config/realtime_policy.json 与 source_policy.json），短 TTL 缓存 + 同参数在途合并 + 上游并发上限 + 失败时 stale 降级，不写归档、不使用 synthetic 样例。AKShare 数据仅限学术研究、不得公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 European Central Bank (ECB), EXR；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。不提供写入、聚合或删除工具。";
+
+function realtimeCapabilityIds() {
+  try { return Object.keys(loadRealtimePolicy(ROOT).capabilities); } catch (err) { return []; }
+}
 
 function toolDefinitions() {
   const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   return [
     {
       name: "list_capabilities",
-      description: "列出 9 个数据能力的字段、单位、主键、默认参数、归档计数与记录结构 v2。只读；当前数据均为合成样例（data_status=sample）。",
-      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      description: "按分类列出数据能力和本实例实时候选源。summary 返回简表，full 包含字段、单位、主键和归档计数。",
+      inputSchema: { type: "object", properties: {
+        category: { type: "string", enum: CATEGORIES },
+        view: { type: "string", enum: ["summary", "full"], default: "full" },
+      }, additionalProperties: false },
       annotations: { title: "数据目录", ...readOnly },
     },
     {
@@ -94,6 +102,24 @@ function toolDefinitions() {
       annotations: { title: "provider 样例取数", ...readOnly },
     },
     {
+      name: "fetch_realtime_data",
+      description: "实时查询（开放许可上游最新快照；只读、不写归档、不使用 synthetic 样例）。仅支持 config/realtime_policy.json 列出的实时能力。并发策略：短 TTL 内存缓存 + 同参数在途合并（singleflight）+ 上游并发信号量/有界排队（满或超时返回 REALTIME_BUSY）+ 上游失败时在 stale_ms 窗口内返回最近一次成功快照（meta.cache=\"stale\"、meta.stale=true、meta.upstream_error）。params 为能力参数对象（如 {\"code\":\"sh600519\",\"limit\":50}），省略时使用实时策略默认参数。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          capability: { type: "string", enum: realtimeCapabilityIds(), description: "实时能力标识（见 config/realtime_policy.json）" },
+          params: {
+            type: "object",
+            description: "能力参数（字符串/数字/布尔标量），如 code、limit、period、category、date；省略时使用策略默认参数",
+            additionalProperties: { type: ["string", "number", "boolean"] },
+          },
+        },
+        required: ["capability"],
+        additionalProperties: false,
+      },
+      annotations: { title: "实时查询（开放许可上游）", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    {
       name: "get_archive_status",
       description: "查看归档规模、记录结构、来源/授权统计、完整性检查摘要与日志摘要。只读。",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
@@ -107,7 +133,7 @@ function toolDefinitions() {
     },
     {
       name: "get_data_dictionary",
-      description: "返回机器可读数据字典（记录结构、83 个能力字段、Provider 清单与能力覆盖矩阵）；只读，不访问网络。",
+      description: "返回机器可读数据字典（记录结构、能力字段、Provider 清单与能力覆盖矩阵）；只读，不访问网络。",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { title: "数据字典", ...readOnly },
     },
@@ -161,10 +187,16 @@ function createMcpHandler(options) {
   const dataDir = path.resolve(opts.dataDir || DEFAULT_DATA_DIR);
   const projectRoot = path.resolve(opts.projectRoot || ROOT);
   const tools = toolDefinitions();
+  const realtime = opts.realtimeGateway || new RealtimeGateway({
+    root: projectRoot,
+    sharedCacheDir: process.env.ACADEMIC_REALTIME_CACHE_DIR,
+    includeExternal: process.env.ACADEMIC_OFFLINE !== "1",
+    realtimePolicy: opts.realtimePolicy || undefined,
+  });
 
   async function callTool(name, args) {
     if (name === "list_capabilities") {
-      return catalogPayload(dataDir);
+      return catalogPayload(dataDir, args, realtime);
     }
     if (name === "query_archive") {
       return queryArchive(dataDir, {
@@ -181,6 +213,9 @@ function createMcpHandler(options) {
     }
     if (name === "fetch_provider_data") {
       return fetchProviderData(args.capability, pickProviderArgs(args));
+    }
+    if (name === "fetch_realtime_data") {
+      return realtime.fetch(args.capability, args.params || {});
     }
     if (name === "get_archive_status") {
       return statusPayload(dataDir, { projectRoot });
@@ -279,8 +314,8 @@ MCP server（stdio，newline-delimited JSON-RPC 2.0）；另由 api/server.js �
   --version          显示版本
   --help, -h         显示帮助
 
-工具：list_capabilities / query_archive / fetch_provider_data / get_archive_status / list_sources / get_data_dictionary
-只读；已配置 synthetic（sample）、AKShare（全部 83 个能力，open-licensed）、World Bank WDI（macro）、BIS（macro）、ECB（macro）、Eurostat（macro）、OECD（macro）与 Bank of England（macro）；归档可能包含多类来源，provider 取数工具仍为 synthetic；不访问外部网络。`);
+工具：list_capabilities / query_archive / fetch_provider_data / fetch_realtime_data / get_archive_status / list_sources / get_data_dictionary
+只读；已配置 synthetic（sample）、AKShare（open-licensed）、World Bank WDI（macro）、BIS（macro）、ECB（macro）、Eurostat（macro）、OECD（macro）与 Bank of England（macro）；归档可能包含多类来源，provider 取数工具仍为 synthetic；不访问外部网络。`);
 }
 
 function runStdio(dataDir, callLogPath) {

@@ -11,7 +11,7 @@ const { runEasyQuotationBridge } = require("./easyquotation_bridge");
 
 const LICENSE_REF = "licenses/easyquotation/LICENSE.md";
 const DISCLAIMER = "easyquotation（MIT）腾讯实时行情源快照（含五档盘口，2026-12-18 用户确认范围）：仅用于本人非商业学术研究、本地缓存/归档、不公开不再分发；实时数据随行情变动，非交易所官方授权，不构成投资建议。许可记录：licenses/easyquotation/LICENSE.md";
-const A_SHARE_SPOT_FIELDS = ["code", "name", "price", "change", "change_pct", "bid", "ask", "prev_close", "open", "high", "low", "volume", "amount", "ticktime", "amplitude", "avg_price", "currency", "bid2", "bid3", "bid4", "bid5", "ask2", "ask3", "ask4", "ask5", "bid1_volume", "bid2_volume", "bid3_volume", "bid4_volume", "bid5_volume", "ask1_volume", "ask2_volume", "ask3_volume", "ask4_volume", "ask5_volume", "pe_dynamic", "float_market_cap", "limit_up", "limit_down", "volume_ratio", "bid_ask_diff"];
+const A_SHARE_SPOT_FIELDS = ["code", "name", "price", "change", "change_pct", "bid", "ask", "prev_close", "open", "high", "low", "volume", "amount", "ticktime", "amplitude", "avg_price", "currency", "bid2", "bid3", "bid4", "bid5", "ask2", "ask3", "ask4", "ask5", "bid1_volume", "bid2_volume", "bid3_volume", "bid4_volume", "bid5_volume", "ask1_volume", "ask2_volume", "ask3_volume", "ask4_volume", "ask5_volume", "pe_dynamic", "float_market_cap", "limit_up", "limit_down", "volume_ratio", "bid_ask_diff", "turnover_rate", "pe_ttm", "total_market_cap", "main_net", "main_pct", "super_large_net", "flow_source"];
 
 function clampInt(value, min, max, fallback) {
   const n = Number(value);
@@ -117,6 +117,7 @@ class EasyQuotationProvider extends DataProvider {
         pe_dynamic: num(r.pe_dynamic), float_market_cap: num(r.float_market_cap),
         limit_up: num(r.limit_up), limit_down: num(r.limit_down),
         volume_ratio: num(r.volume_ratio), bid_ask_diff: num(r.bid_ask_diff),
+        turnover_rate: null, pe_ttm: null, total_market_cap: null, main_net: null, main_pct: null, super_large_net: null, flow_source: null,
       });
     }
     rows.sort((a, b) => {

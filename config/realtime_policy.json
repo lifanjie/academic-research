@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "description": "实时查询并发策略：短 TTL 缓存 + 同参数在途合并（singleflight）+ 上游并发/排队上限 + 失败时有限窗口内返回最近一次成功快照（stale）。仅用于 /api/v1/realtime/{capability}（只读、不写归档、不使用 synthetic 样例）。时间单位毫秒。",
+  "cache": {
+    "default_ttl_ms": 10000,
+    "default_stale_ms": 300000,
+    "max_entries": 512,
+    "shared_wait_ms": 30000
+  },
+  "upstream": {
+    "max_concurrency": 4,
+    "queue_limit": 64,
+    "queue_timeout_ms": 15000
+  },
+  "capabilities": {
+    "blockTrade": { "ttl_ms": 3600000, "stale_ms": 7200000 },
+    "earningsReport": { "ttl_ms": 3600000, "stale_ms": 7200000 },
+    "lhbAgency": { "ttl_ms": 60000, "stale_ms": 120000 },
+    "lhbSeats": { "ttl_ms": 60000, "stale_ms": 120000 },
+    "marginSummary": { "ttl_ms": 3600000, "stale_ms": 7200000 },
+    "northboundFlow": { "ttl_ms": 3600000, "stale_ms": 7200000 },
+    "disclosureSchedule": { "ttl_ms": 3600000, "stale_ms": 7200000 },
+    "marginTrading": { "ttl_ms": 3600000, "stale_ms": 7200000 },
+    "institutionalResearch": { "ttl_ms": 3600000, "stale_ms": 7200000 },
+    "institutionalResearchObjects": { "ttl_ms": 3600000, "stale_ms": 7200000 },
+    "blockTrade": { "ttl_ms": 3600000, "stale_ms": 7200000 },
+    "restrictedRelease": { "ttl_ms": 3600000, "stale_ms": 7200000 },
+    "finance": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "technical": { "ttl_ms": 60000, "stale_ms": 900000 },
+    "tradeCalendar": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "indexMembership": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "valuation": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "companyProfile": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "news": { "ttl_ms": 60000, "stale_ms": 900000 },
+    "dividend": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "shareholderCount": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "announcement": { "ttl_ms": 60000, "stale_ms": 900000 },
+    "topShareholders": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "lhb": { "ttl_ms": 60000, "stale_ms": 900000 },
+    "suspension": { "ttl_ms": 60000, "stale_ms": 900000 },
+    "earningsForecast": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "earningsExpress": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "aShareSpot": {
+      "ttl_ms": 60000,
+      "stale_ms": 300000,
+      "params": {
+        "limit": 6000
+      },
+      "stale_while_revalidate": true
+    },
+    "quote": {
+      "ttl_ms": 15000,
+      "stale_ms": 600000,
+      "params": {
+        "code": "sh600519",
+        "limit": 5
+      }
+    },
+    "etfSpot": {
+      "ttl_ms": 15000,
+      "stale_ms": 300000,
+      "params": {
+        "limit": 50
+      }
+    },
+    "etfThsSpot": {
+      "ttl_ms": 30000,
+      "stale_ms": 300000,
+      "params": {
+        "limit": 500
+      }
+    },
+    "sector": {
+      "ttl_ms": 15000,
+      "stale_ms": 300000
+    },
+    "hot": {
+      "ttl_ms": 30000,
+      "stale_ms": 300000,
+      "params": {
+        "category": "stock"
+      }
+    },
+    "convertibleBond": {
+      "ttl_ms": 15000,
+      "stale_ms": 300000,
+      "params": {
+        "limit": 50
+      }
+    },
+    "boardIndex": {
+      "ttl_ms": 15000,
+      "stale_ms": 300000,
+      "params": {
+        "board_type": "industry",
+        "symbol": "半导体",
+        "limit": 30
+      }
+    },
+    "limitUp": {
+      "ttl_ms": 15000,
+      "stale_ms": 180000,
+      "params": {
+        "limit": 500
+      }
+    },
+    "limitDown": {
+      "ttl_ms": 15000,
+      "stale_ms": 180000,
+      "params": {
+        "limit": 500
+      }
+    },
+    "brokenBoard": {
+      "ttl_ms": 15000,
+      "stale_ms": 180000,
+      "params": {
+        "limit": 500
+      }
+    },
+    "strongPool": {
+      "ttl_ms": 15000,
+      "stale_ms": 180000,
+      "params": {
+        "limit": 500
+      }
+    },
+    "marketActivity": {
+      "ttl_ms": 30000,
+      "stale_ms": 300000
+    },
+    "minute": {
+      "ttl_ms": 15000,
+      "stale_ms": 180000,
+      "params": {
+        "code": "sh600519",
+        "period": "5",
+        "limit": 50
+      }
+    },
+    "fundFlow": {
+      "ttl_ms": 30000,
+      "stale_ms": 600000,
+      "params": {
+        "code": "sh600519",
+        "limit": 30
+      },
+      "stale_while_revalidate": true
+    },
+    "fundFlowMinute": {
+      "ttl_ms": 15000,
+      "stale_ms": 120000,
+      "params": {
+        "code": "sh600519",
+        "limit": 500
+      }
+    },
+    "fundFlowBatch": {
+      "ttl_ms": 30000,
+      "stale_ms": 120000,
+      "params": {
+        "codes": "sh600519,sz000001"
+      }
+    },
+    "kline": {
+      "ttl_ms": 60000,
+      "stale_ms": 600000,
+      "params": {
+        "code": "sh600519",
+        "period": "day",
+        "count": 320
+      },
+      "stale_while_revalidate": true
+    },
+    "flash": {
+      "ttl_ms": 10000,
+      "stale_ms": 300000,
+      "params": {
+        "limit": 50
+      }
+    },
+    "indexConstituent": {
+      "ttl_ms": 60000,
+      "stale_ms": 600000,
+      "params": {
+        "index": "sh000300",
+        "limit": 300
+      }
+    },
+    "usKline": {
+      "ttl_ms": 600000,
+      "stale_ms": 86400000,
+      "params": {
+        "symbol": "AAPL",
+        "count": 5
+      }
+    },
+    "futuresKline": {
+      "ttl_ms": 300000,
+      "stale_ms": 1800000,
+      "params": { "code": "hf_CL", "count": 500 }
+    },
+    "futuresSpot": {
+      "ttl_ms": 30000,
+      "stale_ms": 300000,
+      "params": {
+        "codes": "hf_CL,hf_GC"
+      }
+    },
+    "fxSpot": {
+      "ttl_ms": 30000,
+      "stale_ms": 300000,
+      "params": {}
+    },
+    "usSpot": {
+      "ttl_ms": 15000,
+      "stale_ms": 120000,
+      "params": {
+        "codes": "usAAPL,usNVDA"
+      }
+    }
+  }
+}

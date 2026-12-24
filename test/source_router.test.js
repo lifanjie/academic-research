@@ -46,7 +46,8 @@ test("loadSourcePolicy reads config/source_policy.json and rejects invalid shape
   assert.ok(policy.order.quote.includes("akshare"));
   assert.ok(policy.order.quote.includes("akshare_sina"));
   assert.ok(policy.order.quote.includes("baostock"));
-  assert.ok(policy.crosscheck.kline.includes("mootdx"));
+  assert.ok(policy.crosscheck.kline.includes("akshare_sina"));
+  assert.ok(policy.crosscheck.kline.includes("baostock"));
   assert.equal(policy.defaults.abs_tol, 1e-6);
   assert.ok(policy.field_tolerances.volume.rel_tol > 0);
   assert.ok(policy.field_tolerances.turnover.abs_tol > 0);
@@ -519,4 +520,68 @@ test("crossCheck key_fields override aligns rows across differing snapshot dates
   assert.equal(res2.compared_fields, 2);
   assert.equal(res2.consistent, true);
   assert.deepEqual(res2.only_in_source, { akshare: 1, baostock: 0 });
+});
+
+// ——— 空结果切换（源静默故障/降级）———
+
+test("fetchWithFailover：主源空结果时切换到有数据的备用源", async () => {
+  const empty = okProvider("empty", []);
+  const good = okProvider("good", [{ code: "sh600519", date: "2026-12-21", close: 1 }]);
+  const router = new SourceRouter({
+    providers: [empty, good], policy: { order: { quote: ["empty", "good"] } },
+  });
+  const res = await router.fetchWithFailover("quote", {});
+  assert.equal(res.ok, true);
+  assert.equal(res.source, "good", "主源空结果 → 采用有数据的备用源");
+  assert.equal(res.data.rows.length, 1);
+  assert.equal(res.meta.empty_fallback_used, true, "应标注发生过空结果切换");
+  assert.deepEqual(res.meta.empty_sources, ["empty"]);
+  assert.equal(res.meta.attempts.length, 2);
+  assert.equal(res.meta.attempts[0].empty_result, true);
+});
+
+test("fetchWithFailover：全部源空结果时返回第一个空结果（不报错、不降权）", async () => {
+  const a = okProvider("a", []);
+  const b = okProvider("b", []);
+  const router = new SourceRouter({
+    providers: [a, b], policy: { order: { quote: ["a", "b"] } },
+  });
+  const res = await router.fetchWithFailover("quote", {});
+  assert.equal(res.ok, true);
+  assert.equal(res.source, "a", "全空时保持第一个源的空结果（原语义）");
+  assert.equal(res.data.rows.length, 0);
+  assert.equal(res.meta.empty_result, true);
+  assert.equal(res.meta.attempts.length, 2);
+  assert.equal(router.healthOf("a").failures, 0, "空结果不算故障，不降权");
+  assert.equal(router.healthOf("b").failures, 0);
+});
+
+test("fetchWithFailover：空结果切换后成功源恢复主源健康度排序", async () => {
+  const failing = failingProvider("failing", "HTTP_429");
+  const empty = okProvider("empty", []);
+  const good = okProvider("good", [{ code: "x" }]);
+  const router = new SourceRouter({
+    providers: [failing, empty, good], policy: { order: { quote: ["failing", "empty", "good"] } },
+  });
+  // 连续失败让 failing 降权
+  await router.fetchWithFailover("quote", {});
+  await router.fetchWithFailover("quote", {});
+  assert.equal(router.healthOf("failing").demoted, true);
+  // 空结果源不降权，仍排在 good 前
+  const res = await router.fetchWithFailover("quote", {});
+  assert.equal(res.source, "good");
+  assert.equal(router.healthOf("empty").demoted, false, "空结果不降权");
+});
+
+test("fetchWithFailover：emptyFallback=false 关闭空结果切换，恢复原语义", async () => {
+  const empty = okProvider("empty", []);
+  const good = okProvider("good", [{ code: "x" }]);
+  const router = new SourceRouter({
+    providers: [empty, good], policy: { order: { quote: ["empty", "good"] } },
+    emptyFallback: false,
+  });
+  const res = await router.fetchWithFailover("quote", {});
+  assert.equal(res.source, "empty", "关闭后第一个空结果立即返回");
+  assert.equal(res.meta.empty_result, undefined);
+  assert.equal(good.calls.length, 0, "关闭后不请求备用源");
 });

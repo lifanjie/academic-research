@@ -35,7 +35,7 @@ function renderCapabilitiesMarkdown() {
   lines.push("");
   lines.push("由 `node tools/generate_api_docs.js` 从 `src/catalog.js` 生成；请勿手改。");
   lines.push("");
-  lines.push(`归档记录结构版本：v${RECORD_SCHEMA_VERSION}。已配置 synthetic（data_status=sample）、AKShare（全部 83 个能力，data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；样例数据不代表真实行情、财务或新闻，开放许可来源请以归档记录与许可文件为准。`);
+  lines.push(`归档记录结构版本：v${RECORD_SCHEMA_VERSION}。已配置 synthetic（data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；样例数据不代表真实行情、财务或新闻，开放许可来源请以归档记录与许可文件为准。`);
   lines.push("");
   lines.push("## 能力总表");
   lines.push("");
@@ -91,7 +91,7 @@ function renderCapabilitiesMarkdown() {
   }
   lines.push(`能力数量：${CAPABILITY_IDS.length}。`);
   lines.push("");
-  lines.push("> 仅为学术研究数据整理，不构成投资建议；已配置 synthetic（sample）、AKShare（全部 83 个能力，open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，请以记录字段为准。");
+  lines.push("> 仅为学术研究数据整理，不构成投资建议；已配置 synthetic（sample）、AKShare（open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，请以记录字段为准。");
   lines.push("");
   return lines.join("\n");
 }

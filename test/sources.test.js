@@ -16,23 +16,24 @@ const { Aggregator } = require("../index.js");
 test("source registry lists registered external sources with their compliance status", () => {
   const result = inspectSources();
   assert.equal(result.ok, true);
-  assert.equal(result.summary.total, 36);
-  assert.equal(result.summary.enabled, 28);
-  assert.equal(result.summary.pending_authorization, 7);
+  assert.equal(result.summary.total, 41);
+  assert.equal(result.summary.enabled, 33);
+  assert.equal(result.summary.pending_authorization, 0);
   assert.equal(result.summary.blocked, 0);
-  assert.equal(result.summary.excluded, 1);
-  assert.equal(result.summary.requested_external, 35);
+  assert.equal(result.summary.excluded, 8);
+  assert.equal(result.summary.requested_external, 40);
   const ids = result.sources.map((s) => s.id);
   for (const id of [
     "eastmoney", "sina_finance", "tencent_finance", "baostock", "statcan", "akshare_announcement_cninfo", "akshare_topshareholders_sina", "akshare_lhb_sina", "tushare",
     "akshare", "worldbank", "bis", "ecb", "eurostat", "oecd", "boe", "treasury", "boc", "rba", "snb", "boj", "fed", "norges", "nbs", "pbc", "sse", "szse",
+    "eastmoney_minute", "sina_us", "eastmoney_fundflow", "tencent_fundflow",
   ]) {
     assert.ok(ids.includes(id), `${id} should be registered`);
   }
   const synthetic = result.sources.find((s) => s.id === "synthetic");
   assert.equal(synthetic.status, "enabled");
   assert.equal(synthetic.kind, "synthetic");
-  for (const source of result.sources.filter((s) => s.kind === "external" && s.id !== "tushare" && s.id !== "baostock" && s.id !== "easyquotation" && s.id !== "akshare" && s.id !== "akshare_sina" && s.id !== "akshare_em" && s.id !== "akshare_csindex" && s.id !== "akshare_news_ths" && s.id !== "akshare_dividend_cninfo" && s.id !== "akshare_shareholder_cninfo" && s.id !== "akshare_sector_sina" && s.id !== "worldbank" && s.id !== "bis" && s.id !== "ecb" && s.id !== "eurostat" && s.id !== "oecd" && s.id !== "boe" && s.id !== "treasury" && s.id !== "boc" && s.id !== "rba" && s.id !== "snb" && s.id !== "boj" && s.id !== "fed" && s.id !== "norges" && s.id !== "statcan" && s.id !== "akshare_announcement_cninfo" && s.id !== "akshare_topshareholders_sina" && s.id !== "akshare_lhb_sina")) {
+  for (const source of result.sources.filter((s) => s.kind === "external" && s.id !== "tushare" && s.id !== "baostock" && s.id !== "easyquotation" && s.id !== "akshare" && s.id !== "akshare_sina" && s.id !== "akshare_em" && s.id !== "akshare_csindex" && s.id !== "akshare_news_ths" && s.id !== "akshare_dividend_cninfo" && s.id !== "akshare_shareholder_cninfo" && s.id !== "akshare_sector_sina" && s.id !== "worldbank" && s.id !== "bis" && s.id !== "ecb" && s.id !== "eurostat" && s.id !== "oecd" && s.id !== "boe" && s.id !== "treasury" && s.id !== "boc" && s.id !== "rba" && s.id !== "snb" && s.id !== "boj" && s.id !== "fed" && s.id !== "norges" && s.id !== "statcan" && s.id !== "akshare_announcement_cninfo" && s.id !== "akshare_topshareholders_sina" && s.id !== "akshare_lhb_sina" && s.id !== "sina_fx" && s.id !== "eastmoney_minute" && s.id !== "sina_us" && s.id !== "eastmoney_fundflow" && s.id !== "tencent_fundflow")) {
     assert.notEqual(source.status, "enabled");
     assert.equal(source.authorization, null);
     assert.equal(source.authorization_ref, null);
@@ -64,7 +65,7 @@ test("source registry lists registered external sources with their compliance st
   assert.equal(akshare.provider_class, "AKShareProvider");
   assert.equal(akshare.priority, "user-selected-2026-12-16");
   assert.equal(akshare.license_confirmed_at, "2026-12-16");
-  assert.deepEqual(akshare.capabilities, ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "etfPcf", "financeIndicator", "etfThsSpot", "financeKeyIndicator"]);
+  assert.deepEqual(akshare.capabilities, ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "sectorFundFlow", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot"]);
   assert.deepEqual(akshare.blockers, []);
   const akshareSina = result.sources.find((s) => s.id === "akshare_sina");
   assert.equal(akshareSina.status, "enabled");
@@ -73,7 +74,7 @@ test("source registry lists registered external sources with their compliance st
   assert.equal(akshareSina.license_file_exists, true);
   assert.equal(akshareSina.provider_module, "src/akshare_provider.js");
   assert.equal(akshareSina.provider_class, "AKShareSinaProvider");
-  assert.deepEqual(akshareSina.capabilities, ["quote", "kline"]);
+  assert.deepEqual(akshareSina.capabilities, ["quote", "kline", "technical"]);
   assert.deepEqual(akshareSina.blockers, []);
   const akshareEm = result.sources.find((s) => s.id === "akshare_em");
   assert.equal(akshareEm.status, "enabled");
@@ -136,7 +137,7 @@ test("source registry lists registered external sources with their compliance st
   assert.equal(baostock.license_file_exists, true);
   assert.equal(baostock.provider_module, "src/baostock_provider.js");
   assert.equal(baostock.provider_class, "BaostockProvider");
-  assert.deepEqual(baostock.capabilities, ["quote", "kline", "tradeCalendar", "indexConstituent", "indexMembership", "companyProfile", "valuation", "finance", "suspension", "earningsForecast", "earningsExpress"]);
+  assert.deepEqual(baostock.capabilities, ["quote", "kline", "tradeCalendar", "indexConstituent", "indexMembership", "companyProfile", "valuation", "finance", "suspension", "earningsForecast", "earningsExpress", "minute", "technical"]);
   assert.deepEqual(baostock.blockers, []);
   const easyquotation = result.sources.find((s) => s.id === "easyquotation");
   assert.equal(easyquotation.status, "enabled");
@@ -147,6 +148,42 @@ test("source registry lists registered external sources with their compliance st
   assert.equal(easyquotation.provider_class, "EasyQuotationProvider");
   assert.deepEqual(easyquotation.capabilities, ["aShareSpot"]);
   assert.deepEqual(easyquotation.blockers, []);
+  const eastmoneyMinute = result.sources.find((s) => s.id === "eastmoney_minute");
+  assert.equal(eastmoneyMinute.status, "enabled");
+  assert.equal(eastmoneyMinute.authorization, "open-licensed");
+  assert.equal(eastmoneyMinute.authorization_ref, "licenses/eastmoney-minute/USER-AUTHORIZATION.md");
+  assert.equal(eastmoneyMinute.license_file_exists, true);
+  assert.equal(eastmoneyMinute.provider_module, "src/eastmoney_minute_provider.js");
+  assert.equal(eastmoneyMinute.provider_class, "EastmoneyMinuteProvider");
+  assert.deepEqual(eastmoneyMinute.capabilities, ["fundFlowMinute"]);
+  assert.deepEqual(eastmoneyMinute.blockers, []);
+  const sinaUs = result.sources.find((s) => s.id === "sina_us");
+  assert.equal(sinaUs.status, "enabled");
+  assert.equal(sinaUs.authorization, "open-licensed");
+  assert.equal(sinaUs.authorization_ref, "licenses/sina_us/USER-AUTHORIZATION.md");
+  assert.equal(sinaUs.license_file_exists, true);
+  assert.equal(sinaUs.provider_module, "src/sina_us_provider.js");
+  assert.equal(sinaUs.provider_class, "SinaUsProvider");
+  assert.deepEqual(sinaUs.capabilities, ["usSpot"]);
+  assert.deepEqual(sinaUs.blockers, []);
+  const eastmoneyFundflow = result.sources.find((s) => s.id === "eastmoney_fundflow");
+  assert.equal(eastmoneyFundflow.status, "enabled");
+  assert.equal(eastmoneyFundflow.authorization, "open-licensed");
+  assert.equal(eastmoneyFundflow.authorization_ref, "licenses/eastmoney-fundflow/USER-AUTHORIZATION.md");
+  assert.equal(eastmoneyFundflow.license_file_exists, true);
+  assert.equal(eastmoneyFundflow.provider_module, "src/eastmoney_fundflow_provider.js");
+  assert.equal(eastmoneyFundflow.provider_class, "EastmoneyFundFlowProvider");
+  assert.deepEqual(eastmoneyFundflow.capabilities, ["fundFlowBatch"]);
+  assert.deepEqual(eastmoneyFundflow.blockers, []);
+  const tencentFundflow = result.sources.find((s) => s.id === "tencent_fundflow");
+  assert.equal(tencentFundflow.status, "enabled");
+  assert.equal(tencentFundflow.authorization, "open-licensed");
+  assert.equal(tencentFundflow.authorization_ref, "licenses/tencent-fundflow/USER-AUTHORIZATION.md");
+  assert.equal(tencentFundflow.license_file_exists, true);
+  assert.equal(tencentFundflow.provider_module, "src/tencent_fundflow_provider.js");
+  assert.equal(tencentFundflow.provider_class, "TencentFundFlowProvider");
+  assert.deepEqual(tencentFundflow.capabilities, ["fundFlowBatch"]);
+  assert.deepEqual(tencentFundflow.blockers, []);
 });
 
 test("source registry validates license files and provider readiness; synthetic cannot be mislabeled", () => {
@@ -218,19 +255,26 @@ test("source registry validates license files and provider readiness; synthetic 
   }
 });
 
-test("7 pending authorization sources keep enabled=false/authorization=null and have reviewed TERMS files (non-license)", () => {
+test("7 application-required sources are excluded with enabled=false/authorization=null and retain reviewed TERMS files (non-license)", () => {
   const root = path.resolve(__dirname, "..");
   const registry = inspectSources({ root });
   const pendingIds = ["eastmoney", "sina_finance", "tencent_finance", "nbs", "pbc", "sse", "szse"];
   const pending = registry.sources.filter((s) => pendingIds.includes(s.id));
   assert.equal(pending.length, 7);
   for (const s of pending) {
-    assert.equal(s.status, "pending_authorization", `${s.id} 应为待授权`);
+    assert.equal(s.status, "excluded", `${s.id} 应已被用户排除`);
+    assert.equal(s.excluded, true, `${s.id}.excluded 应为 true`);
+    assert.equal(s.configured_enabled, false, `${s.id} 不得启用`);
+    assert.equal(s.authorization, null, `${s.id} 仍未取得授权`);
+    assert.match(s.exclusion_reason, /2026-12-21/, `${s.id} 记录用户排除决定日期`);
+    assert.match(s.exclusion_reason, /需要申请|另行授权/, `${s.id} 说明排除原因`);
   }
   const config = JSON.parse(fs.readFileSync(path.join(root, "config", "data_sources.json"), "utf8"));
   for (const id of pendingIds) {
     const entry = config.sources.find((x) => x.id === id);
     assert.equal(entry.enabled, false, `${id}.enabled 必须保持 false`);
+    assert.equal(entry.excluded, true, `${id}.excluded 必须为 true（用户 2026-12-21 决定排除）`);
+    assert.match(entry.exclusion_reason, /2026-12-21/, `${id} 记录用户排除决定日期`);
     assert.equal(entry.authorization, null, `${id}.authorization 必须保持 null（未取得授权）`);
     assert.ok(Array.isArray(entry.blockers) && entry.blockers.length >= 2, `${id} 需保留未授权阻塞项`);
     assert.ok(entry.blockers.join(" ").includes("2026-12-17"), `${id}.blockers 记录 2026-12-17 条款复核`);
@@ -258,9 +302,10 @@ test("ops sources command exposes source registry as JSON", () => {
   assert.equal(r.status, 0, r.stderr);
   const parsed = JSON.parse(r.stdout);
   assert.equal(parsed.ok, true);
-  assert.equal(parsed.summary.requested_external, 35);
-  assert.equal(parsed.summary.enabled, 28);
-  assert.equal(parsed.summary.excluded, 1);
+  assert.equal(parsed.summary.requested_external, 40);
+  assert.equal(parsed.summary.enabled, 33);
+  assert.equal(parsed.summary.pending_authorization, 0);
+  assert.equal(parsed.summary.excluded, 8);
   assert.equal(parsed.sources.find((s) => s.id === "tushare").status, "excluded");
   assert.ok(parsed.policy.includes("open-licensed"));
 });

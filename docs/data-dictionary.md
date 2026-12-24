@@ -27,7 +27,7 @@
 ### 行情快照（`quote`）
 
 - 域：市场行情
-- 描述：日线行情快照：开高低收、成交量/成交额与换手率；返回最近 N 个交易日，按日期倒序。
+- 描述：不复权日线行情快照：开高低收、成交量/成交额与换手率；实时接口最多 260 个交易日，按日期倒序。
 - 主键：`code|date`（code 为带市场前缀的股票代码（如 sh600519），date 为交易日）
 - 默认参数：`{"code":"sh600519","limit":5}`
 
@@ -45,7 +45,7 @@
 ### K 线（`kline`）
 
 - 域：市场行情
-- 描述：日/周/月 K 线（period=day/week/month）；契约固定前复权（合成样例仅演示字段），最多返回 100 条。
+- 描述：日/周/月 K 线（period=day/week/month）；契约固定前复权（合成样例仅演示字段），最多返回 1000 条（count 默认 5；日K可传 640 取更长历史）。
 - 主键：`code|date`（code 为带市场前缀的股票代码，date 为 K 线日期）
 - 默认参数：`{"code":"sh600519","period":"day","count":5}`
 
@@ -125,10 +125,31 @@
 | `leader_price` | number | 元 | 领涨股最新价 |
 | `leader_pct` | number | % | 领涨股涨跌幅 |
 
+### 行业资金流排行（同花顺）（`sectorFundFlow`）
+
+- 域：资金面
+- 描述：同花顺行业资金流排行（AKShare stock_fund_flow_industry_ths，非东财 push2）：period 支持 即时/3日排行/5日排行/10日排行/20日排行，默认 即时；输出行业、行业指数、涨跌幅、流入资金/流出资金/净额（源为亿元，换算为元）、公司家数、领涨股/涨跌幅/当前价（仅即时）；用于补齐 sector 的 mainInflow/mainOutflow/mainNetInflow5d/mainNetInflow20d 等字段（行业归类/资金口径与 ashareapi 可能不同，需按名称关联并核对）；默认 limit=90。
+- 主键：`period|name`（周期 + 同花顺行业名称 唯一标识一条行业资金流记录）
+- 默认参数：`{"period":"即时","limit":90}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `period` | string | - | 周期（即时/3日排行/5日排行/10日排行/20日排行） |
+| `name` | string | - | 行业名称（同花顺行业） |
+| `industry_index` | number | - | 行业指数 |
+| `change_pct` | number | % | 涨跌幅（即时为当日，其他为阶段涨跌幅） |
+| `inflow` | number | 元 | 流入资金（源亿→元） |
+| `outflow` | number | 元 | 流出资金（源亿→元） |
+| `net_inflow` | number | 元 | 净额（源亿→元） |
+| `company_count` | number | 家 | 公司家数 |
+| `leader` | string | - | 领涨股（仅即时） |
+| `leader_pct` | number | % | 领涨股涨跌幅（仅即时） |
+| `leader_price` | number | 元 | 领涨股当前价（仅即时） |
+
 ### 资金流向（`fundFlow`）
 
 - 域：资金面
-- 描述：近 3 个交易日主力、小单、中单、大单、超大单净额，收盘价/涨跌幅、各单净占比，以及总净额/散户净额（=小单+中单，派生）；不同厂商资金流口径不可直接横比。
+- 描述：默认近 3 个交易日（实时接口 limit 上限 110，实际长度取决于上游）的主力、小单、中单、大单、超大单净额，收盘价/涨跌幅、各单净占比，以及总净额/散户净额（=小单+中单，派生）；不同厂商资金流口径不可直接横比。
 - 主键：`code|date`（code 为股票代码，date 为交易日）
 - 默认参数：`{"code":"sh600519"}`
 
@@ -152,6 +173,38 @@
 | `main_net_5d` | number | 元 | 近 5 个交易日主力净额合计（含当日，派生；数据不足 5 日为 null） |
 | `main_net_10d` | number | 元 | 近 10 个交易日主力净额合计（含当日，派生；数据不足为 null） |
 | `main_net_20d` | number | 元 | 近 20 个交易日主力净额合计（含当日，派生；数据不足为 null） |
+
+### 分钟资金流（`fundFlowMinute`）
+
+- 域：资金面
+- 描述：A 股个股当日分钟级资金流（东方财富 push2 fflow/kline/get klt=1；经用户 2026-12-23 确认的受控桥接，仅本人非商业学术研究、本地缓存、不公开不再分发）。返回分钟时间与主力/小单/中单/大单/超大单净额（元），按时间升序；仅覆盖最近交易日盘中至收盘的分钟行，不同厂商资金流分档口径不可直接横比；不宣称交易所/L2/官方授权。
+- 主键：`code|time`（code 为带市场前缀的 A 股代码，time 为分钟时间）
+- 默认参数：`{"code":"sh600519","limit":500}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `time` | string | - | 分钟时间（YYYY-MM-DD HH:MM） |
+| `main_net` | number | 元 | 主力净额 |
+| `small_net` | number | 元 | 小单净额 |
+| `medium_net` | number | 元 | 中单净额 |
+| `large_net` | number | 元 | 大单净额 |
+| `super_large_net` | number | 元 | 超大单净额 |
+
+### 资金流批量快照（`fundFlowBatch`）
+
+- 域：资金面
+- 描述：A 股个股实时资金流批量快照（东方财富 push2 ulist.np 的 f62/f184/f66；经用户 2026-12-23 允许评估后采用的受控桥接；仅本人非商业学术研究、本地缓存、不公开不再分发）。按代码列表返回主力净额（元）、主力净占比（%）、超大单净额（元）与 flow_source；单次最多 1800 个代码（600 代码/批，避免限流）；失败保持 null，不与腾讯分档混用；不宣称交易所/官方授权。
+- 主键：`code`（证券代码唯一标识一只股票的实时资金流快照）
+- 默认参数：`{"codes":"sh600519,sz000001"}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 证券代码（带市场前缀，如 sh600519） |
+| `name` | string | - | 证券简称 |
+| `main_net` | number | 元 | 主力净额（f62） |
+| `main_pct` | number | % | 主力净流入净占比（f184） |
+| `super_large_net` | number | 元 | 超大单净额（f66） |
+| `flow_source` | string | - | 资金流来源（当前固定 eastmoney） |
 
 ### 龙虎榜（`lhb`）
 
@@ -230,7 +283,7 @@
 ### 技术指标（`technical`）
 
 - 域：技术面
-- 描述：基于 AKShare 腾讯前复权日线计算的日线技术指标（MA5/10/20/30/60/120/250、EMA12/26/50、MACD、KDJ、RSI2/6/12/24、BOLL、BIAS、WR）；为项目派生计算，非数据源直接提供，不保证与第三方终端逐位一致。
+- 描述：基于 AKShare 腾讯前复权日线计算的日线技术指标（MA5/10/20/30/60/120/250、EMA12/26/50、MACD、KDJ、RSI2/6/12/24、BOLL、BIAS、WR）；为项目派生计算，非数据源直接提供，不保证与第三方终端逐位一致。其中 4 个筹码字段（chip_profit_rate / chip_avg_cost / chip_concentration_90 / chip_concentration_70）为项目自建的近似代理模型，非数据源或第三方终端的原始筹码分布：模型取历史日线典型价 (high+low+close)/3 为成本价、以 成交量 × 0.5^(age/60) 为权重（60 个交易日半衰期，自区间首个交易日起累计至当期），获利盘比例=成本价≤当期收盘价的权重占比，平均成本=加权均价，集中度=(P95−P5)/平均成本×100 与 (P85−P15)/平均成本×100；该模型忽略换手率、限售与大宗交易等真实筹码转移因素，不可与第三方终端筹码指标逐位比较。
 - 主键：`code|date`（code 为带市场前缀的股票代码，date 为交易日）
 - 默认参数：`{"code":"sh600519","count":5}`
 
@@ -290,10 +343,10 @@
 | `dma_ddd` | number | 元 | DMA 指标 DDD 线（MA(CLOSE,10)−MA(CLOSE,50)） |
 | `dma_ama` | number | 元 | DMA 指标 AMA 线（DDD 的 10 日简单移动平均） |
 | `code` | string | - | 证券代码（带市场前缀，查询参数回填到每行） |
-| `chip_profit_rate` | number | % | 筹码获利盘比例（派生近似：典型价量衰减分布中成本≤收盘价的权重占比，%；模型见注） |
-| `chip_avg_cost` | number | 元 | 筹码平均成本（派生近似：典型价量衰减分布加权均价，元） |
-| `chip_concentration_90` | number | % | 90% 筹码集中度（派生近似：(P95-P5)/avg_cost×100，%） |
-| `chip_concentration_70` | number | % | 70% 筹码集中度（派生近似：(P85-P15)/avg_cost×100，%） |
+| `chip_profit_rate` | number | % | 筹码获利盘比例（项目近似代理，非原始筹码：典型价 (high+low+close)/3 为成本价、成交量×0.5^(age/60) 为权重，统计成本价≤当期收盘价的权重占比） |
+| `chip_avg_cost` | number | 元 | 筹码平均成本（项目近似代理，非原始筹码：典型价按成交量×0.5^(age/60) 加权的均价） |
+| `chip_concentration_90` | number | % | 90% 筹码集中度（项目近似代理，非原始筹码：(P95−P5)/平均成本×100） |
+| `chip_concentration_70` | number | % | 70% 筹码集中度（项目近似代理，非原始筹码：(P85−P15)/平均成本×100） |
 
 ### 股东户数（`shareholderCount`）
 
@@ -355,6 +408,7 @@
 | `transfer_share_ratio` | number | - | 送转股份-转股比例（每 10 股） |
 | `cash_dividend_ratio` | number | 元/10股 | 现金分红-现金分红比例（每 10 股，元） |
 | `total_cash_dividend` | number | 元 | 现金分红总额（=cash_dividend_ratio/10×total_shares，元；派生） |
+| `dividend_ttm` | number | 元 | 近12个月现金分红总额（按除权除息日 ex_dividend_date 回看365天，对区间内 total_cash_dividend 求和；派生） |
 | `cash_dividend_desc` | string | - | 现金分红比例描述（含税/扣税说明） |
 | `dividend_yield` | number | % | 现金分红-股息率（源比例为小数，已换算为百分比） |
 | `eps` | number | 元 | 每股收益 |
@@ -366,6 +420,8 @@
 | `plan_notice_date` | string | - | 预案公告日（YYYY-MM-DD） |
 | `record_date` | string | - | 股权登记日（YYYY-MM-DD） |
 | `ex_dividend_date` | string | - | 除权除息日（YYYY-MM-DD） |
+| `payment_date` | string | - | 派息日（现金红利发放日；主源 dividend_detail 为空，akshare_dividend_cninfo 备援映射派息日） |
+| `shares_arrival_date` | string | - | 股份到账日（送转股份到账；主源为空，备援映射股份到账日） |
 | `progress` | string | - | 方案进度 |
 | `latest_notice_date` | string | - | 最新公告日期（YYYY-MM-DD） |
 
@@ -887,6 +943,8 @@
 | `main_business` | string | - | 主营业务 |
 | `business_scope` | string | - | 经营范围 |
 | `company_intro` | string | - | 机构简介 |
+| `listing_status` | string | - | 上市状态（BaoStock 的 1 为 listed，0 为 delisted，未知为空） |
+| `delisted_date` | string | - | 退市日期（BaoStock outDate，缺失为空） |
 
 ### 主营构成（`businessComposition`）
 
@@ -1094,11 +1152,18 @@
 | `ask4_volume` | number | 手 | 卖四挂单量（手） |
 | `ask5_volume` | number | 手 | 卖五挂单量（手） |
 | `pe_dynamic` | number | 倍 | 动态市盈率（easyquotation 腾讯源：市盈(动)；新浪 L1 源为 null） |
-| `float_market_cap` | number | 亿元 | 流通市值（easyquotation 腾讯源；单位与 ashareapi snapshot 需核对） |
+| `float_market_cap` | number | 亿元 | 流通市值（腾讯） |
 | `limit_up` | number | 元 | 涨停价（easyquotation 腾讯源） |
 | `limit_down` | number | 元 | 跌停价（easyquotation 腾讯源） |
 | `volume_ratio` | number | - | 量比（easyquotation 腾讯源） |
 | `bid_ask_diff` | number | - | 委差（easyquotation 腾讯源；买卖盘挂单量差，单位/口径需核对） |
+| `turnover_rate` | number | % | 换手率 |
+| `pe_ttm` | number | 倍 | 滚动市盈率 |
+| `total_market_cap` | number | 亿元 | 总市值 |
+| `main_net` | number | 元 | 主力净流入 |
+| `main_pct` | number | % | 主力净流入占成交额比例 |
+| `super_large_net` | number | 元 | 超大单净流入 |
+| `flow_source` | string | - | 资金流口径 eastmoney 或 tencent。不同口径不可混比 |
 
 ### 概念题材动态（`conceptSummary`）
 
@@ -1372,6 +1437,25 @@
 | `reception_place` | string | - | 接待地点 |
 | `research_date` | string | - | 调研日期 |
 | `announcement_date` | string | - | 公告日期 |
+
+### 机构调研对象（`institutionalResearchObjects`）
+
+- 域：机构动向
+- 描述：A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）：来自 AKShare 东方财富机构调研明细接口 stock_jgdy_detail_em，按 证券代码+调研日期+公告日期 聚合调研机构，reception_object 为去重后的调研机构名称（顿号连接），并给出机构家数、机构类型、接待方式/地点；默认起始日期 2026-12-01、按公告日期与调研日期倒序、limit=50（为 0-20000 条事件上限）；不含调研纪要与问答正文，机构名称以源披露为准。
+- 主键：`code|research_date|announcement_date`（证券代码、调研日期与公告日期组合唯一标识一次机构调研的调研对象汇总）
+- 默认参数：`{"date":"20261201","limit":50}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 证券代码（带市场前缀） |
+| `name` | string | - | 证券简称 |
+| `reception_object` | string | - | 接待对象（调研机构名称去重后用顿号连接；源未披露时为空） |
+| `institution_count` | number | 家 | 调研机构数量（按 reception_object 去重后计数） |
+| `institution_types` | string | - | 机构类型去重后顿号连接 |
+| `reception_mode` | string | - | 接待方式去重后顿号连接 |
+| `reception_place` | string | - | 接待地点（同次调研有多个地点时用分号连接） |
+| `research_date` | string | - | 调研日期（YYYY-MM-DD） |
+| `announcement_date` | string | - | 公告日期（YYYY-MM-DD） |
 
 ### 融资融券明细（沪市）（`marginTrading`）
 
@@ -1727,7 +1811,7 @@
 ### 机构评级明细（个股）（`institutionRatings`）
 
 - 域：研报观点
-- 描述：个股机构评级明细（对应 ashareapi 机构评级/目标价方向）：股票代码/名称、目标价、最新评级、评级机构、分析师、行业、评级日期；来自 AKShare 东方财富机构推荐明细接口，默认 sh600519、按评级日期倒序、limit=50；目标价元；仅个股评级记录，不含盈利预测与一致预期。
+- 描述：个股机构评级明细（对应 ashareapi 机构评级/目标价方向）：股票代码/名称、目标价、最新评级、评级机构、分析师、行业、评级日期；来自 AKShare 新浪财经机构推荐明细接口（stock_institute_recommend_detail），默认 sh600519、按评级日期倒序、limit=50；目标价元；仅个股评级记录，不含盈利预测与一致预期。
 - 主键：`code|rating_date|institution`（股票代码、评级日期与评级机构组合唯一标识一条机构评级记录）
 - 默认参数：`{"code":"sh600519","limit":50}`
 
@@ -1741,6 +1825,31 @@
 | `analyst` | string | - | 分析师 |
 | `industry` | string | - | 行业 |
 | `rating_date` | string | - | 评级日期（YYYY-MM-DD） |
+
+### 机构评级汇总（个股）（`institutionRatingSummary`）
+
+- 域：研报观点
+- 描述：A 股机构评级汇总（对应 ashareapi rating 的评级分布与目标价字段）：来自 AKShare 新浪财经机构推荐池，合并『股票综合评级』（综合评级、买入/增持/中性/减持/卖出家数、行业）与『目标涨幅排名』（平均/最高/最低目标价、平均目标涨幅、评级机构数）；按代码唯一、可选 code 过滤、limit 默认 50；rating_hold_cnt 取新浪『中性家数』语义近似；仅覆盖 A 股，非港股/美股评级，口径与 ashareapi 需按字段核对。
+- 主键：`code`（股票代码唯一标识一只股票的机构评级汇总）
+- 默认参数：`{"limit":50}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码（带市场前缀） |
+| `name` | string | - | 股票名称 |
+| `rating` | string | - | 综合评级（新浪：买入/增持/中性/减持/卖出等） |
+| `industry` | string | - | 行业（源未披露为空） |
+| `rating_buy_cnt` | number | 家 | 买入家数 |
+| `rating_inc_cnt` | number | 家 | 增持家数 |
+| `rating_hold_cnt` | number | 家 | 中性家数（语义近似 ratingHoldCnt） |
+| `rating_dec_cnt` | number | 家 | 减持家数 |
+| `rating_sell_cnt` | number | 家 | 卖出家数 |
+| `rating_cnt` | number | 家 | 评级家数合计（买入+增持+中性+减持+卖出，派生） |
+| `forecast_institution_count` | number | 家 | 评级机构数（目标涨幅排名表） |
+| `avg_target_price` | number | 元 | 平均目标价 |
+| `max_target_price` | number | 元 | 最高目标价 |
+| `min_target_price` | number | 元 | 最低目标价 |
+| `avg_target_upside` | number | % | 平均目标涨幅 |
 
 ### 盈利预测（每股收益）（`profitForecast`）
 
@@ -2005,13 +2114,14 @@
 ### 三表指标（同花顺长表）（`financeSheet`）
 
 - 域：公司财务
-- 描述：同花顺利润表/资产负债表/现金流量表-按报告期长表（对应 finance 的补充抽取，非 ashareapi 官方/非等价）：来自 AKShare stock_profit_sheet_ths / stock_balance_sheet_ths / stock_cash_flow_sheet_ths（basic.10jqka.com.cn，statement 参数 profit/balance/cashflow，默认 profit），字段 report_date/report_name/report_period/quarter_name/metric_name/value/single/yoy/mom/single_yoy；实测 600519 profit 2550 行/51 metrics、balance 5950 行/119 metrics、cashflow 4500 行/90 metrics；单位为各 metric 原始口径（未统一），可作为 finance 三表 raw 字段的候选来源。
+- 描述：同花顺利润表/资产负债表/现金流量表-按报告期长表（对应 finance 的补充抽取，非 ashareapi 官方/非等价）：来自 AKShare stock_profit_sheet_ths / stock_balance_sheet_ths / stock_cash_flow_sheet_ths（basic.10jqka.com.cn，statement 参数 profit/balance/cashflow，默认 profit），字段 report_date/statement/report_name/report_period/quarter_name/metric_name/value/single/yoy/mom/single_yoy；statement=profit 对应 ashareapi type=income；实测 600519 profit 2550 行/51 metrics、balance 5950 行/119 metrics、cashflow 4500 行/90 metrics；单位为各 metric 原始口径（未统一），可作为 finance 三表 raw 字段的候选来源。
 - 主键：`code|report_date|metric_name`（code（查询参数）+ 报告期日期 + 指标名 唯一标识一条利润表指标）
 - 默认参数：`{"code":"sh600519","statement":"profit","indicator":"按报告期","limit":120}`
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
 | `report_date` | string | - | 报告期日期（YYYY-MM-DD） |
+| `statement` | string | - | 报表类型（profit 利润表 / balance 资产负债表 / cashflow 现金流量表；profit 对应 ashareapi income） |
 | `report_name` | string | - | 报告名称 |
 | `report_period` | string | - | 报告期（源格式） |
 | `quarter_name` | string | - | 季度名称 |
@@ -2021,6 +2131,107 @@
 | `yoy` | number | - | 同比 |
 | `mom` | number | - | 环比 |
 | `single_yoy` | number | - | 单季同比 |
+
+### 财务派生比率（TTM / 每股）（`financeRatios`）
+
+- 域：公司财务
+- 描述：由同花顺三表（AKShare stock_profit_sheet_ths / stock_balance_sheet_ths / stock_cash_flow_sheet_ths）按同一报告期合并计算的财务派生指标（非 ashareapi 官方/非等价，仅填补 finance 剩余可验证字段）：EPS=归母净利润/总股本、EPSTTM=归母净利润TTM/总股本、ROETTM=归母净利润TTM/归母权益、ROECut=扣非归母净利润/归母权益、ROECut_Q=单季扣非归母净利润/归母权益、ROE_Q=单季归母净利润/归母权益、ROATTM=净利润TTM/总资产、MainIncomePS=营业收入/总股本、OperatingRevenuePSTTM=营业收入TTM/总股本、OperCashFlowPSTTM=经营现金流TTM/总股本、CashFlowPSTTM=现金及等价物净增加额TTM/总股本、EBIT=利润总额+利息费用-利息收入、RoeYOY_Q=单季ROE同比变动%、NPPCCGrowRate3Y=归母净利润3年复合增速、ORComGrowRate3Y=营业收入3年复合增速；InterestBearDebt=短期借款+长期借款+应付债券+应付短期债券+租赁负债+一年内到期的非流动负债+吸收存款及同业存放等有利息负债项目之和（同花顺三表摘要可用项）；DebtARatioCutADRecp=(负债合计-合同负债)/(资产总额-合同负债)×100（剔除预收/合同负债后的资产负债率；同花顺摘要无单独预收款项列，仅扣合同负债）；OperCashInToDueDebt_Q=单季经营现金流净额/(短期借款+一年内到期的非流动负债+应付票据)×100；NetOperCycle=同花顺 keyIndicator.business_cycle(存货+应收周转天数)-应付账款周转天数（应付天数=季度天数×(期末应付账款+上年末应付账款)/(2×营业成本累计)）；默认 sh600519、按报告期倒序、limit=8；单位：股/元/%、比率按字段说明；仅作学术研究，不构成投资建议。
+- 主键：`code|report_date`（股票代码 + 报告期 唯一标识一条财务派生比率记录）
+- 默认参数：`{"code":"sh600519","limit":8}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码（带市场前缀） |
+| `report_date` | string | - | 报告期（YYYY-MM-DD） |
+| `paid_in_capital` | number | 股 | 总股本（同花顺 balance.equity，股） |
+| `parent_holder_equity` | number | 元 | 归母权益（同花顺 balance.parent_holder_equity_total） |
+| `total_assets` | number | 元 | 总资产（同花顺 balance.assets_total） |
+| `parent_net_profit` | number | 元 | 归母净利润（累计） |
+| `parent_net_profit_ttm` | number | 元 | 归母净利润 TTM |
+| `deduct_net_profit` | number | 元 | 扣非归母净利润（累计） |
+| `eps` | number | 元 | EPS（归母净利润/总股本） |
+| `eps_ttm` | number | 元 | EPSTTM（归母净利润TTM/总股本） |
+| `roe_ttm` | number | % | ROETTM（归母净利润TTM/归母权益×100） |
+| `roe_q` | number | % | ROE_Q（单季归母净利润/归母权益×100） |
+| `roe_cut` | number | % | ROECut（扣非归母净利润/归母权益×100） |
+| `roe_cut_q` | number | % | ROECut_Q（单季扣非归母净利润/归母权益×100） |
+| `roa_ttm` | number | % | ROATTM（净利润TTM/总资产×100） |
+| `main_income_ps` | number | 元 | MainIncomePS（营业收入/总股本） |
+| `operating_revenue_ps_ttm` | number | 元 | OperatingRevenuePSTTM（营业收入TTM/总股本） |
+| `operating_cashflow_ps_ttm` | number | 元 | OperCashFlowPSTTM（经营现金流TTM/总股本） |
+| `cashflow_ps_ttm` | number | 元 | CashFlowPSTTM（现金净增加额TTM/总股本） |
+| `ebit` | number | 元 | EBIT（利润总额+财务利息费用-财务利息收入） |
+| `roe_yoy_q` | number | % | RoeYOY_Q（单季ROE同比变动，%） |
+| `nppcc_grow_rate_3y` | number | % | NPPCCGrowRate3Y（归母净利润3年复合增速，%） |
+| `or_com_grow_rate_3y` | number | % | ORComGrowRate3Y（营业收入3年复合增速，%） |
+| `interest_bear_debt` | number | 元 | InterestBearDebt（短期借款+长期借款+应付债券+应付短期债券+租赁负债+一年内到期非流动负债+吸收存款及同业存放+拆入/拆出等可用项之和） |
+| `debt_ratio_cut_ad_recp` | number | % | DebtARatioCutADRecp（(负债合计-合同负债)/(资产总额-合同负债)×100；同花顺摘要无单独预收款项列） |
+| `oper_cash_in_to_due_debt_q` | number | % | OperCashInToDueDebt_Q（单季经营现金流净额/(短期借款+一年内到期非流动负债+应付票据)×100） |
+| `net_oper_cycle` | number | 天 | NetOperCycle（business_cycle−应付账款周转天数；应付天数=季度天数×(期末+上年末AP)/(2×营业成本累计)） |
+
+### ETF 规模估算（份额×净值）（`etfSize`）
+
+- 域：基金
+- 描述：按上交所 ETF 份额（AKShare fund_etf_scale_sse，经 etf_shares）与同花顺 ETF 单位净值（AKShare fund_etf_spot_ths，latest_unit_nav / prev_unit_nav）估算 ETF 规模：etf_size = fund_shares × nav；nav_basis=latest（份额日与同花顺最新交易日相同）或 prev（份额日早于最新交易日，使用 prev_unit_nav，日期匹配为近似）；另结合新浪 ETF 快照（etf_spot，price 为 0 时回退 prev_close）与同花顺 latest_unit_nav 估算折溢价率 discount_rate=(price-nav)/nav×100；shares_chg=当前份额−上一交易日份额（向前尝试至多15个自然日找到有数据的交易日）、shares_chg_ratio=shares_chg/当前份额×100；turnover_rate=etfSpot.amount/etf_size×100（盘中成交额快照近似换手率）；仅覆盖上交所 ETF（sh 开头），不支持深交所/场外；实测 sh510300（2026-12-22 份额 67,333,987,700 × prev nav 4.0348=271,679,173,571.96，与 ashareapi etfSize=271,679,173,571.96 一致；shares_chg=3,047,400,000、ratio≈4.526%）；用于 etf.etfSize/etf.size/etf.disc/etf.etfDisc/sharesChg/sharesChgRatio/turnoverRate/etfTurnoverR 字段候选（近似）。
+- 主键：`code|trade_date`（基金代码 + 份额统计日期 唯一标识一条 ETF 规模估算记录）
+- 默认参数：`{"date":"20261222","limit":50}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 基金代码（带市场前缀，如 sh510300） |
+| `name` | string | - | 基金简称（上交所份额表） |
+| `trade_date` | string | - | 份额统计日期（YYYY-MM-DD） |
+| `fund_shares` | number | 份 | 基金份额（份） |
+| `nav_basis` | string | - | 净值取值依据：latest（最新交易日）/ prev（上一交易日） |
+| `nav` | number | 元 | 单位净值（同花顺 latest_unit_nav 或 prev_unit_nav） |
+| `etf_size` | number | 元 | ETF 规模估算（fund_shares×nav） |
+| `etf_size_yi` | number | 亿元 | ETF 规模估算（亿元；=etf_size/1e8，近似 totalMV 单位） |
+| `price` | number | 元 | 参考价格（新浪 etfSpot.price；为 0 时回退 prev_close） |
+| `discount_rate` | number | % | 折溢价率（=(price−同花顺 latest_unit_nav)/nav×100；近似） |
+| `shares_chg` | number | 份 | 份额变化（当前 fund_shares − 上一交易日 fund_shares；上一交易日向前最多找15个自然日） |
+| `shares_chg_ratio` | number | % | 份额变化率（=shares_chg/当前 fund_shares×100；近似） |
+| `turnover_rate` | number | % | 换手率近似（=etfSpot.amount/etf_size×100；盘中快照时点） |
+
+### ETF 基金档案（同花顺）（`etfProfile`）
+
+- 域：基金
+- 描述：同花顺基金基本信息（AKShare fund_info_ths，symbol=6位基金代码，如 510300；非东财 push2）：返回基金代码/简称/全称/类型/投资类型/基金经理/成立日期/成立规模/管理费/托管费/管理人/托管人/最高认购费/最高申购费/最高赎回费/业绩比较基准等；用于补 etf 的 establishDate/manageInstitution/trusteeInstitution/managementFee/custodyFee/subscriptionFee 等档案字段；仅单只基金、按原网页键值对解析；实测 510300 返回 18 行（5 亿+基金）。
+- 主键：`code`（基金代码唯一标识一条 ETF 档案）
+- 默认参数：`{"code":"sh510300"}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 基金代码（带市场前缀，如 sh510300） |
+| `name` | string | - | 基金简称 |
+| `full_name` | string | - | 基金全称 |
+| `fund_type` | string | - | 基金类型（如 ETF） |
+| `invest_type` | string | - | 投资类型（如 指数型） |
+| `manager` | string | - | 基金经理 |
+| `management_company` | string | - | 基金管理人 |
+| `trustee_institution` | string | - | 基金托管人 |
+| `establish_date` | string | - | 成立日期（YYYY-MM-DD） |
+| `establish_size` | string | - | 成立规模（源文本，如 329.69亿份） |
+| `management_fee` | number | % | 管理费（源百分比，如 0.15） |
+| `custody_fee` | number | % | 托管费（源百分比，如 0.05） |
+| `max_subscription_fee` | number | % | 最高认购费（%） |
+| `max_purchase_fee` | number | % | 最高申购费（%） |
+| `max_redemption_fee` | number | % | 最高赎回费（%） |
+| `benchmark` | string | - | 业绩比较基准 |
+
+### ETF 持仓集中度（腾讯持仓汇总）（`etfHoldingsSummary`）
+
+- 域：基金
+- 描述：基于腾讯 ETF 持仓明细（AKShare fund_etf_holdings_tx，symbol=6位基金代码）按 市值占比 排序汇总：holdings_count=披露持仓条数、top10_ratio=前10大持仓市值占比合计、top20_ratio=前20大持仓市值占比合计、total_weight=全部披露持仓市值占比合计；用于补 etf.prlistTop20Ratio（ashareapi 参考 sh510300=32.15，实网 2026-12-24 腾讯持仓 top20=32.5906，时点/口径近似）；仅支持 A 股 ETF 代码，返回一只基金一行；原接口非实时、约 5s。
+- 主键：`code`（ETF 代码唯一标识一条持仓汇总）
+- 默认参数：`{"code":"sh510300"}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | ETF 代码（带市场前缀，如 sh510300） |
+| `holdings_count` | number | 条 | 披露持仓条数 |
+| `top10_ratio` | number | % | 前10大持仓市值占比合计（%） |
+| `top20_ratio` | number | % | 前20大持仓市值占比合计（%） |
+| `total_weight` | number | % | 全部披露持仓市值占比合计（%） |
 
 ### ETF 申购赎回清单（PCF）（`etfPcf`）
 
@@ -2128,18 +2339,117 @@
 | `mom` | number | - | 环比（比率小数） |
 | `single_yoy` | number | - | 单季同比（比率小数） |
 
+### 美股与指数日K（`usKline`）
+
+- 域：美股行情
+- 描述：AKShare stock_us_hist_sina 个股历史行情及 index_us_daily_sina 指数日线。指数仅支持 .DJI、.IXIC、.INX、.NDX，不复权。个股支持 daily、weekly、monthly。count 上限 9999。
+- 主键：`symbol|date`（symbol 为美股代码，date 为交易日）
+- 默认参数：`{"symbol":"AAPL","count":5}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `symbol` | string | - | 美股或指数代码（如 AAPL、.DJI） |
+| `date` | string | - | 交易日（YYYY-MM-DD） |
+| `open` | number | 美元或指数点 | 开盘价 |
+| `high` | number | 美元或指数点 | 最高价 |
+| `low` | number | 美元或指数点 | 最低价 |
+| `close` | number | 美元或指数点 | 收盘价 |
+| `volume` | number | 股或指数源单位 | 成交量 |
+
+### 境内外期货日线（`futuresKline`）
+
+- 域：期货行情
+- 描述：按 nf_ 或 hf_ 合约代码返回升序日线，保留源交易日和品种计价单位，最多 2000 根。
+- 主键：`code|date`（期货代码和交易日唯一标识一根日线）
+- 默认参数：`{"code":"hf_CL","count":500}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 期货代码 |
+| `date` | string | - | 交易日（YYYY-MM-DD） |
+| `open` | number | 源单位随品种 | 开盘价 |
+| `high` | number | 源单位随品种 | 最高价 |
+| `low` | number | 源单位随品种 | 最低价 |
+| `close` | number | 源单位随品种 | 收盘价 |
+| `volume` | number | 源单位随品种 | 成交量 |
+
+### 境内外期货快照（`futuresSpot`）
+
+- 域：期货行情
+- 描述：AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日、昨结、持仓及成交量，夜盘交易日可为次日。missing 列出未返回的代码。
+- 主键：`code|date|time`（code（含市场前缀）+ date + time 唯一标识一条快照）
+- 默认参数：`{"codes":"hf_CL,hf_GC"}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 期货代码（如 hf_CL 或 nf_RB0） |
+| `name` | string | - | 品种名称（源中文名，如 NYMEX原油） |
+| `price` | number | 源单位随品种 | 最新价 |
+| `prev_settle` | number | 源单位随品种 | 昨日结算价（新浪 hf_ [7]） |
+| `open` | number | 源单位随品种 | 开盘价 |
+| `high` | number | 源单位随品种 | 最高价 |
+| `low` | number | 源单位随品种 | 最低价 |
+| `bid` | number | - | 买价 |
+| `ask` | number | - | 卖价 |
+| `chg` | number | - | 涨跌额（最新价-昨日结算价） |
+| `pct_chg` | number | % | 涨跌幅（%） |
+| `hold` | number | - | 持仓量（源值） |
+| `time` | string | - | 行情时间（HH:MM:SS） |
+| `date` | string | - | 日期（YYYY-MM-DD） |
+| `volume` | number | 手 | 国内连续合约成交量 |
+| `exchange` | string | - | 国内交易所源代码 |
+
+### 外汇即期报价（USD/CNH、USD/CNY）（`fxSpot`）
+
+- 域：外汇行情
+- 描述：新浪财经 hq.sinajs.cn 外汇实时报价（fx_susdcnh/fx_susdcny；用户 2026-12-20 确认仅限本人非商业学术研究、本地缓存）。每行一个货币对（pair=cnh|cny）：time 行情时间 HH:MM:SS、price 最新价、prev 昨收、chg 涨跌额、pct 涨跌幅（%）。
+- 主键：`pair|time`（pair + time 唯一标识一条快照）
+- 默认参数：`{}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `pair` | string | - | 货币对代码：cnh=USD/CNH（离岸）、cny=USD/CNY（在岸） |
+| `name` | string | - | 货币对名称 |
+| `time` | string | - | 行情时间（HH:MM:SS） |
+| `price` | number | - | 最新价 |
+| `prev` | number | - | 昨收（用于计算 pct） |
+| `chg` | number | - | 涨跌额 |
+| `pct` | number | % | 涨跌幅（%） |
+
+### 美股实时报价（新浪）（`usSpot`）
+
+- 域：美股行情
+- 描述：新浪财经 hq.sinajs.cn 美股与美股指数实时报价（gb_ 前缀；用户 2026-12-23 确认新增 sina_us Provider，仅本人非商业学术研究、本地缓存、不公开不再分发）。按 DSH 风格代码（usAAPL、usDJI 等）批量查询，返回价格/涨跌幅/涨跌额/开高低/昨收/成交量/总市值（亿美元）/行情时间；非官方授权或开放许可，不构成投资建议。
+- 主键：`code|time`（code（DSH 风格美股代码）+ time（行情时间）唯一标识一条美股实时报价）
+- 默认参数：`{"codes":"usAAPL,usNVDA"}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | DSH 风格美股/指数代码（如 usAAPL、usDJI） |
+| `name` | string | - | 中文名称（新浪 GBK 解码） |
+| `price` | number | 美元或指数点 | 最新价 |
+| `change_pct` | number | % | 涨跌幅 |
+| `change` | number | 美元或指数点 | 涨跌额 |
+| `prev_close` | number | 美元或指数点 | 昨收 |
+| `open` | number | 美元或指数点 | 开盘价 |
+| `high` | number | 美元或指数点 | 最高价 |
+| `low` | number | 美元或指数点 | 最低价 |
+| `volume` | number | 股 | 成交量 |
+| `market_cap` | number | 亿美元 | 总市值（新浪 f12 美元 / 1e8；指数无市值为 null） |
+| `time` | string | - | 行情时间（YYYY-MM-DD HH:MM:SS） |
+
 ## 3. 已配置 Provider
 
 | id | 名称 | kind | enabled | authorization | 能力 |
 |---|---|---|---|---|---|
-| `synthetic` | 合成样例 | synthetic | 是 | synthetic | `quote`、`kline`、`hot`、`finance`、`sector`、`fundFlow`、`lhb`、`news`、`macro`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator`、`etfThsSpot`、`financeKeyIndicator` |
+| `synthetic` | 合成样例 | synthetic | 是 | synthetic | `quote`、`kline`、`hot`、`finance`、`sector`、`sectorFundFlow`、`fundFlow`、`fundFlowMinute`、`fundFlowBatch`、`lhb`、`news`、`macro`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`institutionalResearchObjects`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`indexMembership`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`institutionRatingSummary`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`financeRatios`、`etfPcf`、`financeIndicator`、`etfThsSpot`、`etfSize`、`etfProfile`、`etfHoldingsSummary`、`financeKeyIndicator`、`usKline`、`futuresKline`、`futuresSpot`、`fxSpot`、`usSpot` |
 | `eastmoney` | 东方财富 | external | 否 | - | `quote`、`kline`、`finance`、`fundFlow`、`lhb`、`sector`、`hot`、`news` |
 | `sina_finance` | 新浪财经 | external | 否 | - | `quote`、`kline`、`news`、`hot` |
 | `tencent_finance` | 腾讯财经 | external | 否 | - | `quote`、`kline`、`hot` |
-| `baostock` | 证券宝（BaoStock） | external | 是 | open-licensed | `quote`、`kline`、`tradeCalendar`、`indexConstituent`、`indexMembership`、`companyProfile`、`valuation`、`finance`、`suspension`、`earningsForecast`、`earningsExpress` |
+| `baostock` | 证券宝（BaoStock） | external | 是 | open-licensed | `quote`、`kline`、`tradeCalendar`、`indexConstituent`、`indexMembership`、`companyProfile`、`valuation`、`finance`、`suspension`、`earningsForecast`、`earningsExpress`、`minute`、`technical` |
 | `tushare` | Tushare | external | 否 | open-licensed | `quote`、`finance`、`fundFlow`、`lhb` |
-| `akshare` | AKShare | external | 是 | open-licensed | `quote`、`kline`、`finance`、`fundFlow`、`lhb`、`macro`、`news`、`sector`、`hot`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexMembership`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`etfPcf`、`financeIndicator`、`etfThsSpot`、`financeKeyIndicator` |
-| `akshare_sina` | AKShare 新浪历史行情通道 | external | 是 | open-licensed | `quote`、`kline` |
+| `akshare` | AKShare | external | 是 | open-licensed | `quote`、`kline`、`finance`、`fundFlow`、`lhb`、`macro`、`news`、`sector`、`sectorFundFlow`、`hot`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`institutionalResearchObjects`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`institutionRatingSummary`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexMembership`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`financeRatios`、`etfPcf`、`financeIndicator`、`etfThsSpot`、`etfSize`、`etfProfile`、`etfHoldingsSummary`、`financeKeyIndicator`、`usKline`、`futuresKline`、`futuresSpot` |
+| `akshare_sina` | AKShare 新浪历史行情通道 | external | 是 | open-licensed | `quote`、`kline`、`technical` |
 | `akshare_em` | AKShare 东方财富财务指标备用通道 | external | 是 | open-licensed | `finance` |
 | `akshare_csindex` | AKShare 中证指数成分备用通道 | external | 是 | open-licensed | `indexConstituent` |
 | `akshare_news_ths` | AKShare 同花顺全球财经直播备用频道 | external | 是 | open-licensed | `news` |
@@ -2168,6 +2478,11 @@
 | `akshare_announcement_cninfo` | AKShare 巨潮资讯公告备用通道（公告） | external | 是 | open-licensed | `announcement` |
 | `akshare_topshareholders_sina` | AKShare 新浪十大股东备用通道（topShareholders） | external | 是 | open-licensed | `topShareholders` |
 | `akshare_lhb_sina` | AKShare 新浪龙虎榜备用通道（lhb） | external | 是 | open-licensed | `lhb` |
+| `sina_fx` | 新浪财经外汇实时（sina_fx，用户确认） | external | 是 | open-licensed | `fxSpot` |
+| `eastmoney_minute` | 东方财富分钟资金流（eastmoney_minute，用户确认） | external | 是 | open-licensed | `fundFlowMinute` |
+| `sina_us` | 新浪财经美股实时（sina_us，用户确认） | external | 是 | open-licensed | `usSpot` |
+| `eastmoney_fundflow` | 东方财富批量资金流（eastmoney_fundflow，用户确认） | external | 是 | open-licensed | `fundFlowBatch` |
+| `tencent_fundflow` | 腾讯个股资金流备援（tencent_fundflow，用户允许评估公开来源后采用） | external | 是 | open-licensed | `fundFlowBatch` |
 
 ## 4. 能力覆盖矩阵（来自 config）
 
@@ -2178,12 +2493,15 @@
 | `hot` | `synthetic`、`akshare` | `eastmoney`、`sina_finance`、`tencent_finance` |
 | `finance` | `synthetic`、`baostock`、`akshare`、`akshare_em` | `eastmoney`、`tushare`、`szse` |
 | `sector` | `synthetic`、`akshare`、`akshare_sector_sina` | `eastmoney`、`sse`、`szse` |
+| `sectorFundFlow` | `synthetic`、`akshare` | - |
 | `fundFlow` | `synthetic`、`akshare` | `eastmoney`、`tushare` |
+| `fundFlowMinute` | `synthetic`、`eastmoney_minute` | - |
+| `fundFlowBatch` | `synthetic`、`eastmoney_fundflow`、`tencent_fundflow` | - |
 | `lhb` | `synthetic`、`akshare`、`akshare_lhb_sina` | `eastmoney`、`tushare`、`sse`、`szse` |
 | `news` | `synthetic`、`akshare`、`akshare_news_ths` | `eastmoney`、`sina_finance` |
 | `macro` | `synthetic`、`akshare`、`worldbank`、`bis`、`ecb`、`eurostat`、`oecd`、`boe`、`treasury`、`boc`、`rba`、`snb`、`boj`、`fed`、`norges`、`statcan` | `nbs`、`pbc` |
 | `tradeCalendar` | `synthetic`、`baostock`、`akshare` | - |
-| `technical` | `synthetic`、`akshare` | - |
+| `technical` | `synthetic`、`baostock`、`akshare`、`akshare_sina` | - |
 | `shareholderCount` | `synthetic`、`akshare`、`akshare_shareholder_cninfo` | - |
 | `topShareholders` | `synthetic`、`akshare`、`akshare_topshareholders_sina` | - |
 | `dividend` | `synthetic`、`akshare`、`akshare_dividend_cninfo` | - |
@@ -2230,6 +2548,7 @@
 | `managementHoldingsThs` | `synthetic`、`akshare` | - |
 | `institutionalResearch` | `synthetic`、`akshare` | - |
 | `institutionalResearchDetail` | `synthetic`、`akshare` | - |
+| `institutionalResearchObjects` | `synthetic`、`akshare` | - |
 | `marginTrading` | `synthetic`、`akshare` | - |
 | `marginSummary` | `synthetic`、`akshare` | - |
 | `northboundFlow` | `synthetic`、`akshare` | - |
@@ -2238,7 +2557,7 @@
 | `northboundHoldingsDetail` | `synthetic`、`akshare` | - |
 | `etfShares` | `synthetic`、`akshare` | - |
 | `indexWeights` | `synthetic`、`akshare` | - |
-| `indexMembership` | `baostock`、`akshare` | - |
+| `indexMembership` | `synthetic`、`baostock`、`akshare` | - |
 | `newIpo` | `synthetic`、`akshare` | - |
 | `southboundStockStats` | `synthetic`、`akshare` | - |
 | `marketActivity` | `synthetic`、`akshare` | - |
@@ -2249,6 +2568,7 @@
 | `indexPb` | `synthetic`、`akshare` | - |
 | `marketDividendYield` | `synthetic`、`akshare` | - |
 | `institutionRatings` | `synthetic`、`akshare` | - |
+| `institutionRatingSummary` | `synthetic`、`akshare` | - |
 | `profitForecast` | `synthetic`、`akshare` | - |
 | `profitForecastNet` | `synthetic`、`akshare` | - |
 | `esgRating` | `synthetic`、`akshare` | - |
@@ -2258,16 +2578,25 @@
 | `equityBondSpread` | `synthetic`、`akshare` | - |
 | `indexList` | `synthetic`、`akshare` | - |
 | `etfKlineHistory` | `synthetic`、`akshare` | - |
-| `minute` | `synthetic`、`akshare` | - |
+| `minute` | `synthetic`、`baostock`、`akshare` | - |
 | `sectorList` | `synthetic`、`akshare` | - |
 | `flash` | `synthetic`、`akshare` | - |
 | `search` | `synthetic`、`akshare` | - |
 | `stockList` | `synthetic`、`akshare` | - |
 | `industryPe` | `synthetic`、`akshare` | - |
 | `financeSheet` | `synthetic`、`akshare` | - |
+| `financeRatios` | `synthetic`、`akshare` | - |
+| `etfSize` | `synthetic`、`akshare` | - |
+| `etfProfile` | `synthetic`、`akshare` | - |
+| `etfHoldingsSummary` | `synthetic`、`akshare` | - |
 | `etfPcf` | `synthetic`、`akshare` | - |
 | `financeIndicator` | `synthetic`、`akshare` | - |
 | `etfThsSpot` | `synthetic`、`akshare` | - |
 | `financeKeyIndicator` | `synthetic`、`akshare` | - |
+| `usKline` | `synthetic`、`akshare` | - |
+| `futuresKline` | `synthetic`、`akshare` | - |
+| `futuresSpot` | `synthetic`、`akshare` | - |
+| `fxSpot` | `synthetic`、`sina_fx` | - |
+| `usSpot` | `synthetic`、`sina_us` | - |
 
 > 仅为学术研究数据整理，不构成投资建议。数据源的实际启用状态与许可/阻塞项以 `node tools/academic_data_ops.js sources --json` 为准。

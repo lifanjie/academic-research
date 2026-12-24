@@ -10,7 +10,7 @@
 | 默认地址 | `http://127.0.0.1:8787`（HTTP REST 与 MCP Streamable HTTP 共用） |
 | MCP stdio | `node mcp/server.js --data-dir <project>/data` |
 | 机器可读规范 | `GET /api/v1/openapi.json` 或 [`openapi.json`](openapi.json) |
-| 鉴权 | 默认不校验；若服务端设置 `ACADEMIC_DATA_API_TOKEN` / `--token`，除 health/openapi 外的 REST 与 `/mcp` 需 `Authorization: Bearer <token>` |
+| 鉴权 | 统一 API Key（在 8766 后台生成，8766 与 8787 共用 `logs/api_keys.json`）：`X-API-Key: <key>` 或 `Authorization: Bearer <key>`；8787 CLI 默认开启强制校验（仅 `--no-require-key` 可关闭，供本地开发），除 health/openapi 外的 REST 与 `/mcp` 均需有效 key（缺凭据 401 `UNAUTHORIZED`，无效/撤销 401 `INVALID_API_KEY`）；兼容旧静态 `ACADEMIC_DATA_API_TOKEN` / `--token` |
 | 数据状态 | `data_status` 可能为 `sample`（合成样例）或 `open-licensed`（如 AKShare）；不得将任一类数据表述为经核验的真实行情、财报或新闻；开放许可数据受其条款约束，不得公开或再分发 |
 | 写入能力 | 无。API/MCP 不提供聚合、写入、删除、修复 |
 | 服务边界 | 仅回环绑定；不供公网直接访问；无 CORS；带非回环 `Origin` 返回 403 |

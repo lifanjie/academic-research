@@ -24,8 +24,53 @@ const {
 const { inspectSources } = require(path.join(ROOT, "src/source_registry.js"));
 const { loadConfiguredProviders } = require(path.join(ROOT, "src/provider_loader.js"));
 const { SourceRouter, loadSourcePolicy } = require(path.join(ROOT, "src/source_router.js"));
+const {
+  AccumulationStore, ACCUMULABLE_CAPABILITIES, DEFAULT_PRUNING, isAccumulable,
+} = require(path.join(ROOT, "src/accumulation.js"));
 
 const CAPABILITIES = CAPABILITY_IDS;
+
+// 磁盘缓存目录（已在 .gitignore 中）。此前所有生产入口都没有传 cacheDir，
+// FileCache 从未真正生效，每次取数都真实回源——这正是 AKShare 限流冷却的放大器。
+// ACADEMIC_CACHE_DIR=off 可显式关闭（用于需要强制回源的核验场景）。
+const DEFAULT_DATA_DIR = path.join(ROOT, "data");
+const CACHE_DIR = process.env.ACADEMIC_CACHE_DIR === "off"
+  ? null
+  : path.resolve(process.env.ACADEMIC_CACHE_DIR || path.join(ROOT, ".cache", "provider"));
+// 窗口型能力的旁路累积缓存目录：独立于 provider 缓存与 data/ 归档。
+// ACADEMIC_ACCUMULATION_DIR=off 可关闭累积（用于需要「零累积」语义的核验场景）。
+const ACCUMULATION_DIR = process.env.ACADEMIC_ACCUMULATION_DIR === "off"
+  ? null
+  : path.resolve(process.env.ACADEMIC_ACCUMULATION_DIR || path.join(ROOT, ".cache", "accumulation"));
+// 累积裁剪策略：maxRows 行数上限、maxDays 数据日期跨度、maxAgeDays 合并时间 TTL、maxDataAgeDays 数据日期 TTL；0 表示关闭该维度。
+function envPositiveIntOrDefault(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === null || raw === "") return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+const ACCUMULATION_PRUNING = {
+  maxRows: envPositiveIntOrDefault("ACADEMIC_ACCUMULATION_MAX_ROWS", DEFAULT_PRUNING.maxRows),
+  maxDays: envPositiveIntOrDefault("ACADEMIC_ACCUMULATION_MAX_DAYS", DEFAULT_PRUNING.maxDays),
+  maxAgeDays: envPositiveIntOrDefault("ACADEMIC_ACCUMULATION_MAX_AGE_DAYS", DEFAULT_PRUNING.maxAgeDays),
+  maxDataAgeDays: envPositiveIntOrDefault("ACADEMIC_ACCUMULATION_MAX_DATA_AGE_DAYS", DEFAULT_PRUNING.maxDataAgeDays),
+};
+
+/**
+ * 解析本次运行使用的缓存目录。
+ *
+ * 只有「跑在项目默认 data 目录」时才使用共享的项目级缓存；
+ * 一旦 dataDir 是别处（测试的临时目录、受控调用的独立目录），缓存必须跟着 dataDir 走。
+ * 否则临时目录的运行会读写真实项目缓存：既让测试断言被历史缓存污染，
+ * 也会把测试用的假 provider 数据写进生产缓存。
+ */
+function resolveCacheDir(dataDir, injected) {
+  if (process.env.ACADEMIC_CACHE_DIR === "off") return null;
+  if (injected) return path.join(path.resolve(dataDir), ".cache");
+  const resolved = path.resolve(dataDir);
+  if (resolved !== path.resolve(DEFAULT_DATA_DIR)) return path.join(resolved, ".cache");
+  return CACHE_DIR;
+}
 
 function appendJsonl(file, obj) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -142,12 +187,12 @@ async function runAggregate(options) {
       return { ok: false, error: { code: "INVALID_PARAM", message: "aggregate --failover 暂不支持 --params（failover 模式沿用默认参数）" } };
     }
     return runFailoverAggregate({
-      dataDir, requested, targets, providers,
+      dataDir, cacheDir: resolveCacheDir(dataDir, true), requested, targets, providers,
       policy: opts.policy || loadSourcePolicy(ROOT),
       actor: opts.actor || "academic_data_ops",
     });
   }
-  const aggregator = new Aggregator({ providers, archiveDir: dataDir });
+  const aggregator = new Aggregator({ providers, archiveDir: dataDir, cacheDir: resolveCacheDir(dataDir, Array.isArray(opts.providers) && opts.providers.length > 0) });
   if (opts.params !== undefined && opts.params !== null && targets.length !== 1) {
     return { ok: false, error: { code: "INVALID_PARAM", message: "aggregate 的 --params 仅在指定单个 capability 时可用" } };
   }
@@ -194,8 +239,8 @@ async function runAggregate(options) {
  * 依次尝试候选源，采用第一个成功源的数据写归档（只写该源，不重复请求）；没有 order 的能力
  * 沿用原有全源聚合语义。attempts / fallback_used 写入 aggregation_log.jsonl，差异不静默覆盖。
  */
-async function runFailoverAggregate({ dataDir, requested, targets, providers, policy, actor }) {
-  const router = new SourceRouter({ providers, policy });
+async function runFailoverAggregate({ dataDir, cacheDir = resolveCacheDir(dataDir, false), requested, targets, providers, policy, actor }) {
+  const router = new SourceRouter({ providers, policy, cacheDir });
   const order = (policy && policy.order) || {};
   const actorName = actor || "academic_data_ops";
   const results = [];
@@ -205,7 +250,7 @@ async function runFailoverAggregate({ dataDir, requested, targets, providers, po
     const candidates = Array.isArray(order[cap]) ? order[cap] : [];
     if (candidates.length === 0) {
       // 未配置切换策略：沿用原有全源聚合语义（避免把口径不同的源当备份）。
-      const aggregator = new Aggregator({ providers, archiveDir: dataDir });
+      const aggregator = new Aggregator({ providers, archiveDir: dataDir, cacheDir });
       const res = await aggregator.aggregate(cap, params);
       appendJsonl(path.join(dataDir, "aggregation_log.jsonl"), {
         time: nowIso(), kind: "aggregation", action: "aggregate", mode: "failover-no-policy-all-sources",
@@ -473,7 +518,14 @@ function createConfiguredRouter() {
   if (!loaded.ok || loaded.providers.length === 0) {
     throw new Error(loaded.issues.map((i) => `${i.source}: ${i.message}`).join("；") || "没有可用的合规 provider");
   }
-  return new SourceRouter({ providers: loaded.providers, policy: loadSourcePolicy(ROOT) });
+  return new SourceRouter({
+    providers: loaded.providers,
+    policy: loadSourcePolicy(ROOT),
+    cacheDir: CACHE_DIR,
+    // 空结果切换默认开启：主源返回 0 行可能是静默故障，自动尝试下一源；全空则回第一个空结果。
+    emptyFallback: process.env.ACADEMIC_EMPTY_FALLBACK !== "off",
+    accumulation: ACCUMULATION_DIR ? { dir: ACCUMULATION_DIR, pruning: ACCUMULATION_PRUNING } : null,
+  });
 }
 
 /**
@@ -496,8 +548,41 @@ async function runFetch(options) {
 }
 
 /**
- * 只读交叉校验（不写归档）：两个及以上源按主键逐字段比较，差异显式列出。
- */
+   * 显式取窗口型能力的本地累积历史：正常容灾取数（成功即旁路 merge）后，
+   * 返回按 catalog 主键去重后的全部累积行，使超出上游窗口的日期仍可回溯。
+   * 累积写入 .cache/accumulation/，不写 data/ 归档。
+   */
+async function runAccumulated(options) {
+  const opts = options || {};
+  const capability = opts.capability;
+  if (!CAPABILITIES.includes(capability)) {
+    return { ok: false, capability, error: { code: "CAPABILITY_NOT_SUPPORTED", message: `未知 capability：${capability}` } };
+  }
+  if (!isAccumulable(capability)) {
+    return {
+      ok: false, capability, error: {
+        code: "NOT_ACCUMULABLE",
+        message: `${capability} 未纳入累积白名单（主键不含日期或上游历史完整），可直接用 fetch`,
+        allowed: Object.keys(ACCUMULABLE_CAPABILITIES),
+      },
+    };
+  }
+  const params = opts.params && typeof opts.params === "object" ? opts.params : (DEFAULT_PARAMS[capability] || {});
+  let router;
+  try {
+    router = opts.router || createConfiguredRouter();
+  } catch (err) {
+    return { ok: false, capability, params, error: { code: "PROVIDER_LOAD_FAILED", message: err.message } };
+  }
+  if (!router.accumulation) {
+    return { ok: false, capability, params, error: { code: "ACCUMULATION_DISABLED", message: "累积缓存未启用（ACADEMIC_ACCUMULATION_DIR=off）" } };
+  }
+  return router.fetchAccumulated(capability, params, { sources: opts.sources || undefined });
+}
+
+/**
+   * 只读交叉校验（不写归档）：两个及以上源按主键逐字段比较，差异显式列出。
+   */
 async function runCrossCheck(options) {
   const opts = options || {};
   const capability = opts.capability;
@@ -551,7 +636,7 @@ async function runHealthCheck(options) {
         throw new Error(loaded.issues.map((i) => `${i.source}: ${i.message}`).join("；") || "没有可用的合规 provider");
       }
       policy = opts.policy || loadSourcePolicy(ROOT);
-      router = new SourceRouter({ providers: loaded.providers, policy });
+      router = new SourceRouter({ providers: loaded.providers, policy, cacheDir: CACHE_DIR });
     }
   } catch (err) {
     return {
@@ -665,6 +750,7 @@ function printHelp() {
   sources                      查看外部数据源配置、授权/许可状态与阻塞项（--json 为机器可读）
   aggregate [capability|all]   用合规 provider 聚合（默认 all，会追加归档；--source 可限定单个 provider；--failover 按 source_policy.order 自动切换，主源失败改用下一个源，无 order 的能力沿用全源聚合）
   fetch <capability>           只读容灾取数：按候选顺序尝试，失败自动切换到下一个源（不写归档）
+  accumulated <capability>     窗口型能力累积历史：取数并合并 .cache/accumulation 中按主键去重的历史（不写归档；limitUp/brokenBoard/marketActivity/limitDown/strongPool/previousLimitUp）
   crosscheck <capability>      只读交叉校验：≥2 个源按主键逐字段比较，输出一致性与差异（不写归档）
   healthcheck                  只读多源健康巡检：对策略中列出的能力汇总多源一致/不一致/失败/单源状态（不写归档；多源能力会调用外部源；--write 另存快照 reports/healthcheck-*.json）
   report [--write]             输出 Markdown 状态报告；--write 写入 reports/
@@ -677,8 +763,17 @@ function printHelp() {
   --failover                   aggregate 时启用策略驱动的自动切换（需要 config/source_policy.json 的 order）
   --capabilities <a,b,...>     healthcheck 只检查指定能力（缺省检查 source_policy 中列出的全部能力）
   --reports-dir <dir>          healthcheck --write 的快照目录（默认 <project>/reports）
-  --json                       机器可读 JSON 输出（status/check/catalog/aggregate/healthcheck）
+  --json                       机器可读 JSON 输出（status/check/catalog/aggregate/healthcheck/accumulated）
   --write                      report 写入 reports/data-focus-<UTC时间>.md；healthcheck 写入 reports/healthcheck-<UTC时间>.json
+
+环境变量：
+  ACADEMIC_CACHE_DIR=off       关闭 provider 磁盘缓存（默认 .cache/provider）
+  ACADEMIC_ACCUMULATION_DIR=off 关闭窗口型能力累积缓存（默认 .cache/accumulation）
+  ACADEMIC_ACCUMULATION_MAX_ROWS 单能力累积行数上限，默认 5000，0 关闭行数裁剪
+  ACADEMIC_ACCUMULATION_MAX_DAYS 单能力累积数据日期跨度上限(自然日)，默认 365，0 关闭跨度裁剪
+  ACADEMIC_ACCUMULATION_MAX_AGE_DAYS 严格TTL(自然日)：按系统时钟与合并时间判过期，默认 365，0 关闭
+  ACADEMIC_ACCUMULATION_MAX_DATA_AGE_DAYS 严格TTL(自然日)：按系统时钟与数据日期判过期，默认 365，0 关闭
+  ACADEMIC_EMPTY_FALLBACK=off     关闭空结果切换（默认开启：主源0行时自动尝试下一源，全空则回第一个空结果）
 
 退出码：0 通过；1 检查失败或命令错误。`);
 }
@@ -754,6 +849,39 @@ async function main(argv) {
     }
     return result.ok ? 0 : 1;
   }
+  if (args.command === "accumulated") {
+    const capability = args.positionals[0];
+    if (!capability) {
+      console.error("用法：node tools/academic_data_ops.js accumulated <capability> [--sources a,b] [--params '<json>'] [--json]");
+      return 1;
+    }
+    let params;
+    let sources;
+    try {
+      params = parseParamsFlag(args.flags.params);
+      sources = parseSourcesFlag(args.flags.sources);
+    } catch (err) {
+      console.error(err.message);
+      return 1;
+    }
+    const result = await runAccumulated({ capability, params: params || undefined, sources: sources || undefined });
+    if (args.flags.json) console.log(JSON.stringify(result, null, 2));
+    else if (!result.ok) {
+      console.log(`accumulated ${capability}：无法完成 ${result.error.code} ${result.error.message}`);
+    } else {
+      const acc = result.meta.accumulation || {};
+      console.log(`accumulated ${capability}：成功，实际来源 ${result.source}，累积行 ${acc.accumulated_rows}/${result.data.count}（本次上游 ${acc.upstream_rows} 行）`);
+      if (typeof acc.pruned === "number") {
+        const bits = [];
+        if (typeof acc.expired === "number" && acc.expired > 0) bits.push(`合并时间TTL ${acc.expired} 行`);
+        if (typeof acc.expired_by_data === "number" && acc.expired_by_data > 0) bits.push(`数据日期TTL ${acc.expired_by_data} 行`);
+        const detail = bits.length ? `（其中 ${bits.join("、")}）` : "";
+        console.log(`本次裁剪：${acc.pruned} 行（maxRows/maxDays/maxAgeDays/maxDataAgeDays 策略）${detail}`);
+      }
+      console.log(`注意：${acc.note || ""}`);
+    }
+    return result.ok ? 0 : 1;
+  }
   if (args.command === "fetch" || args.command === "crosscheck") {
     const capability = args.positionals[0];
     if (!capability) {
@@ -774,8 +902,16 @@ async function main(argv) {
       if (args.flags.json) console.log(JSON.stringify(result, null, 2));
       else if (result.ok) {
         console.log(`fetch ${capability}：成功，实际来源 ${result.source}`);
-        for (const a of (result.meta.attempts || [])) console.log(`- ${a.source}: ${a.ok ? "ok" : `失败(${a.error_code || "unknown"})`}`);
+        for (const a of (result.meta.attempts || [])) {
+          const mark = a.empty_result ? "空结果→切换" : (a.ok ? "ok" : `失败(${a.error_code || "unknown"})`);
+          console.log(`- ${a.source}: ${mark}`);
+        }
         console.log(`fallback_used=${Boolean(result.meta.fallback_used)}`);
+        if (result.meta.empty_fallback_used) {
+          console.log(`空结果切换：${(result.meta.empty_sources || []).join(",")}（这些源0行，已从下一源取到数据）`);
+        } else if (result.meta.empty_result) {
+          console.log("所有候选源均为空结果，返回第一个源的空数据（非故障）");
+        }
       } else {
         console.log(`fetch ${capability}：失败 ${result.error.code} ${result.error.message}`);
       }
@@ -846,6 +982,7 @@ module.exports = {
   runAggregate,
   runFailoverAggregate,
   runFetch,
+  runAccumulated,
   runCrossCheck,
   runHealthCheck,
   writeHealthcheckSnapshot,

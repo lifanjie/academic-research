@@ -18,13 +18,16 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const cluster = require("cluster");
 const { URL } = require("url");
 
 const {
   API_VERSION, DISCLAIMER, DataAccessError,
-  queryArchive, catalogPayload, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
+  queryArchive, exportArchive, catalogPayload, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
 } = require("../src/data_access");
 const { CAPABILITY_IDS } = require("../src/catalog");
+const { RealtimeGateway } = require("../src/realtime_gateway");
+const { ApiKeyStore } = require("../src/api_keys");
 const { createCallLogger, DEFAULT_CALL_LOG_PATH } = require("../src/call_log");
 const { buildOpenApiSpec } = require("./openapi");
 const { createMcpHandler } = require("../mcp/server");
@@ -131,15 +134,54 @@ function createDataApiServer(opts) {
   }
   const dataDir = path.resolve(options.dataDir || DEFAULT_DATA_DIR);
   const token = options.token ? String(options.token) : "";
+  const requireKey = options.requireKey === true || options.requireKey === "true" || options.requireKey === 1;
+  const keysFilePath = path.resolve(options.keysFile || process.env.ACADEMIC_API_KEYS_FILE || process.env.ACADEMIC_ADMIN_KEYS_FILE || path.join(ROOT, "logs", "api_keys.json"));
+  const apiKeys = options.apiKeyStore || new ApiKeyStore(keysFilePath);
   const callLogPathRaw = options.callLogPath !== undefined ? options.callLogPath : "";
   const callLogger = callLogPathRaw ? createCallLogger(path.resolve(String(callLogPathRaw))) : null;
-  const mcpHandler = createMcpHandler({ dataDir, projectRoot: ROOT });
   const openApi = buildOpenApiSpec();
+  const realtime = options.realtimeGateway || new RealtimeGateway({
+    root: ROOT,
+    includeExternal: process.env.ACADEMIC_OFFLINE !== "1",
+    realtimePolicy: options.realtimePolicy || undefined,
+    sharedCacheDir: options.sharedCacheDir === undefined ? undefined : options.sharedCacheDir,
+  });
 
-  function requireToken(req, res) {
-    if (!token) return true;
-    if (tokenMatches(req.headers.authorization, token)) return true;
-    writeError(res, 401, "UNAUTHORIZED", "需要有效的 Authorization: Bearer token", undefined, {
+  const mcpHandler = createMcpHandler({ dataDir, projectRoot: ROOT, realtimeGateway: realtime });
+
+  function presentedKey(req) {
+    const xKey = req.headers["x-api-key"];
+    if (typeof xKey === "string" && xKey.trim()) return xKey.trim();
+    const auth = req.headers.authorization;
+    if (typeof auth === "string") {
+      const m = /^Bearer\s+(.+)$/i.exec(auth.trim());
+      if (m) return m[1].trim();
+    }
+    return "";
+  }
+
+  /**
+   * 统一鉴权：启用 requireKey（--require-key / ACADEMIC_DATA_REQUIRE_KEY=1）或配置静态 token 时生效。
+   * 接受 8766 后台生成并在 logs/api_keys.json 共享的 API Key（X-API-Key 或 Authorization: Bearer），
+   * 以及可选的静态 token（ACADEMIC_DATA_API_TOKEN / --token，兼容旧接入）。
+   */
+  function requireAuth(req, res) {
+    if (!token && !requireKey) return true;
+    const credentials = req.rawHeaders.filter((h, i) => i % 2 === 0 && /^(authorization|x-api-key)$/i.test(h));
+    if (credentials.length > 1) {
+      writeError(res, 400, "AMBIGUOUS_CREDENTIALS", "请只发送一个鉴权请求头");
+      return false;
+    }
+    const candidate = presentedKey(req);
+    if (candidate) {
+      let principal = null;
+      try { principal = apiKeys.authenticate(candidate); } catch (err) { principal = null; }
+      if (principal) return true;
+    }
+    if (token && tokenMatches(req.headers.authorization, token)) return true;
+    const hadCredential = Boolean(candidate) || Boolean(req.headers.authorization) || Boolean(req.headers["x-api-key"]);
+    writeError(res, 401, hadCredential ? "INVALID_API_KEY" : "UNAUTHORIZED",
+      hadCredential ? "API Key / token 无效或已撤销" : "需要有效的 API Key（X-API-Key 或 Authorization: Bearer）或 token", undefined, {
       "WWW-Authenticate": 'Bearer realm="academic-research-data"',
     });
     return false;
@@ -153,7 +195,7 @@ function createDataApiServer(opts) {
         "本服务不提供 MCP GET SSE 流或会话删除；请使用 POST /mcp（无状态 JSON 响应模式）", undefined, { Allow: "POST" });
       return;
     }
-    if (!requireToken(req, res)) return;
+    if (!requireAuth(req, res)) return;
     const ctype = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
     if (ctype !== "application/json") {
       writeError(res, 415, "UNSUPPORTED_MEDIA_TYPE", "Content-Type 须为 application/json");
@@ -261,6 +303,11 @@ function createDataApiServer(opts) {
       return;
     }
 
+    if ([...parsed.searchParams.keys()].some(k => /^(api[-_]?key|access_token|token)$/i.test(k))) {
+      writeError(res, 400, "INVALID_PARAM", "凭据只能通过请求头传递");
+      return;
+    }
+
     if (pathname === "/mcp") {
       await handleMcp(req, res);
       return;
@@ -288,6 +335,8 @@ function createDataApiServer(opts) {
           catalog: "/api/v1/catalog",
           archive: "/api/v1/archive",
           archive_by_capability: "/api/v1/archive/{capability}",
+          archive_export: "/api/v1/archive/export",
+          realtime: "/api/v1/realtime/{capability}",
           provider: "/api/v1/provider/{capability}",
           status: "/api/v1/status",
           sources: "/api/v1/sources",
@@ -302,10 +351,10 @@ function createDataApiServer(opts) {
       writeJson(res, 200, openApi);
       return;
     }
-    if (!requireToken(req, res)) return;
+    if (!requireAuth(req, res)) return;
 
     if (pathname === "/api/v1/catalog") {
-      writeJson(res, 200, catalogPayload(dataDir));
+      writeJson(res, 200, catalogPayload(dataDir, Object.fromEntries(parsed.searchParams), realtime));
       return;
     }
     if (pathname === "/api/v1/status") {
@@ -325,6 +374,28 @@ function createDataApiServer(opts) {
       writeJson(res, 200, result);
       return;
     }
+    if (pathname === "/api/v1/archive/export") {
+      const formatRaw = parsed.searchParams.get("format");
+      const format = formatRaw === null || formatRaw === "" ? "jsonl" : String(formatRaw).trim().toLowerCase();
+      if (format !== "jsonl" && format !== "csv") {
+        writeError(res, 400, "INVALID_PARAM", "format 只支持 jsonl / csv");
+        return;
+      }
+      const out = exportArchive(dataDir, archiveQueryFromSearch(parsed.searchParams), { format });
+      const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.(\d{3})Z$/, "Z");
+      const capPart = (parsed.searchParams.get("capability") || "archive").replace(/[^A-Za-z0-9_-]/g, "_");
+      const filename = `academic-${capPart}-${stamp}.${format}`;
+      const raw = Buffer.from(out.body, "utf8");
+      res.writeHead(200, Object.assign({}, JSON_HEADERS, {
+        "Content-Type": out.contentType,
+        "Content-Length": raw.length,
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "X-Export-Rows": String(out.count),
+        "X-Export-Truncated": String(out.truncated),
+      }));
+      res.end(raw);
+      return;
+    }
     const archiveMatch = /^\/api\/v1\/archive\/([^/]+)$/.exec(pathname);
     if (archiveMatch) {
       const capability = safeDecode(archiveMatch[1]);
@@ -333,6 +404,19 @@ function createDataApiServer(opts) {
         return;
       }
       const result = queryArchive(dataDir, archiveQueryFromSearch(parsed.searchParams, capability));
+      writeJson(res, 200, result);
+      return;
+    }
+    const realtimeMatch = /^\/api\/v1\/realtime\/([^/]+)$/.exec(pathname);
+    if (realtimeMatch) {
+      const capability = safeDecode(realtimeMatch[1]);
+      if (!CAPABILITY_IDS.includes(capability)) {
+        writeError(res, 404, "CAPABILITY_NOT_FOUND", `未知 capability：${capability}`, { allowed: CAPABILITY_IDS });
+        return;
+      }
+      const params = {};
+      for (const [k, v] of parsed.searchParams) params[k] = v;
+      const result = await realtime.fetch(capability, params);
       writeJson(res, 200, result);
       return;
     }
@@ -359,7 +443,8 @@ function createDataApiServer(opts) {
         return;
       }
       if (err instanceof DataAccessError) {
-        writeError(res, err.status || 400, err.code || "INVALID_PARAM", err.message, err.details);
+        const extra = err.code === "REALTIME_BUSY" ? { "Retry-After": "1" } : undefined;
+        writeError(res, err.status || 400, err.code || "INVALID_PARAM", err.message, err.details, extra);
         return;
       }
       console.error("[data-api] error:", err && err.message);
@@ -367,7 +452,7 @@ function createDataApiServer(opts) {
     });
   });
   server.dataApi = {
-    host, dataDir, tokenConfigured: Boolean(token), apiVersion: API_VERSION,
+    host, dataDir, tokenConfigured: Boolean(token), requireKey, keysFile: keysFilePath, apiVersion: API_VERSION,
     callLogEnabled: Boolean(callLogger),
   };
   return server;
@@ -379,7 +464,12 @@ function parseArgs(argv) {
     port: 8787,
     dataDir: DEFAULT_DATA_DIR,
     token: process.env.ACADEMIC_DATA_API_TOKEN || "",
+    keysFile: process.env.ACADEMIC_API_KEYS_FILE || process.env.ACADEMIC_ADMIN_KEYS_FILE || path.join(ROOT, "logs", "api_keys.json"),
+    // CLI 默认要求统一 API Key；显式 ACADEMIC_DATA_REQUIRE_KEY=0/false 或 --no-require-key 可关闭（仅本地开发用）。
+    requireKey: !(process.env.ACADEMIC_DATA_REQUIRE_KEY === "0" || process.env.ACADEMIC_DATA_REQUIRE_KEY === "false"),
+    realtimeCacheDir: process.env.ACADEMIC_REALTIME_CACHE_DIR !== undefined ? process.env.ACADEMIC_REALTIME_CACHE_DIR : path.join(ROOT, ".cache", "realtime"),
     callLog: process.env.ACADEMIC_API_CALL_LOG || DEFAULT_CALL_LOG_PATH,
+    workers: Number(process.env.ACADEMIC_API_WORKERS || 1),
     help: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -388,8 +478,14 @@ function parseArgs(argv) {
     else if (arg === "--port") out.port = Number(argv[++i]);
     else if (arg === "--data-dir") out.dataDir = argv[++i];
     else if (arg === "--token") out.token = argv[++i];
+    else if (arg === "--keys-file") out.keysFile = argv[++i];
+    else if (arg === "--require-key") out.requireKey = true;
+    else if (arg === "--no-require-key") out.requireKey = false;
+    else if (arg === "--realtime-cache-dir") out.realtimeCacheDir = argv[++i];
+    else if (arg === "--no-realtime-cache") out.realtimeCacheDir = "";
     else if (arg === "--call-log") out.callLog = argv[++i];
     else if (arg === "--no-call-log") out.callLog = "";
+    else if (arg === "--workers") out.workers = Number(argv[++i]);
     else if (arg === "--help" || arg === "-h") out.help = true;
     else if (arg.startsWith("--")) throw new Error(`未知参数：${arg}`);
   }
@@ -398,6 +494,9 @@ function parseArgs(argv) {
   }
   if (!isLoopbackHost(out.host)) {
     throw new Error("--host 只允许回环地址（127.0.0.1 / localhost / ::1）");
+  }
+  if (!Number.isInteger(out.workers) || out.workers < 1 || out.workers > 64) {
+    throw new Error("--workers 必须是 1–64 的整数");
   }
   return out;
 }
@@ -413,8 +512,14 @@ function printHelp() {
   --port <port>       监听端口，默认 8787
   --data-dir <dir>    归档数据目录（默认 <project>/data）
   --token <token>     可选 Bearer token（默认读 ACADEMIC_DATA_API_TOKEN；不设置则不校验）
+  --keys-file <file>  统一 API Key 存储文件（默认 ACADEMIC_API_KEYS_FILE / ACADEMIC_ADMIN_KEYS_FILE 或 <project>/logs/api_keys.json；与 8766 后台共用）
+  --require-key       要求所有非 health/openapi 接口提供有效 API Key 或 token（CLI 默认开启）
+  --no-require-key    关闭强制校验（仅本地开发/兼容旧接入；也可用 ACADEMIC_DATA_REQUIRE_KEY=0）
+  --realtime-cache-dir <dir>  跨 worker 共享的实时快照缓存目录（默认 ACADEMIC_REALTIME_CACHE_DIR 或 <project>/.cache/realtime）
+  --no-realtime-cache         关闭跨 worker 共享实时缓存（仅用每 worker 内存缓存；本地开发/测试用）
   --call-log <file>   调用日志文件（默认 ACADEMIC_API_CALL_LOG 或 <project>/logs/api_calls.jsonl）
   --no-call-log       关闭调用日志
+  --workers <n>       多进程 worker 数（1–64，默认 1 或 ACADEMIC_API_WORKERS）；>1 时由 cluster 共享监听端口
   --help, -h          显示帮助
 
 端点：
@@ -425,10 +530,12 @@ function printHelp() {
   GET  /api/v1/sources
   GET  /api/v1/archive
   GET  /api/v1/archive/{capability}
+  GET  /api/v1/archive/export?format=jsonl|csv   （下载历史数据到本地）
+  GET  /api/v1/realtime/{capability}            （实时查询：短 TTL 缓存 + 在途合并 + 并发上限 + stale 降级）
   GET  /api/v1/provider/{capability}
   POST /mcp
 
-已配置 synthetic（data_status=sample）、AKShare（全部 83 个能力，data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，provider 端点仍返回 synthetic；AKShare 数据仅限学术研究、不可公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 European Central Bank (ECB), EXR；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。`);
+已配置 synthetic（data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，provider 端点仍返回 synthetic；AKShare 数据仅限学术研究、不可公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 European Central Bank (ECB), EXR；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。`);
 }
 
 function main(argv) {
@@ -441,10 +548,22 @@ function main(argv) {
     return 1;
   }
   if (args.help) { printHelp(); return 0; }
+  if (args.workers > 1 && cluster.isPrimary) {
+    const displayHost = args.host === "::1" ? "[::1]" : args.host;
+    console.log(`学术研究数据 API 主进程已启动：http://${displayHost}:${args.port}（workers=${args.workers}；只读；仅回环；API Key 强制: ${args.requireKey ? "是" : "否"}；静态 token: ${args.token ? "已启用" : "未启用"}；keys 文件: ${path.resolve(args.keysFile)}）`);
+    for (let i = 0; i < args.workers; i++) cluster.fork();
+    cluster.on("exit", (worker, code, signal) => {
+      if (code !== 0 && !worker.exitedAfterDisconnect) {
+        console.error(`[data-api] worker ${worker.process && worker.process.pid} 退出：code=${code} signal=${signal || "-"}`);
+      }
+    });
+    return 0;
+  }
   let server;
   try {
     server = createDataApiServer({
       host: args.host, dataDir: args.dataDir, token: args.token, callLogPath: args.callLog,
+      keysFile: args.keysFile, requireKey: args.requireKey, sharedCacheDir: args.realtimeCacheDir,
     });
   } catch (err) {
     console.error(err.message);
@@ -454,8 +573,10 @@ function main(argv) {
     const addr = server.address();
     const port = addr && typeof addr === "object" ? addr.port : args.port;
     const displayHost = args.host === "::1" ? "[::1]" : args.host;
-    console.log(`学术研究数据 API 已启动：http://${displayHost}:${port}`
-      + `（data: ${path.resolve(args.dataDir)}；只读；仅回环；Bearer token: ${args.token ? "已启用" : "未启用"}）`);
+    if (!cluster.isWorker) {
+      console.log(`学术研究数据 API 已启动：http://${displayHost}:${port}`
+        + `（data: ${path.resolve(args.dataDir)}；只读；仅回环；API Key 强制: ${args.requireKey ? "是" : "否"}；静态 token: ${args.token ? "已启用" : "未启用"}）`);
+    }
   });
   return 0;
 }

@@ -14,9 +14,25 @@ function stableStringify(value) {
   return "{" + keys.map((k) => JSON.stringify(k) + ":" + stableStringify(value[k])).join(",") + "}";
 }
 
+/**
+ * 缓存键。
+ *
+ * namespace 决定「谁与谁共享同一份缓存」：
+ * - 传入 provider 名（默认）→ 按源隔离：同一参数下每个源各存一份，互不命中；
+ * - 传入共享域标识（如 `shared:open-licensed`）→ 跨源共享：主源失败切换到备用源时，
+ *   备用源可以直接命中主源此前为同一组参数写下的结果，避免 failover 时重新回源。
+ *
+ * 共享只允许在同一 authorization 内发生：synthetic 与 open-licensed 的数据
+ * 性质不同（样例 vs 真实数据），绝不能互相命中，因此共享域必须带 authorization。
+ */
 function cacheKey(capability, params, namespace) {
   const raw = (namespace ? String(namespace) + "|" : "") + capability + "|" + stableStringify(params || {});
   return crypto.createHash("sha256").update(raw).digest("hex");
+}
+
+/** 跨源共享域标识：同一 authorization 内的源共享同一命名空间。 */
+function sharedNamespace(authorization) {
+  return `shared:${String(authorization || "unknown")}`;
 }
 
 /**
@@ -84,4 +100,4 @@ class FileCache {
   }
 }
 
-module.exports = { FileCache, cacheKey, stableStringify };
+module.exports = { FileCache, cacheKey, sharedNamespace, stableStringify };

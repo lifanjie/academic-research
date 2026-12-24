@@ -13,6 +13,9 @@
 
 const { DataProvider, ProviderError } = require("./provider");
 const { runAkshareBridge } = require("./akshare_bridge");
+const {
+  computeTechnicalRows, TECHNICAL_FIELDS, TECHNICAL_UNITS, TECHNICAL_FORMULA,
+} = require("./technical_calc");
 
 const LICENSE_REF = "licenses/akshare/LICENSE.md";
 const DISCLAIMER = "AKShare 数据仅用于本人非商业学术研究，不构成投资建议；不得公开或再分发。许可与数据声明：licenses/akshare/LICENSE.md";
@@ -133,19 +136,7 @@ const HOT_FIELDS = ["rank", "code", "name", "heat", "change_pct", "price", "chan
 const TRADE_CALENDAR_FIELDS = [
   "date", "is_open", "is_last_of_week", "is_last_of_month", "is_last_of_quarter", "is_last_of_year",
 ];
-const TECHNICAL_FIELDS = [
-  "date", "close", "ma5", "ma10", "ma20", "ma60", "ema12", "ema26",
-  "macd_dif", "macd_dea", "macd_hist", "kdj_k", "kdj_d", "kdj_j",
-  "rsi6", "rsi12", "rsi24", "boll_upper", "boll_mid", "boll_lower",
-  "bias6", "bias12", "bias24", "wr6", "wr10",
-  "ma30", "ma120", "ma250", "ema50", "rsi2",
-  "bbi", "psy", "psy_ma", "cci_14", "obv",
-  "sar", "pdi", "mdi", "adx", "adxr", "ar", "br", "vr", "vr_ma",
-  "trix", "trix_ma", "dpo", "dpo_ma", "ene", "ene_upper", "ene_lower",
-  "dma_ddd", "dma_ama",
-  "code",
-  "chip_profit_rate", "chip_avg_cost", "chip_concentration_90", "chip_concentration_70",
-];
+// TECHNICAL_FIELDS 已抽取到 src/technical_calc.js，见文件顶部 require。
 const SHAREHOLDER_COUNT_FIELDS = [
   "report_period", "notice_date", "holder_count", "prev_holder_count", "holder_change",
   "holder_change_pct", "avg_hold_value", "avg_hold_shares", "total_market_cap",
@@ -155,13 +146,7 @@ const TOP_SHAREHOLDER_FIELDS = [
   "report_period", "holder_scope", "rank", "shareholder_name", "holder_nature",
   "share_class", "shares", "holding_ratio", "share_change", "share_change_text", "change_ratio",
 ];
-const DIVIDEND_FIELDS = [
-  "report_period", "earnings_disclosure_date", "bonus_total_ratio", "bonus_share_ratio",
-"transfer_share_ratio", "cash_dividend_ratio", "total_cash_dividend", "cash_dividend_desc", "dividend_yield",
-  "eps", "bvps", "capital_reserve_per_share", "undistributed_profit_per_share",
-  "net_profit_yoy", "total_shares", "plan_notice_date", "record_date",
-  "ex_dividend_date", "progress", "latest_notice_date",
-];
+const DIVIDEND_FIELDS = ["report_period", "earnings_disclosure_date", "bonus_total_ratio", "bonus_share_ratio", "transfer_share_ratio", "cash_dividend_ratio", "total_cash_dividend", "dividend_ttm", "cash_dividend_desc", "dividend_yield", "eps", "bvps", "capital_reserve_per_share", "undistributed_profit_per_share", "net_profit_yoy", "total_shares", "plan_notice_date", "record_date", "ex_dividend_date", "payment_date", "shares_arrival_date", "progress", "latest_notice_date"];
 const SUSPENSION_FIELDS = [
   "date", "code", "name", "suspend_date", "suspend_until",
   "suspend_period", "suspend_reason", "market", "expected_resume_date",
@@ -183,7 +168,12 @@ const ETF_THS_SPOT_FIELDS = ["seq","fund_code","fund_name","current_unit_nav","c
 const FINANCE_INDICATOR_FIELDS = ["report_date", "diluted_eps", "weighted_eps", "adjusted_eps", "deducted_eps", "bvps_before_adjustment", "bvps_after_adjustment", "operating_cashflow_per_share", "capital_reserve_per_share", "undistributed_profit_per_share", "gross_margin", "net_margin", "weighted_roe", "roe", "dividend_payout_ratio", "main_profit_proportion", "total_asset_turnover", "inventory_turnover", "receivables_turnover", "current_ratio", "quick_ratio", "debt_to_assets", "total_assets"];
 const ETF_PCF_FIELDS = ["fund_code", "trade_date", "creation_unit", "nav_per_unit", "cash_difference", "estimated_cash_difference", "component_market_value", "security_code", "security_name", "market_code", "quantity", "cash_substitute_flag", "purchase_premium_rate", "redemption_discount_rate", "purchase_substitute_amount", "redemption_substitute_amount", "creation_redemption_cash"];
 const FINANCE_KEY_INDICATOR_FIELDS = ["report_date", "report_name", "report_period", "quarter_name", "metric_name", "value", "single", "yoy", "mom", "single_yoy"];
-const FINANCE_SHEET_FIELDS = ["report_date", "report_name", "report_period", "quarter_name", "metric_name", "value", "single", "yoy", "mom", "single_yoy"];
+const FINANCE_SHEET_FIELDS = ["report_date", "statement", "report_name", "report_period", "quarter_name", "metric_name", "value", "single", "yoy", "mom", "single_yoy"];
+const FINANCE_RATIOS_FIELDS = ["code", "report_date", "paid_in_capital", "parent_holder_equity", "total_assets", "parent_net_profit", "parent_net_profit_ttm", "deduct_net_profit", "eps", "eps_ttm", "roe_ttm", "roe_q", "roe_cut", "roe_cut_q", "roa_ttm", "main_income_ps", "operating_revenue_ps_ttm", "operating_cashflow_ps_ttm", "cashflow_ps_ttm", "ebit", "roe_yoy_q", "nppcc_grow_rate_3y", "or_com_grow_rate_3y", "interest_bear_debt", "debt_ratio_cut_ad_recp", "oper_cash_in_to_due_debt_q", "net_oper_cycle"];
+const ETF_SIZE_FIELDS = ["code", "name", "trade_date", "fund_shares", "nav_basis", "nav", "etf_size", "etf_size_yi", "price", "discount_rate", "shares_chg", "shares_chg_ratio", "turnover_rate"];
+const ETF_PROFILE_FIELDS = ["code", "name", "full_name", "fund_type", "invest_type", "manager", "management_company", "trustee_institution", "establish_date", "establish_size", "management_fee", "custody_fee", "max_subscription_fee", "max_purchase_fee", "max_redemption_fee", "benchmark"];
+const ETF_HOLDINGS_SUMMARY_FIELDS = ["code", "holdings_count", "top10_ratio", "top20_ratio", "total_weight"];
+const SECTOR_FUND_FLOW_FIELDS = ["period", "name", "industry_index", "change_pct", "inflow", "outflow", "net_inflow", "company_count", "leader", "leader_pct", "leader_price"];
 const INDUSTRY_PE_FIELDS = ["change_date", "industry_classification", "industry_level", "industry_code", "industry_name", "company_count", "included_company_count", "total_market_cap_static", "net_profit_static", "static_pe_weighted", "static_pe_median", "static_pe_arithmetic"];
 const SEARCH_FIELDS = ["code", "name", "type"];
 const STOCK_LIST_FIELDS = ["code", "name", "market", "listedDate", "industry", "sector"];
@@ -292,7 +282,7 @@ const COMPANY_PROFILE_FIELDS = [
   "market", "industry", "legal_representative", "registered_capital_wan",
   "founded_date", "listed_date", "website", "email", "phone", "fax",
   "registered_address", "office_address", "postal_code", "main_business",
-  "business_scope", "company_intro",
+  "business_scope", "company_intro", "listing_status", "delisted_date",
 ];
 const BUSINESS_COMPOSITION_FIELDS = [
   "code", "report_date", "category_type", "composition", "revenue",
@@ -337,7 +327,7 @@ const A_SHARE_SPOT_FIELDS = [
 "bid2", "bid3", "bid4", "bid5", "ask2", "ask3", "ask4", "ask5",
 "bid1_volume", "bid2_volume", "bid3_volume", "bid4_volume", "bid5_volume",
 "ask1_volume", "ask2_volume", "ask3_volume", "ask4_volume", "ask5_volume",
-"pe_dynamic", "float_market_cap", "limit_up", "limit_down", "volume_ratio", "bid_ask_diff",
+"pe_dynamic", "float_market_cap", "limit_up", "limit_down", "volume_ratio", "bid_ask_diff", "turnover_rate", "pe_ttm", "total_market_cap", "main_net", "main_pct", "super_large_net", "flow_source",
 ];
 const CONCEPT_SUMMARY_FIELDS = ["date", "concept_name", "driver_event", "leader_stock", "constituent_count"];
 const BOARD_INDEX_FIELDS = ["board_type", "symbol", "date", "open", "high", "low", "close", "volume", "amount"];
@@ -396,6 +386,11 @@ const INSTITUTIONAL_RESEARCH_DETAIL_FIELDS = [
   "institution_type", "researcher", "reception_mode",
   "reception_personnel", "reception_place", "research_date",
   "announcement_date",
+];
+const INSTITUTIONAL_RESEARCH_OBJECTS_FIELDS = [
+  "code", "name", "reception_object", "institution_count",
+  "institution_types", "reception_mode", "reception_place",
+  "research_date", "announcement_date",
 ];
 const MARGIN_TRADING_FIELDS = [
   "trade_date", "code", "name", "financing_balance",
@@ -475,6 +470,13 @@ const INSTITUTION_RATINGS_FIELDS = [
   "code", "name", "target_price", "rating", "institution",
   "analyst", "industry", "rating_date",
 ];
+const INSTITUTION_RATING_SUMMARY_FIELDS = [
+  "code", "name", "rating", "industry", "rating_buy_cnt",
+  "rating_inc_cnt", "rating_hold_cnt", "rating_dec_cnt",
+  "rating_sell_cnt", "rating_cnt", "forecast_institution_count",
+  "avg_target_price", "max_target_price", "min_target_price",
+  "avg_target_upside",
+];
 const PROFIT_FORECAST_FIELDS = [
   "code", "year", "analyst_count", "min_eps", "avg_eps", "max_eps",
   "industry_avg_eps",
@@ -497,7 +499,7 @@ const FUND_HOLDINGS_DETAIL_FIELDS = [
 ];
 const BUFFETT_INDEX_FIELDS = ["trade_date", "close", "total_market_value", "gdp"];
 const EQUITY_BOND_SPREAD_FIELDS = ["trade_date", "hs300_index", "equity_bond_spread", "equity_bond_spread_ma"];
-const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "etfPcf", "financeIndicator", "etfThsSpot", "financeKeyIndicator"];
+const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "sectorFundFlow", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function clampInt(value, min, max, fallback) {
@@ -633,368 +635,7 @@ function emaSeries(values, period) {
   return out;
 }
 
-function computeTechnicalRows(historyRows) {
-  const data = [];
-  for (const row of historyRows || []) {
-    if (!row) continue;
-    const date = String(row.date || "").slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-    const close = num(row.close);
-    const high = num(row.high);
-    const low = num(row.low);
-    const open = num(row.open);
-    const volume = num(row.volume);
-    if (close === null || high === null || low === null) continue;
-    data.push({ date, close, high, low, open, volume });
-  }
-  if (data.length === 0) throw new ProviderError("NO_DATA", "AKShare 技术指标底层 K 线为空");
-  data.sort((a, b) => a.date.localeCompare(b.date));
-  const closes = data.map((r) => r.close);
-  const ma = {};
-  for (const p of [5, 10, 20, 30, 50, 60, 120, 250]) ma[p] = data.map((_, i) => meanSlice(closes, i, p));
-  const ma6 = data.map((_, i) => meanSlice(closes, i, 6));
-  const ma12 = data.map((_, i) => meanSlice(closes, i, 12));
-  const ma24 = data.map((_, i) => meanSlice(closes, i, 24));
-  const ma3 = data.map((_, i) => meanSlice(closes, i, 3));
-  const ema12 = emaSeries(closes, 12);
-  const ema26 = emaSeries(closes, 26);
-  const ema50 = emaSeries(closes, 50);
-  const dif = data.map((_, i) => ema12[i] - ema26[i]);
-  const dea = emaSeries(dif, 9);
-  const macdHist = data.map((_, i) => (dif[i] - dea[i]) * 2);
-  const kdjK = new Array(data.length).fill(null);
-  const kdjD = new Array(data.length).fill(null);
-  const kdjJ = new Array(data.length).fill(null);
-  let prevK = 50;
-  let prevD = 50;
-  for (let i = 8; i < data.length; i += 1) {
-    let hh = -Infinity;
-    let ll = Infinity;
-    for (let j = i - 8; j <= i; j += 1) {
-      if (data[j].high > hh) hh = data[j].high;
-      if (data[j].low < ll) ll = data[j].low;
-    }
-    const rsv = hh === ll ? 50 : ((data[i].close - ll) / (hh - ll)) * 100;
-    const k = (2 * prevK + rsv) / 3;
-    const d = (2 * prevD + k) / 3;
-    prevK = k;
-    prevD = d;
-    kdjK[i] = k;
-    kdjD[i] = d;
-    kdjJ[i] = 3 * k - 2 * d;
-  }
-  const rsi = {};
-  for (const p of [2, 6, 12, 24]) {
-    const out = new Array(data.length).fill(null);
-    if (data.length > p) {
-      let avgGain = 0;
-      let avgLoss = 0;
-      for (let j = 1; j <= p; j += 1) {
-        const diff = closes[j] - closes[j - 1];
-        avgGain += Math.max(diff, 0);
-        avgLoss += Math.max(-diff, 0);
-      }
-      avgGain /= p;
-      avgLoss /= p;
-      out[p] = avgGain + avgLoss === 0 ? 50 : (100 * avgGain) / (avgGain + avgLoss);
-      for (let i = p + 1; i < data.length; i += 1) {
-        const diff = closes[i] - closes[i - 1];
-        avgGain = (avgGain * (p - 1) + Math.max(diff, 0)) / p;
-        avgLoss = (avgLoss * (p - 1) + Math.max(-diff, 0)) / p;
-        out[i] = avgGain + avgLoss === 0 ? 50 : (100 * avgGain) / (avgGain + avgLoss);
-      }
-    }
-    rsi[p] = out;
-  }
-  const bollUpper = new Array(data.length).fill(null);
-  const bollMid = new Array(data.length).fill(null);
-  const bollLower = new Array(data.length).fill(null);
-  for (let i = 19; i < data.length; i += 1) {
-    let sum = 0;
-    for (let j = i - 19; j <= i; j += 1) sum += closes[j];
-    const mid = sum / 20;
-    let square = 0;
-    for (let j = i - 19; j <= i; j += 1) {
-      const d = closes[j] - mid;
-      square += d * d;
-    }
-    const std = Math.sqrt(square / 20);
-    bollMid[i] = mid;
-    bollUpper[i] = mid + 2 * std;
-    bollLower[i] = mid - 2 * std;
-  }
-  const biasOf = (maValues) => data.map((_, i) => (
-    maValues[i] === null || maValues[i] === 0 ? null : ((closes[i] - maValues[i]) / maValues[i]) * 100
-  ));
-  const bias6 = biasOf(ma6);
-  const bias12 = biasOf(ma12);
-  const bias24 = biasOf(ma24);
-  const wrSeries = (period) => {
-    const out = new Array(data.length).fill(null);
-    for (let i = period - 1; i < data.length; i += 1) {
-      let hh = -Infinity;
-      let ll = Infinity;
-      for (let j = i - period + 1; j <= i; j += 1) {
-        if (data[j].high > hh) hh = data[j].high;
-        if (data[j].low < ll) ll = data[j].low;
-      }
-      out[i] = hh === ll ? 50 : ((hh - data[i].close) / (hh - ll)) * 100;
-    }
-    return out;
-  };
-  const wr6 = wrSeries(6);
-  const wr10 = wrSeries(10);
-  const bbi = data.map((_, i) => (
-    ma3[i] === null || ma6[i] === null || ma12[i] === null || ma24[i] === null
-      ? null : (ma3[i] + ma6[i] + ma12[i] + ma24[i]) / 4
-  ));
-  const psy = new Array(data.length).fill(null);
-  for (let i = 11; i < data.length; i += 1) {
-    let ups = 0;
-    for (let j = i - 11; j <= i; j += 1) if (closes[j] > closes[j - 1]) ups += 1;
-    psy[i] = (ups / 12) * 100;
-  }
-  const psyMa = data.map((_, i) => (
-    i < 16 ? null : meanSlice(psy, i, 6)
-  ));
-  const cci14 = new Array(data.length).fill(null);
-  for (let i = 13; i < data.length; i += 1) {
-    let sum = 0;
-    for (let j = i - 13; j <= i; j += 1) sum += (data[j].high + data[j].low + data[j].close) / 3;
-    const mean = sum / 14;
-    let dev = 0;
-    for (let j = i - 13; j <= i; j += 1) dev += Math.abs((data[j].high + data[j].low + data[j].close) / 3 - mean);
-    const md = dev / 14;
-    cci14[i] = md === 0 ? null : (((data[i].high + data[i].low + data[i].close) / 3) - mean) / (0.015 * md);
-  }
-  const obv = new Array(data.length).fill(null);
-  if (data.length > 0) {
-    obv[0] = 0;
-    for (let i = 1; i < data.length; i += 1) {
-      const vol = data[i].volume === null ? 0 : data[i].volume;
-      const step = data[i].close > data[i - 1].close ? vol : (data[i].close < data[i - 1].close ? -vol : 0);
-      obv[i] = obv[i - 1] + step;
-    }
-  }
-  const sar = new Array(data.length).fill(null);
-  if (data.length > 1) {
-    let up = data[1].close >= data[0].close;
-    let af = 0.02;
-    let ep = up ? Math.max(data[0].high, data[1].high) : Math.min(data[0].low, data[1].low);
-    let s = up ? Math.min(data[0].low, data[1].low) : Math.max(data[0].high, data[1].high);
-    sar[1] = s;
-    for (let i = 2; i < data.length; i += 1) {
-      s += af * (ep - s);
-      if (up) {
-        if (data[i].low < s) { up = false; s = ep; ep = data[i].low; af = 0.02; }
-        else if (data[i].high > ep) { ep = data[i].high; af = Math.min(0.2, af + 0.02); }
-      } else if (data[i].high > s) { up = true; s = ep; ep = data[i].high; af = 0.02; }
-      else if (data[i].low < ep) { ep = data[i].low; af = Math.min(0.2, af + 0.02); }
-      sar[i] = s;
-    }
-  }
-  const dmiN = 14;
-  const tr = new Array(data.length).fill(null);
-  const pdm = new Array(data.length).fill(0);
-  const mdm = new Array(data.length).fill(0);
-  for (let i = 1; i < data.length; i += 1) {
-    const pc = data[i - 1].close;
-    tr[i] = Math.max(data[i].high - data[i].low, Math.abs(data[i].high - pc), Math.abs(data[i].low - pc));
-    const upMove = data[i].high - data[i - 1].high;
-    const downMove = data[i - 1].low - data[i].low;
-    pdm[i] = upMove > downMove && upMove > 0 ? upMove : 0;
-    mdm[i] = downMove > upMove && downMove > 0 ? downMove : 0;
-  }
-  const pdiArr = new Array(data.length).fill(null);
-  const mdiArr = new Array(data.length).fill(null);
-  const dxArr = new Array(data.length).fill(null);
-  const adxArr = new Array(data.length).fill(null);
-  const adxrArr = new Array(data.length).fill(null);
-  if (data.length > dmiN) {
-    let sTr = 0; let sP = 0; let sM = 0;
-    for (let j = 1; j <= dmiN; j += 1) { sTr += tr[j]; sP += pdm[j]; sM += mdm[j]; }
-    for (let i = dmiN; i < data.length; i += 1) {
-      if (i > dmiN) {
-        sTr = sTr - sTr / dmiN + tr[i];
-        sP = sP - sP / dmiN + pdm[i];
-        sM = sM - sM / dmiN + mdm[i];
-      }
-      pdiArr[i] = sTr === 0 ? null : (100 * sP) / sTr;
-      mdiArr[i] = sTr === 0 ? null : (100 * sM) / sTr;
-      dxArr[i] = pdiArr[i] === null || pdiArr[i] + mdiArr[i] === 0 ? null : (100 * Math.abs(pdiArr[i] - mdiArr[i])) / (pdiArr[i] + mdiArr[i]);
-    }
-    const firstAdx = dmiN * 2 - 1;
-    if (data.length > firstAdx) {
-      let sum = 0; let count = 0;
-      for (let j = dmiN; j <= firstAdx; j += 1) { if (dxArr[j] !== null) { sum += dxArr[j]; count += 1; } }
-      adxArr[firstAdx] = count > 0 ? sum / count : null;
-      for (let i = firstAdx + 1; i < data.length; i += 1) {
-        adxArr[i] = adxArr[i - 1] === null || dxArr[i] === null ? adxArr[i - 1] : (adxArr[i - 1] * (dmiN - 1) + dxArr[i]) / dmiN;
-        if (i - dmiN >= firstAdx && adxArr[i] !== null && adxArr[i - dmiN] !== null) adxrArr[i] = (adxArr[i] + adxArr[i - dmiN]) / 2;
-      }
-    }
-  }
-  const ar = new Array(data.length).fill(null);
-  const br = new Array(data.length).fill(null);
-  for (let i = 26; i < data.length; i += 1) {
-    let arNum = 0; let arDen = 0; let brNum = 0; let brDen = 0;
-    for (let j = i - 25; j <= i; j += 1) {
-      if (data[j].open === null) { arNum = null; break; }
-      arNum += data[j].high - data[j].open;
-      arDen += data[j].open - data[j].low;
-      brNum += Math.max(0, data[j].high - data[j - 1].close);
-      brDen += Math.max(0, data[j - 1].close - data[j].low);
-    }
-    ar[i] = arNum === null || arDen === 0 ? null : (arNum / arDen) * 100;
-    br[i] = brDen === 0 ? null : (brNum / brDen) * 100;
-  }
-  const vrArr = new Array(data.length).fill(null);
-  for (let i = 26; i < data.length; i += 1) {
-    let upVol = 0; let downVol = 0; let flatVol = 0;
-    for (let j = i - 25; j <= i; j += 1) {
-      const vol = data[j].volume === null ? 0 : data[j].volume;
-      if (data[j].close > data[j - 1].close) upVol += vol;
-      else if (data[j].close < data[j - 1].close) downVol += vol;
-      else flatVol += vol;
-    }
-    const den = downVol + flatVol / 2;
-    vrArr[i] = den === 0 ? null : ((upVol + flatVol / 2) / den) * 100;
-  }
-  const vrMa = data.map((_, i) => {
-    if (i < 31) return null;
-    let sum = 0;
-    for (let j = i - 5; j <= i; j += 1) { if (vrArr[j] === null) return null; sum += vrArr[j]; }
-    return sum / 6;
-  });
-  const ema12a = emaSeries(closes, 12);
-  const ema12b = emaSeries(ema12a, 12);
-  const ema12c = emaSeries(ema12b, 12);
-  const trix = data.map((_, i) => (
-    i > 0 && ema12c[i - 1] !== 0 ? ((ema12c[i] - ema12c[i - 1]) / ema12c[i - 1]) * 100 : null
-  ));
-  const trixMa = data.map((_, i) => {
-    if (i < 9) return null;
-    let sum = 0;
-    for (let j = i - 8; j <= i; j += 1) { if (trix[j] === null) return null; sum += trix[j]; }
-    return sum / 9;
-  });
-  const dpo = data.map((_, i) => {
-    if (i < 30) return null;
-    const m = ma[20][i - 11];
-    return m === null ? null : closes[i] - m;
-  });
-  const dpoMa = data.map((_, i) => {
-    if (i < 35) return null;
-    let sum = 0;
-    for (let j = i - 5; j <= i; j += 1) { if (dpo[j] === null) return null; sum += dpo[j]; }
-    return sum / 6;
-  });
-  const eneMid = ma[10];
-  const eneUpper = eneMid.map((v) => (v === null ? null : v * 1.11));
-  const eneLower = eneMid.map((v) => (v === null ? null : v * 0.89));
-  const dmaDdd = data.map((_, i) => (
-    ma[10][i] === null || ma[50][i] === null ? null : ma[10][i] - ma[50][i]
-  ));
-  const dmaAma = data.map((_, i) => {
-    if (i < 9) return null;
-    let sum = 0;
-    for (let j = i - 9; j <= i; j += 1) { if (dmaDdd[j] === null) return null; sum += dmaDdd[j]; }
-    return sum / 10;
-  });
-  const chipProxy = data.map((row, i) => {
-    const points = [];
-    let total = 0;
-    let costSum = 0;
-    for (let j = 0; j <= i; j += 1) {
-      const v = data[j].volume;
-      if (v === null || v <= 0) continue;
-      const p = (data[j].high + data[j].low + data[j].close) / 3;
-      const w = v * Math.pow(0.5, (i - j) / 60);
-      points.push([p, w]);
-      total += w;
-      costSum += p * w;
-    }
-    if (total <= 0) return { profit: null, avg: null, c90: null, c70: null };
-    const avg = costSum / total;
-    let profitW = 0;
-    for (const [p, w] of points) if (p <= row.close) profitW += w;
-    points.sort((a, b) => a[0] - b[0]);
-    const percentile = (q) => {
-      let acc = 0;
-      for (const [p, w] of points) { acc += w; if (acc >= q * total) return p; }
-      return points[points.length - 1][0];
-    };
-    const p95 = percentile(0.95);
-    const p5 = percentile(0.05);
-    const p85 = percentile(0.85);
-    const p15 = percentile(0.15);
-    return {
-      profit: round6((profitW / total) * 100),
-      avg: round6(avg),
-      c90: round6(((p95 - p5) / avg) * 100),
-      c70: round6(((p85 - p15) / avg) * 100),
-    };
-  });
-  return data.map((r, i) => ({
-    date: r.date,
-    close: round6(r.close),
-    ma5: round6(ma[5][i]),
-    ma10: round6(ma[10][i]),
-    ma20: round6(ma[20][i]),
-    ma30: round6(ma[30][i]),
-    ma60: round6(ma[60][i]),
-    ma120: round6(ma[120][i]),
-    ma250: round6(ma[250][i]),
-    ema12: round6(ema12[i]),
-    ema26: round6(ema26[i]),
-    ema50: round6(ema50[i]),
-    macd_dif: round6(dif[i]),
-    macd_dea: round6(dea[i]),
-    macd_hist: round6(macdHist[i]),
-    kdj_k: round6(kdjK[i]),
-    kdj_d: round6(kdjD[i]),
-    kdj_j: round6(kdjJ[i]),
-    rsi6: round6(rsi[6][i]),
-    rsi2: round6(rsi[2][i]),
-    rsi12: round6(rsi[12][i]),
-    rsi24: round6(rsi[24][i]),
-    boll_upper: round6(bollUpper[i]),
-    boll_mid: round6(bollMid[i]),
-    boll_lower: round6(bollLower[i]),
-    bias6: round6(bias6[i]),
-    bias12: round6(bias12[i]),
-    bias24: round6(bias24[i]),
-    wr6: round6(wr6[i]),
-    wr10: round6(wr10[i]),
-    bbi: round6(bbi[i]),
-    psy: round6(psy[i]),
-    psy_ma: round6(psyMa[i]),
-    cci_14: round6(cci14[i]),
-    obv: round6(obv[i]),
-    sar: round6(sar[i]),
-    pdi: round6(pdiArr[i]),
-    mdi: round6(mdiArr[i]),
-    adx: round6(adxArr[i]),
-    adxr: round6(adxrArr[i]),
-    ar: round6(ar[i]),
-    br: round6(br[i]),
-    vr: round6(vrArr[i]),
-    vr_ma: round6(vrMa[i]),
-    trix: round6(trix[i]),
-    trix_ma: round6(trixMa[i]),
-    dpo: round6(dpo[i]),
-    dpo_ma: round6(dpoMa[i]),
-    ene: round6(eneMid[i]),
-    ene_upper: round6(eneUpper[i]),
-    ene_lower: round6(eneLower[i]),
-    dma_ddd: round6(dmaDdd[i]),
-    dma_ama: round6(dmaAma[i]),
-    chip_profit_rate: chipProxy[i].profit,
-    chip_avg_cost: chipProxy[i].avg,
-    chip_concentration_90: chipProxy[i].c90,
-    chip_concentration_70: chipProxy[i].c70,
-  }));
-}
+// computeTechnicalRows 已抽取到 src/technical_calc.js（两个 provider 共用），见文件顶部 require。
 
 function normalizeHistoryRows(rows) {
   const out = [];
@@ -1071,6 +712,34 @@ function parseCpiPeriod(label) {
   return `${m[1]}-${String(m[2]).padStart(2, "0")}`;
 }
 
+async function deriveTechnical(provider, p, channel) {
+  const code = normalizeCode(p.code || "sh600519");
+  const count = clampInt(p.count, 1, 100, 5);
+  const nowMs = provider._now();
+  const days = Math.max(430, (count + 130) * 2);
+  const startDate = compactDate(nowMs - days * DAY_MS);
+  const endDate = compactDate(nowMs);
+  const history = (await provider._history(code, startDate, endDate, "qfq"))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const allRows = computeTechnicalRows(history);
+  const rows = allRows.slice(-count).map((row) => ({ ...row, code }));
+  return {
+    source: provider.name,
+    data: {
+      code,
+      count: rows.length,
+      fields: TECHNICAL_FIELDS.slice(),
+      units: { ...TECHNICAL_UNITS },
+      formula: TECHNICAL_FORMULA,
+      rows,
+    },
+    meta: {
+      data_status: "open-licensed",
+      disclaimer: `${DISCLAIMER}；技术指标为项目基于 AKShare ${channel}前复权日线按公开公式计算的派生值，非数据源直接提供，不保证与第三方终端逐位一致`,
+    },
+  };
+}
+
 class AKShareProvider extends DataProvider {
   constructor(opts) {
     const options = opts || {};
@@ -1113,9 +782,10 @@ class AKShareProvider extends DataProvider {
     if (capability === "macro") return this._fetchMacro(params || {});
     if (capability === "news") return this._fetchNews(params || {});
     if (capability === "sector") return this._fetchSector(params || {});
+    if (capability === "sectorFundFlow") return this._fetchSectorFundFlow(params || {});
     if (capability === "hot") return this._fetchHot(params || {});
     if (capability === "tradeCalendar") return this._fetchTradeCalendar(params || {});
-    if (capability === "technical") return this._fetchTechnical(params || {});
+    if (capability === "technical") return deriveTechnical(this, params || {}, "腾讯");
     if (capability === "shareholderCount") return this._fetchShareholderCount(params || {});
     if (capability === "topShareholders") return this._fetchTopShareholders(params || {});
     if (capability === "dividend") return this._fetchDividend(params || {});
@@ -1162,6 +832,7 @@ class AKShareProvider extends DataProvider {
     if (capability === "managementHoldingsThs") return this._fetchManagementHoldingsThs(params || {});
     if (capability === "institutionalResearch") return this._fetchInstitutionalResearch(params || {});
     if (capability === "institutionalResearchDetail") return this._fetchInstitutionalResearchDetail(params || {});
+    if (capability === "institutionalResearchObjects") return this._fetchInstitutionalResearchObjects(params || {});
     if (capability === "marginTrading") return this._fetchMarginTrading(params || {});
     if (capability === "marginSummary") return this._fetchMarginSummary(params || {});
     if (capability === "northboundFlow") return this._fetchNorthboundFlow(params || {});
@@ -1181,6 +852,7 @@ class AKShareProvider extends DataProvider {
     if (capability === "indexPb") return this._fetchIndexPb(params || {});
     if (capability === "marketDividendYield") return this._fetchMarketDividendYield(params || {});
     if (capability === "institutionRatings") return this._fetchInstitutionRatings(params || {});
+    if (capability === "institutionRatingSummary") return this._fetchInstitutionRatingSummary(params || {});
     if (capability === "profitForecast") return this._fetchProfitForecast(params || {});
     if (capability === "profitForecastNet") return this._fetchProfitForecastNet(params || {});
     if (capability === "esgRating") return this._fetchEsgRating(params || {});
@@ -1197,11 +869,290 @@ class AKShareProvider extends DataProvider {
     if (capability === "stockList") return this._fetchStockList(params || {});
     if (capability === "industryPe") return this._fetchIndustryPe(params || {});
     if (capability === "financeSheet") return this._fetchFinanceSheet(params || {});
+    if (capability === "financeRatios") return this._fetchFinanceRatios(params || {});
     if (capability === "etfPcf") return this._fetchEtfPcf(params || {});
     if (capability === "financeIndicator") return this._fetchFinanceIndicator(params || {});
     if (capability === "etfThsSpot") return this._fetchEtfThsSpot(params || {});
+    if (capability === "etfSize") return this._fetchEtfSize(params || {});
+    if (capability === "etfProfile") return this._fetchEtfProfile(params || {});
+    if (capability === "etfHoldingsSummary") return this._fetchEtfHoldingsSummary(params || {});
     if (capability === "financeKeyIndicator") return this._fetchFinanceKeyIndicator(params || {});
+    if (capability === "usKline") return this._fetchUsKline(params || {});
+    if (capability === "futuresKline") {
+      const code = params?.code ?? "hf_CL";
+      const count = Number(params?.count ?? 500);
+      if (typeof code !== "string" || !/^(hf|nf)_[A-Z0-9]{1,14}$/.test(code) || !Number.isInteger(count) || count < 1 || count > 2000)
+        throw new ProviderError("INVALID_PARAM", "期货日线要求 hf_ 或 nf_ 合约代码、count 1–2000");
+      const result = await this._bridge({ action: "futures_daily", params: { code, count } });
+      if (!result?.ok) throw new ProviderError(result?.error?.code || "AKSHARE_BRIDGE_ERROR", result?.error?.message || "期货日线请求失败");
+      const byDate = new Map();
+      for (const r of result.rows || []) {
+        if (!parseDateOnly(r.date) || r.date > formatDateUtc(new Date(this._now() + 8 * 3600000)) || num(r.close) == null) continue;
+        byDate.set(r.date, { code, date: r.date, open: num(r.open), high: num(r.high), low: num(r.low), close: num(r.close), volume: num(r.volume) });
+      }
+      const rows = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-count);
+      if (!rows.length) throw new ProviderError("NO_DATA", "合约无有效日线");
+      return { source: this.name, data: { count: rows.length, fields: Object.keys(rows[0]), rows }, meta: { data_status: "open-licensed", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "futuresSpot") return this._fetchFuturesSpot(params || {});
     throw new ProviderError("CAPABILITY_NOT_SUPPORTED", `AKShare provider 暂不支持能力：${capability}`);
+  }
+
+  /* R69：外盘期货实时快照（新浪外盘 hf_，AKShare futures_foreign_realtime_sina；仅外盘，不含 nf_ 国内） */
+  async _fetchFuturesSpot(p) {
+    const rawList = Array.isArray(p.codes) ? p.codes : String(p.codes === undefined || p.codes === null || p.codes === "" ? "hf_CL,hf_GC" : p.codes).split(",");
+    const codes = []; const seen = {};
+    for (const r0 of rawList) {
+      const r = String(r0 || "").trim();
+      if (!r) continue;
+      const m = /^(?:(hf|nf)_)?([A-Za-z0-9]{1,14})$/i.exec(r);
+      if (!m) throw new ProviderError("INVALID_PARAM", "期货代码须为 hf_ 或 nf_ 加品种或合约");
+      const code = (m[1] || "hf").toLowerCase() + "_" + m[2].toUpperCase();
+      if (seen[code]) continue; seen[code] = 1; codes.push(code);
+    }
+    if (!codes.length) throw new ProviderError("INVALID_PARAM", "codes 不能为空");
+    if (codes.length > 60) throw new ProviderError("INVALID_PARAM", "codes 最多 60 个");
+    const result = {rows:[]};
+    const failures = [];
+    for (const [prefix, action] of [["nf_", "futures_zh_listing"], ["nf_", "futures_zh_treasury"], ["hf_", "futures_foreign_sina"]]) {
+      const symbols = codes.filter(c=>c.startsWith(prefix)).map(c=>c.slice(3))
+        .filter(s=>action === "futures_foreign_sina" || (action === "futures_zh_treasury") === ["T0","TL0"].includes(s)).sort();
+      if (!symbols.length) continue;
+      try {
+        const part = await this._bridge({action, params:{symbols}});
+        if (!part?.ok || !Array.isArray(part.rows)) {
+          throw new ProviderError(part?.error?.code || "AKSHARE_BRIDGE_ERROR", "期货行情响应不完整");
+        }
+        result.rows.push(...part.rows.filter(r=>r && String(r.code).toLowerCase().startsWith(prefix) && symbols.includes(String(r.code).slice(3).toUpperCase())));
+      } catch (err) {
+        failures.push({action, code:err.code || "AKSHARE_BRIDGE_ERROR"});
+        if (err.code === "AKSHARE_RATE_LIMITED") break;
+      }
+    }
+    if (!result.rows.length && failures.length) throw new ProviderError(failures[0].code, "期货快照通道不可用");
+    const want = {}; codes.forEach((c) => { want[c] = 1; });
+    const rows = [];
+    for (const row of result.rows) {
+      if (!row) continue;
+      const rc = String(row.code || "").trim();
+      const code = rc.slice(0,3).toLowerCase() + rc.slice(3).toUpperCase();
+      if (!want[code]) continue;
+      const price = num(row.price); const prev = num(row.prev_settle);
+      if (price === null) continue;
+      const chg = prev !== null && prev > 0 ? price - prev : null;
+      const pct = prev !== null && prev > 0 ? (price / prev - 1) * 100 : null;
+      rows.push({
+        code, name: row.name === null || row.name === undefined ? null : String(row.name),
+        price, prev_settle: prev, open: num(row.open), high: num(row.high), low: num(row.low),
+        bid: num(row.bid), ask: num(row.ask), chg, pct_chg: pct, hold: num(row.hold),
+        volume: num(row.volume), exchange: row.exchange || null,
+        time: row.time === null || row.time === undefined ? null : String(row.time), date: row.date === null || row.date === undefined ? null : String(row.date).slice(0, 10),
+      });
+    }
+    rows.sort((a, b) => codes.indexOf(a.code) - codes.indexOf(b.code));
+    return {
+      source: this.name,
+      data: { count: rows.length, fields: ["code", "name", "price", "prev_settle", "open", "high", "low", "bid", "ask", "chg", "pct_chg", "hold", "time", "date", "volume", "exchange"],
+        units: { pct_chg: "%", volume: "手" }, rows, failures,
+        missing: codes.filter(c=>!rows.some(r=>r.code===c)) },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },
+    };
+  }
+
+  /* R68：美股日K（新浪美股历史，AKShare stock_us_hist_sina；每日线/周/月，默认不复权） */
+  async _fetchUsKline(p) {
+    const symbol = String(p.symbol || "AAPL").trim().toUpperCase();
+    const index = [".DJI", ".INX", ".IXIC", ".NDX"].includes(symbol);
+    if (!index && !/^[A-Z][A-Z0-9.\-]{0,11}$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "美股代码或指数不受支持");
+    const period = String(p.period || "daily").trim().toLowerCase();
+    if (["daily", "weekly", "monthly"].indexOf(period) < 0) throw new ProviderError("INVALID_PARAM", "period 只支持 daily/weekly/monthly");
+    const adjust = p.adjust === undefined || p.adjust === null ? "" : String(p.adjust).trim();
+    if (["", "qfq", "hfq", "qfq-factor", "hfq-factor"].indexOf(adjust) < 0) throw new ProviderError("INVALID_PARAM", "adjust 只支持 空/qfq/hfq/qfq-factor/hfq-factor");
+    if (index && (period !== "daily" || adjust)) throw new ProviderError("INVALID_PARAM", "美股指数仅支持不复权日线");
+    const count = clampInt(p.count, 1, 9999, 5);
+    let result;
+    try {
+      result = await this._bridge({ action: "us_hist_sina", params: { symbol, period, adjust, count } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare us_hist_sina bridge 返回格式不符合预期");
+    }
+    const rows = [];
+    for (const row of result.rows) {
+      if (!row) continue;
+      const date = String(row.date === null || row.date === undefined ? "" : row.date).slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      rows.push({ symbol, date, open: num(row.open), high: num(row.high), low: num(row.low), close: num(row.close), volume: num(row.volume) });
+    }
+    rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const out = rows.slice(-count);
+    return {
+      source: this.name,
+      data: { symbol, period, adjust, count: out.length, fields: ["symbol", "date", "open", "high", "low", "close", "volume"], units: { price: index ? "点" : "美元", volume: index ? "源单位" : "股" }, rows: out },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },
+    };
+  }
+
+  async _fetchEtfSize(p) {
+    const dateRaw = String(p.date || "20261222").replace(/-/g, "");
+    if (!/^\d{8}$/.test(dateRaw)) throw new ProviderError("INVALID_PARAM", "date 须为 YYYYMMDD 或 YYYY-MM-DD");
+    const limit = clampInt(p.limit, 1, 1000, 50);
+    let codeFilter = null;
+    if (p.code !== undefined && p.code !== null && p.code !== "") {
+      try { codeFilter = normalizeCode(p.code); } catch (err) { throw new ProviderError("INVALID_PARAM", "code 须为带市场前缀或 6 位 ETF 代码"); }
+    }
+    let shares;
+    let spot;
+    let quotes = null;
+    try {
+      shares = await this._fetchEtfShares({ date: dateRaw, limit: 1000 });
+      spot = await this._fetchEtfThsSpot({ limit: 3000 });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    try { quotes = await this._fetchEtfSpot({ limit: 500 }); } catch (err) { quotes = null; }
+    const quoteByCode = new Map();
+    if (quotes) for (const q of quotes.data.rows) quoteByCode.set(q.code, q);
+    let prevShares = null;
+    {
+      const base = new Date(Date.UTC(Number(dateRaw.slice(0, 4)), Number(dateRaw.slice(4, 6)) - 1, Number(dateRaw.slice(6, 8))));
+      for (let back = 1; back <= 15; back++) {
+        const d = new Date(base.getTime() - back * 86400000);
+        const ds = d.toISOString().slice(0, 10).replace(/-/g, "");
+        try {
+          const candidate = await this._fetchEtfShares({ date: ds, limit: 1000 });
+          if (candidate.data.count > 0) { prevShares = candidate; break; }
+        } catch (err) { /* 非交易日/无数据，继续向前找 */ }
+      }
+    }
+    const prevByCode = new Map();
+    if (prevShares) for (const p of prevShares.data.rows) prevByCode.set(p.code, p.fund_shares);
+    const spotByCode = new Map();
+    for (const r of spot.data.rows) {
+      if (r && r.fund_code) spotByCode.set(String(r.fund_code).replace(/^(sh|sz)/, ""), r);
+    }
+    const rows = [];
+    for (const r of shares.data.rows) {
+      if (!r || !r.code || !r.code.startsWith("sh")) continue;
+      if (codeFilter && r.code !== codeFilter) continue;
+      const code6 = r.code.replace(/^sh/, "");
+      const s = spotByCode.get(code6);
+      if (!s) continue;
+      const latestTrade = s.latest_trade_date || null;
+      let nav = null;
+      let basis = null;
+      if (latestTrade && r.trade_date === latestTrade) { nav = s.latest_unit_nav; basis = "latest"; }
+      else if (latestTrade && r.trade_date && r.trade_date < latestTrade) { nav = s.prev_unit_nav; basis = "prev"; }
+      else if (s.latest_unit_nav !== null && s.latest_unit_nav !== undefined) { nav = s.latest_unit_nav; basis = "latest"; }
+      if (nav === null || nav === undefined || !Number.isFinite(nav) || r.fund_shares === null || r.fund_shares === undefined) continue;
+      const q = quoteByCode.get(r.code) || null;
+      const price = q ? (q.price !== null && q.price !== undefined && q.price > 0 ? q.price : q.prev_close) : null;
+      const navForDiscount = s.latest_unit_nav !== null && s.latest_unit_nav !== undefined ? s.latest_unit_nav : s.prev_unit_nav;
+      const discountRate = price !== null && price !== undefined && navForDiscount && Number.isFinite(navForDiscount) ? Math.round(((price - navForDiscount) / navForDiscount) * 100 * 10000) / 10000 : null;
+      const prevFundShares = prevByCode.has(r.code) ? prevByCode.get(r.code) : null;
+      const sharesChg = prevFundShares !== null && prevFundShares !== undefined && r.fund_shares !== null && r.fund_shares !== undefined ? Math.round((r.fund_shares - prevFundShares) * 100) / 100 : null;
+      const sharesChgRatio = sharesChg !== null && r.fund_shares ? Math.round((sharesChg / r.fund_shares) * 100 * 10000) / 10000 : null;
+      const etfSize = Math.round(r.fund_shares * nav * 100) / 100;
+      const amount = q && q.amount !== null && q.amount !== undefined ? q.amount : null;
+      const turnoverRate = amount !== null && etfSize > 0 ? Math.round((amount / etfSize) * 100 * 10000) / 10000 : null;
+      rows.push({
+        code: r.code, name: r.name, trade_date: r.trade_date, fund_shares: r.fund_shares,
+        nav_basis: basis, nav, etf_size: etfSize,
+        etf_size_yi: Math.round((etfSize / 1e8) * 100) / 100,
+        price, discount_rate: discountRate,
+        shares_chg: sharesChg, shares_chg_ratio: sharesChgRatio,
+        turnover_rate: turnoverRate,
+      });
+    }
+    rows.sort((a, b) => b.etf_size - a.etf_size || String(a.code).localeCompare(String(b.code)));
+    const sliced = rows.slice(0, limit);
+    if (!sliced.length) throw new ProviderError("NO_DATA", "未找到可估算规模的 ETF（仅上交所 sh 开头，且需同时有份额与同花顺净值）");
+    return {
+      source: this.name,
+      data: { date: dateRaw, count: sliced.length, fields: ETF_SIZE_FIELDS.slice(), units: { fund_shares: "份", nav: "元", etf_size: "元", etf_size_yi: "亿元", price: "元", discount_rate: "%", shares_chg: "份", shares_chg_ratio: "%", turnover_rate: "%" }, rows: sliced },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；ETF 规模为份额×同花顺单位净值估算，仅上交所 ETF（sh），nav 依据 latest/prev 近似匹配，可能与交易所披露口径/日期有差异" },
+    };
+  }
+
+  async _fetchEtfProfile(p) {
+    const code = normalizeCode(p.code || "sh510300");
+    const symbol = code.replace(/^(sh|sz|bj)/, "");
+    if (!/^\d{6}$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "etfProfile 需要 6 位基金代码");
+    let result;
+    try {
+      result = await this._bridge({ action: "fund_info_ths", params: { symbol } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare fund_info_ths bridge 返回格式不符合预期");
+    }
+    const map = {};
+    for (const r of result.rows) {
+      if (!r) continue;
+      const k = r["字段"] === null || r["字段"] === undefined ? "" : String(r["字段"]).trim();
+      const v = r["值"] === null || r["值"] === undefined ? null : String(r["值"]).trim();
+      if (k && v) map[k] = v;
+    }
+    if (!Object.keys(map).length) throw new ProviderError("NO_DATA", "同花顺基金基本信息未返回有效键值");
+    const pct = (v) => { const n = num(String(v || "").replace(/%/g, "")); return n; };
+    const dateOrNull = (v) => { const s = String(v || ""); const m = /^\d{4}-\d{2}-\d{2}/.exec(s); return m ? m[0] : null; };
+    const row = {
+      code,
+      name: map["基金简称"] || null,
+      full_name: map["基金全称"] || null,
+      fund_type: map["基金类型"] || null,
+      invest_type: map["投资类型"] || null,
+      manager: map["基金经理"] || null,
+      management_company: map["基金管理人"] || null,
+      trustee_institution: map["基金托管人"] || null,
+      establish_date: dateOrNull(map["成立日期"]),
+      establish_size: map["成立规模"] || null,
+      management_fee: pct(map["管理费"]),
+      custody_fee: pct(map["托管费"]),
+      max_subscription_fee: pct(map["最高认购费"]),
+      max_purchase_fee: pct(map["最高申购费"]),
+      max_redemption_fee: pct(map["最高赎回费"]),
+      benchmark: map["业绩比较基准"] || null,
+    };
+    return {
+      source: this.name,
+      data: { code, count: 1, fields: ETF_PROFILE_FIELDS.slice(), units: { management_fee: "%", custody_fee: "%", max_subscription_fee: "%", max_purchase_fee: "%", max_redemption_fee: "%" }, rows: [row] },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；同花顺基金档案为网页键值解析，费率/日期/规模口径需核对，仅作 ETF 档案字段候选" },
+    };
+  }
+
+  async _fetchEtfHoldingsSummary(p) {
+    const code = normalizeCode(p.code || "sh510300");
+    const symbol = code.replace(/^(sh|sz|bj)/, "");
+    if (!/^\d{6}$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "etfHoldingsSummary 需要 6 位基金代码");
+    let result;
+    try {
+      result = await this._bridge({ action: "etf_holdings_tx", params: { symbol } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare etf_holdings_tx bridge 返回格式不符合预期");
+    }
+    const weights = result.rows.map((r) => num(r && r["市值占比"])).filter((v) => typeof v === "number" && Number.isFinite(v)).sort((a, b) => b - a);
+    if (!weights.length) throw new ProviderError("NO_DATA", "腾讯 ETF 持仓明细未返回市值占比");
+    const sum = (arr) => Math.round(arr.reduce((s, v) => s + v, 0) * 10000) / 10000;
+    const row = { code, holdings_count: weights.length, top10_ratio: sum(weights.slice(0, 10)), top20_ratio: sum(weights.slice(0, 20)), total_weight: sum(weights) };
+    return {
+      source: this.name,
+      data: { code, count: 1, fields: ETF_HOLDINGS_SUMMARY_FIELDS.slice(), units: { holdings_count: "条", top10_ratio: "%", top20_ratio: "%", total_weight: "%" }, rows: [row] },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；持仓集中度由腾讯 ETF 持仓明细汇总，持仓披露时点与 ashareapi 可能不同，仅作近似" },
+    };
   }
 
   async _fetchFinanceKeyIndicator(p) {
@@ -1553,12 +1504,173 @@ class AKShareProvider extends DataProvider {
         });
       }
     }
+    for (const row of rows) row.statement = statement;
     rows.sort((a, b) => b.report_date.localeCompare(a.report_date) || String(a.metric_name).localeCompare(String(b.metric_name)));
     const sliced = rows.slice(0, limit);
     return {
       source: this.name,
       data: { code, statement, indicator, count: sliced.length, fields: FINANCE_SHEET_FIELDS.slice(), units: {}, rows: sliced },
       meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；同花顺利润表/资产负债表/现金流量表指标为源数据，单位随 metric_name 不同（未统一），仅作 finance 剩余 raw 字段的候选抽取，口径需核对" },
+    };
+  }
+
+  async _fetchFinanceRatios(p) {
+    const code = normalizeCode(p.code || "sh600519");
+    const symbol = code.replace(/^(sh|sz|bj)/, "");
+    if (!/^\d{6}$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "financeRatios 需要 A 股 6 位代码");
+    const limit = clampInt(p.limit, 1, 60, 8);
+    const opts = { code, indicator: "按报告期", limit: 3000 };
+    let profit;
+    let balance;
+    let cashflow;
+    let keyInd;
+    try {
+      [profit, balance, cashflow, keyInd] = await Promise.all([
+        this._fetchFinanceSheet(Object.assign({}, opts, { statement: "profit" })),
+        this._fetchFinanceSheet(Object.assign({}, opts, { statement: "balance" })),
+        this._fetchFinanceSheet(Object.assign({}, opts, { statement: "cashflow" })),
+        this._fetchFinanceKeyIndicator({ code, indicator: "按报告期", limit: 3000 }),
+      ]);
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    const index = (res) => {
+      const map = new Map();
+      for (const row of res.data.rows) {
+        if (!map.has(row.report_date)) map.set(row.report_date, {});
+        const bucket = map.get(row.report_date);
+        const prev = bucket[row.metric_name];
+        if (!prev || (prev.value === null && row.value !== null)) bucket[row.metric_name] = row;
+      }
+      return map;
+    };
+    const K = new Map();
+    for (const row of keyInd.data.rows) {
+      if (!K.has(row.report_date)) K.set(row.report_date, {});
+      K.get(row.report_date)[row.metric_name] = row;
+    }
+    const P = index(profit);
+    const B = index(balance);
+    const C = index(cashflow);
+    const val = (bucket, metric, field) => {
+      const row = bucket && bucket[metric];
+      const v = row ? row[field || "value"] : null;
+      return typeof v === "number" && Number.isFinite(v) ? v : null;
+    };
+    const ratio = (a, b, mult) => {
+      if (a === null || b === null || b === 0) return null;
+      return Math.round((a / b) * (mult || 1) * 1e6) / 1e6;
+    };
+    const rows = [];
+    const rawOps = new Map();
+    const dates = [...P.keys()].filter((d) => B.has(d) && C.has(d)).sort((a, b) => b.localeCompare(a));
+    for (const date of dates) {
+      const pm = P.get(date);
+      const bm = B.get(date);
+      const cm = C.get(date);
+      const shares = val(bm, "equity");
+      const equity = val(bm, "parent_holder_equity_total");
+      const assets = val(bm, "assets_total");
+      const parentNet = val(pm, "parent_holder_net_profit");
+      const parentNetQ = val(pm, "parent_holder_net_profit", "single");
+      const parentNetTtm = val(pm, "parent_holder_net_profit_ttm");
+      const deductNet = val(pm, "index_deduct_holder_net_profit");
+      const deductNetQ = val(pm, "index_deduct_holder_net_profit", "single");
+      const totalNetTtm = val(pm, "net_profit_ttm");
+      const opIncome = val(pm, "operating_income");
+      const opIncomeTtm = val(pm, "operating_income_ttm");
+      const ocfTtm = val(cm, "act_cash_flow_net_ttm");
+      const netCashTtm = val(cm, "cash_net_addition_ttm");
+      const shortLoans = val(bm, "short_term_loans");
+      const notesPayable = val(bm, "notes_payable");
+      const yearDueDebt = val(bm, "year_non_current_debt");
+      const dueParts = [shortLoans, notesPayable, yearDueDebt].filter((v) => v !== null);
+      const dueDebtTotal = dueParts.length ? dueParts.reduce((s, v) => s + v, 0) : null;
+      const ocfSingle = val(cm, "act_cash_flow_net", "single");
+      const operCashToDueQ = ocfSingle !== null && dueDebtTotal !== null && dueDebtTotal !== 0 ? Math.round((ocfSingle / dueDebtTotal) * 100 * 10000) / 10000 : null;
+      const totalDebt = val(bm, "total_debt");
+      const contractDebtForRatio = val(bm, "contract_debt");
+      const cutDenom = assets !== null && contractDebtForRatio !== null ? assets - contractDebtForRatio : null;
+      const debtRatioCut = totalDebt !== null && contractDebtForRatio !== null && cutDenom !== null && cutDenom !== 0 ? Math.round(((totalDebt - contractDebtForRatio) / cutDenom) * 100 * 1000000) / 1000000 : null;
+      const debtKeys = ["short_term_loans", "long_term_loan", "bonds_payable", "payable_short_term_bonds", "lease_debt", "year_non_current_debt", "deposits_and_deposits", "borrow_center_bank", "borrowing_funds", "trade_finance_debt"];
+      const debtParts = debtKeys.map((k) => val(bm, k)).filter((v) => v !== null);
+      const interestBearDebt = debtParts.length ? Math.round(debtParts.reduce((s, v) => s + v, 0) * 100) / 100 : null;
+      const totalProfit = val(pm, "profit_total");
+      const finInterestExpenses = val(pm, "financial_interest_expenses");
+      const finInterestIncome = val(pm, "financial_interest_income");
+      rawOps.set(date, opIncome);
+      const row = {
+        code,
+        report_date: date,
+        paid_in_capital: shares,
+        parent_holder_equity: equity,
+        total_assets: assets,
+        parent_net_profit: parentNet,
+        parent_net_profit_ttm: parentNetTtm,
+        deduct_net_profit: deductNet,
+        eps: ratio(parentNet, shares),
+        eps_ttm: ratio(parentNetTtm, shares),
+        roe_ttm: ratio(parentNetTtm, equity, 100),
+        roe_q: ratio(parentNetQ, equity, 100),
+        roe_cut: ratio(deductNet, equity, 100),
+        roe_cut_q: ratio(deductNetQ, equity, 100),
+        roa_ttm: ratio(totalNetTtm, assets, 100),
+        main_income_ps: ratio(opIncome, shares),
+        operating_revenue_ps_ttm: ratio(opIncomeTtm, shares),
+        operating_cashflow_ps_ttm: ratio(ocfTtm, shares),
+        cashflow_ps_ttm: ratio(netCashTtm, shares),
+        ebit: totalProfit !== null && finInterestExpenses !== null && finInterestIncome !== null ? Math.round((totalProfit + finInterestExpenses - finInterestIncome) * 100) / 100 : null,
+        roe_yoy_q: null,
+        nppcc_grow_rate_3y: null,
+        or_com_grow_rate_3y: null,
+        interest_bear_debt: interestBearDebt,
+        debt_ratio_cut_ad_recp: debtRatioCut,
+        oper_cash_in_to_due_debt_q: operCashToDueQ,
+        net_oper_cycle: null,
+      };
+      if (["eps", "eps_ttm", "roe_ttm", "roe_cut", "roe_q", "roe_cut_q", "roa_ttm", "main_income_ps", "operating_revenue_ps_ttm", "operating_cashflow_ps_ttm", "cashflow_ps_ttm", "ebit"].some((k) => row[k] !== null)) rows.push(row);
+    }
+    const byDate = new Map(rows.map((r) => [r.report_date, r]));
+    const round4 = (v) => Math.round(v * 10000) / 10000;
+    for (const row of rows) {
+      const date = row.report_date;
+      const key = K.get(date) || {};
+      const businessCycle = val(key, "business_cycle");
+      const opCost = val(P.get(date), "operating_costs");
+      const apNow = val(B.get(date), "accounts_payable");
+      const prevYearEnd = String(Number(date.slice(0, 4)) - 1) + "-12-31";
+      const apPrev = B.get(prevYearEnd) ? val(B.get(prevYearEnd), "accounts_payable") : null;
+      const quarterDays = date.endsWith("-03-31") ? 90 : date.endsWith("-06-30") ? 180 : date.endsWith("-09-30") ? 270 : date.endsWith("-12-31") ? 360 : null;
+      if (businessCycle !== null && opCost !== null && opCost > 0 && apNow !== null && apPrev !== null && quarterDays) {
+        const payableDays = quarterDays * (apNow + apPrev) / (2 * opCost);
+        row.net_oper_cycle = round4(businessCycle - payableDays);
+      }
+    }
+    for (const row of rows) {
+      const d = row.report_date;
+      const py = byDate.get(String(Number(d.slice(0, 4)) - 1) + d.slice(4));
+      if (py && row.roe_q !== null && py.roe_q !== null && py.roe_q !== 0) row.roe_yoy_q = round4(((row.roe_q - py.roe_q) / py.roe_q) * 100);
+      const baseDate = String(Number(d.slice(0, 4)) - 3) + d.slice(4);
+      const base = byDate.get(baseDate);
+      if (base && row.parent_net_profit > 0 && base.parent_net_profit > 0) row.nppcc_grow_rate_3y = round4((Math.pow(row.parent_net_profit / base.parent_net_profit, 1 / 3) - 1) * 100);
+      const opNow = rawOps.get(d);
+      const opBase = rawOps.get(baseDate);
+      if (opNow > 0 && opBase > 0) row.or_com_grow_rate_3y = round4((Math.pow(opNow / opBase, 1 / 3) - 1) * 100);
+    }
+    rows.sort((a, b) => b.report_date.localeCompare(a.report_date));
+    const sliced = rows.slice(0, limit);
+    if (!sliced.length) throw new ProviderError("NO_DATA", "同花顺三表未返回可计算财务派生比率的报告期");
+    return {
+      source: this.name,
+      data: {
+        code,
+        count: sliced.length,
+        fields: FINANCE_RATIOS_FIELDS.slice(),
+        units: { paid_in_capital: "股", parent_holder_equity: "元", total_assets: "元", parent_net_profit: "元", parent_net_profit_ttm: "元", deduct_net_profit: "元", eps: "元", eps_ttm: "元", roe_ttm: "%", roe_q: "%", roe_cut: "%", roe_cut_q: "%", roa_ttm: "%", main_income_ps: "元", operating_revenue_ps_ttm: "元", operating_cashflow_ps_ttm: "元", cashflow_ps_ttm: "元", ebit: "元", roe_yoy_q: "%", nppcc_grow_rate_3y: "%", or_com_grow_rate_3y: "%", interest_bear_debt: "元", debt_ratio_cut_ad_recp: "%", oper_cash_in_to_due_debt_q: "%", net_oper_cycle: "天" },
+        rows: sliced,
+      },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；财务派生比率由同花顺三表按报告期合并计算，非 ashareapi 官方口径，仅作学术研究" },
     };
   }
 
@@ -1632,7 +1744,7 @@ class AKShareProvider extends DataProvider {
 
   async _fetchQuote(p) {
     const code = normalizeCode(p.code || "sh600519");
-    const limit = clampInt(p.limit, 1, 30, 5);
+    const limit = clampInt(p.limit, 1, 260, 5);
     const nowMs = this._now();
     const startDate = compactDate(nowMs - Math.max(30, limit * 4) * DAY_MS);
     const endDate = compactDate(nowMs);
@@ -1648,6 +1760,7 @@ class AKShareProvider extends DataProvider {
       data: {
         code,
         count: rows.length,
+        adj: "none",
         fields: QUOTE_FIELDS.slice(),
         units: { price: "元", volume: "手(100股)", amount: "元", turnover: "%" },
         rows,
@@ -1662,7 +1775,7 @@ class AKShareProvider extends DataProvider {
     if (!["day", "week", "month"].includes(period)) {
       throw new ProviderError("INVALID_PARAM", "period 只支持 day/week/month");
     }
-    const count = clampInt(p.count, 1, 100, 5);
+    const count = clampInt(p.count, 1, 1000, 5);   /* 第 43 轮：上限 320 → 1000（默认仍 5；日K可传 640 等取更长历史，供 640 根底座替换调研/生成） */
     const nowMs = this._now();
     const days = period === "month"
       ? Math.max(365, count * 35)
@@ -1748,7 +1861,7 @@ class AKShareProvider extends DataProvider {
     const code = normalizeCode(p.code || "sh600519");
     const market = code.slice(0, 2);
     const symbol = code.slice(2);
-    const limit = clampInt(p.limit, 1, 30, 3);
+    const limit = clampInt(p.limit, 1, 110, 3);
     let result;
     try {
       result = await this._bridge({
@@ -1829,7 +1942,13 @@ class AKShareProvider extends DataProvider {
     let startDate;
     let endDate;
     const explicit = p.date || p.trade_date;
-    if (explicit !== undefined && explicit !== null && explicit !== "") {
+    if (p.start_date != null || p.end_date != null) {
+      const start = normalizeReportDate(p.start_date), end = normalizeReportDate(p.end_date);
+      if (explicit || !start || !end || start > end || parseDateOnly(end) - parseDateOnly(start) > 60 * DAY_MS)
+        throw new ProviderError("INVALID_PARAM", "lhb 区间必须完整、跨度不超过 60 天且不可与 date 混用");
+      startDate = start.replace(/-/g, "");
+      endDate = end.replace(/-/g, "");
+    } else if (explicit !== undefined && explicit !== null && explicit !== "") {
       const value = String(explicit).trim();
       if (/^\d{8}$/.test(value)) startDate = value;
       else if (/^\d{4}-\d{2}-\d{2}$/.test(value)) startDate = value.replace(/-/g, "");
@@ -1839,7 +1958,7 @@ class AKShareProvider extends DataProvider {
       endDate = compactDate(nowMs);
       startDate = compactDate(nowMs - 7 * DAY_MS);
     }
-    const limit = clampInt(p.limit, 1, 500, 200);
+    const limit = clampInt(p.limit, 1, p.start_date ? 6000 : 500, 200);
     let result;
     try {
       result = await this._bridge({
@@ -1892,6 +2011,7 @@ class AKShareProvider extends DataProvider {
       source: this.name,
       data: {
         count: sliced.length,
+        truncated: rows.length > limit,
         fields: LHB_FIELDS.slice(),
         units: {
           net_buy: "元", close: "元", pct_change: "%", lhb_buy: "元", lhb_sell: "元",
@@ -2113,10 +2233,11 @@ class AKShareProvider extends DataProvider {
   }
 
   async _fetchSector(p) {
-    const limit = clampInt(p.limit, 1, 200, 20);
+    const concept = p.board_type === "concept";
+    const limit = clampInt(p.limit, 1, concept ? 2000 : 200, 20);
     let result;
     try {
-      result = await this._bridge({ action: "sector_summary", params: {} });
+      result = await this._bridge({ action: "sector_summary", params: concept ? { board_type: "concept" } : {} });
     } catch (err) {
       if (err instanceof ProviderError) throw err;
       throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
@@ -2170,6 +2291,7 @@ class AKShareProvider extends DataProvider {
       source: this.name,
       data: {
         count: sliced.length,
+        board_type: p.board_type || "industry",
         fields: SECTOR_FIELDS.slice(),
         units: {
           change_pct: "%", main_flow: "元", main_flow_pct: "%", total_amount: "元",
@@ -2178,6 +2300,72 @@ class AKShareProvider extends DataProvider {
         rows: sliced,
       },
       meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },
+    };
+  }
+
+  async _fetchSectorFundFlow(p) {
+    const period = String(p.period || "即时").trim();
+    if (!["即时", "3日排行", "5日排行", "10日排行", "20日排行"].includes(period)) {
+      throw new ProviderError("INVALID_PARAM", "period 须为 即时/3日排行/5日排行/10日排行/20日排行");
+    }
+    const limit = clampInt(p.limit, 1, 200, 90);
+    let result;
+    try {
+      result = await this._bridge({ action: "sector_fund_flow", params: { symbol: period } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare sector_fund_flow bridge 返回格式不符合预期");
+    }
+    const textOrNull = (value) => (value === null || value === undefined ? null : String(value).trim() || null);
+    const pctOrNull = (value) => {
+      if (value === null || value === undefined) return null;
+      const s = String(value).trim().replace(/%$/, "");
+      return s ? num(s) : null;
+    };
+    const yiToYuan = (value) => {
+      const n = num(value);
+      return n === null ? null : Math.round(n * 1e8 * 100) / 100;
+    };
+    const rows = [];
+    for (const row of result.rows) {
+      if (!row) continue;
+      const name = textOrNull(row["行业"]);
+      if (!name) continue;
+      rows.push({
+        period,
+        name,
+        industry_index: num(row["行业指数"]),
+        change_pct: pctOrNull(row["行业-涨跌幅"] !== undefined ? row["行业-涨跌幅"] : row["阶段涨跌幅"]),
+        inflow: yiToYuan(row["流入资金"]),
+        outflow: yiToYuan(row["流出资金"]),
+        net_inflow: yiToYuan(row["净额"]),
+        company_count: num(row["公司家数"]),
+        leader: textOrNull(row["领涨股"]),
+        leader_pct: pctOrNull(row["领涨股-涨跌幅"]),
+        leader_price: num(row["当前价"]),
+      });
+    }
+    rows.sort((a, b) => {
+      const av = a.change_pct === null ? -Infinity : a.change_pct;
+      const bv = b.change_pct === null ? -Infinity : b.change_pct;
+      if (bv !== av) return bv - av;
+      return String(a.name).localeCompare(String(b.name));
+    });
+    const sliced = rows.slice(0, limit);
+    return {
+      source: this.name,
+      data: {
+        period,
+        count: sliced.length,
+        fields: SECTOR_FUND_FLOW_FIELDS.slice(),
+        units: { change_pct: "%", inflow: "元", outflow: "元", net_inflow: "元", company_count: "家", leader_pct: "%", leader_price: "元" },
+        rows: sliced,
+      },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；同花顺行业资金流排行，行业归类与资金口径可能与 ashareapi 不同，需按名称关联并核对" },
     };
   }
 
@@ -2344,47 +2532,6 @@ class AKShareProvider extends DataProvider {
         rows,
       },
       meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },
-    };
-  }
-
-  async _fetchTechnical(p) {
-    const code = normalizeCode(p.code || "sh600519");
-    const count = clampInt(p.count, 1, 100, 5);
-    const nowMs = this._now();
-    const days = Math.max(430, (count + 130) * 2);
-    const startDate = compactDate(nowMs - days * DAY_MS);
-    const endDate = compactDate(nowMs);
-    const history = (await this._history(code, startDate, endDate, "qfq"))
-      .sort((a, b) => a.date.localeCompare(b.date));
-    const allRows = computeTechnicalRows(history);
-    const rows = allRows.slice(-count).map((row) => ({ ...row, code }));
-    return {
-      source: this.name,
-      data: {
-        code,
-        count: rows.length,
-        fields: TECHNICAL_FIELDS.slice(),
-        units: {
-          close: "元", ma5: "元", ma10: "元", ma20: "元", ma30: "元", ma60: "元", ma120: "元", ma250: "元",
-          ema12: "元", ema26: "元", ema50: "元", macd_dif: "元", macd_dea: "元", macd_hist: "元",
-          kdj_k: "指数", kdj_d: "指数", kdj_j: "指数",
-          rsi2: "%", rsi6: "%", rsi12: "%", rsi24: "%",
-          boll_upper: "元", boll_mid: "元", boll_lower: "元",
-          bias6: "%", bias12: "%", bias24: "%", wr6: "%", wr10: "%",
-          bbi: "元", psy: "%", psy_ma: "%", cci_14: "指数", obv: "手",
-          sar: "元", pdi: "%", mdi: "%", adx: "%", adxr: "%", ar: "%", br: "%", vr: "%", vr_ma: "%",
-          trix: "%", trix_ma: "%", dpo: "元", dpo_ma: "元", ene: "元", ene_upper: "元", ene_lower: "元",
-          dma_ddd: "元", dma_ama: "元",
-          chip_profit_rate: "%", chip_avg_cost: "元", chip_concentration_90: "%", chip_concentration_70: "%",
-        },
-        adj: "qfq",
-        formula: "MA(5,10,20,30,60,120,250); EMA(12,26,50); MACD(12,26,9); KDJ(9,3,3); RSI(2,6,12,24,Wilder); BOLL(20,2); BIAS(6,12,24); WR(6,10); BBI=(MA3+MA6+MA12+MA24)/4; PSY(12)/PSYMA(6); CCI(14); OBV; SAR(0.02,0.02,0.2); DMI(14,ADX/ADXR Wilder); AR(26)/BR(26); VR(26)/VRMA(6); TRIX(12)/TRIXMA(9); DPO(20,6); ENE(10,11: mid=MA10, upper=mid*1.11, lower=mid*0.89); DMA(DDD=MA10−MA50, AMA=MA(DDD,10))",
-        rows,
-      },
-      meta: {
-        data_status: "open-licensed",
-        disclaimer: `${DISCLAIMER}；技术指标为项目基于 AKShare 腾讯前复权日线按公开公式计算的派生值，非数据源直接提供，不保证与第三方终端逐位一致`,
-      },
     };
   }
 
@@ -2594,10 +2741,18 @@ class AKShareProvider extends DataProvider {
         plan_notice_date: dateOrNull(row["预案公告日"]),
         record_date: dateOrNull(row["股权登记日"]),
         ex_dividend_date: dateOrNull(row["除权除息日"]),
+        payment_date: null,
+        shares_arrival_date: null,
         progress: progress === null || progress === undefined ? null : String(progress),
         latest_notice_date: dateOrNull(row["最新公告日期"]),
       });
     }
+    const nowMs = this._now ? this._now() : Date.now();
+    const today = new Date(nowMs).toISOString().slice(0, 10);
+    const cutoff = new Date(nowMs - 365 * 86400000).toISOString().slice(0, 10);
+    const ttmRows = rows.filter((r) => r.ex_dividend_date && r.ex_dividend_date >= cutoff && r.ex_dividend_date <= today && typeof r.total_cash_dividend === "number" && Number.isFinite(r.total_cash_dividend));
+    const dividendTtm = ttmRows.length ? Math.round(ttmRows.reduce((s, r) => s + r.total_cash_dividend, 0) * 100) / 100 : null;
+    for (const row of rows) row.dividend_ttm = dividendTtm;
     rows.sort((a, b) => b.report_period.localeCompare(a.report_period));
     const sliced = rows.slice(0, limit);
     return {
@@ -2826,12 +2981,18 @@ class AKShareProvider extends DataProvider {
   }
 
   async _fetchBlockTrade(p) {
-    const code = normalizeCode(p.code || "sh600519");
-    const symbol = code.replace(/^(sh|sz|bj)/, "");
-    const limit = clampInt(p.limit, 1, 500, 20);
+    const market = p.scope === "market";
+    const start = normalizeReportDate(p.start_date), end = normalizeReportDate(p.end_date);
+    if (market && (!start || !end || start > end || parseDateOnly(end) - parseDateOnly(start) > 6 * DAY_MS))
+      throw new ProviderError("INVALID_PARAM", "全市场大宗交易每段最多 7 个自然日");
+    const code = market ? null : normalizeCode(p.code || "sh600519");
+    const symbol = code?.replace(/^(sh|sz|bj)/, "");
+    const limit = market ? 5000 : clampInt(p.limit, 1, 500, 20);
     let result;
     try {
-      result = await this._bridge({ action: "block_trade_detail", params: { symbol } });
+      result = await this._bridge({ action: "block_trade_detail", params: market ? {
+        scope: "market", start_date: start.replace(/-/g, ""), end_date: end.replace(/-/g, "")
+      } : { symbol } });
     } catch (err) {
       if (err instanceof ProviderError) throw err;
       throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
@@ -2859,6 +3020,7 @@ class AKShareProvider extends DataProvider {
           continue;
         }
       }
+      if (market && (!rowCode || date < start || date > end)) continue;
       const rawPremium = num(row["折溢率"]);
       rows.push({
         date,
@@ -2867,7 +3029,7 @@ class AKShareProvider extends DataProvider {
         change_pct: num(row["涨跌幅"]),
         close_price: num(row["收盘价"]),
         trade_price: num(row["成交价"]),
-        premium_discount: rawPremium === null ? null : round6(rawPremium * 100),
+        premium_discount: rawPremium === null ? null : (market ? rawPremium * 100 : round6(rawPremium * 100)),
         volume: num(row["成交量"]),
         amount: num(row["成交额"]),
         amount_float_ratio: num(row["成交额/流通市值"]),
@@ -2875,7 +3037,8 @@ class AKShareProvider extends DataProvider {
         seller: textOrNull(row["卖方营业部"]),
       });
     }
-    rows.sort((a, b) => {
+    if (market) rows.sort((a,b) => b.date.localeCompare(a.date));
+    else rows.sort((a, b) => {
       const byDate = b.date.localeCompare(a.date);
       if (byDate !== 0) return byDate;
       const byPrice = (b.trade_price || 0) - (a.trade_price || 0);
@@ -2890,11 +3053,12 @@ class AKShareProvider extends DataProvider {
       seen.add(key);
       unique.push(row);
     }
-    const sliced = unique.slice(0, limit);
+    const sliced = market ? rows : unique.slice(0, limit);
     return {
       source: this.name,
       data: {
         code,
+        ...(market ? { date_range: { start, end }, truncated: result.rows.length >= limit || rows.length !== result.rows.length } : {}),
         count: sliced.length,
         fields: BLOCK_TRADE_FIELDS.slice(),
         units: {
@@ -3063,12 +3227,18 @@ class AKShareProvider extends DataProvider {
   }
 
   async _fetchRestrictedRelease(p) {
-    const code = normalizeCode(p.code || "sh600000");
-    const symbol = code.replace(/^(sh|sz|bj)/, "");
+    const market = p.scope === "market";
+    const start = normalizeReportDate(p.start_date), end = normalizeReportDate(p.end_date);
+    if (market && (!start || !end || start > end || parseDateOnly(end) - parseDateOnly(start) > 180 * DAY_MS))
+      throw new ProviderError("INVALID_PARAM", "全市场解禁日期跨度不得超过 180 天");
+    const code = market ? null : normalizeCode(p.code || "sh600000");
+    const symbol = code?.replace(/^(sh|sz|bj)/, "");
     const limit = clampInt(p.limit, 1, 100, 20);
     let result;
     try {
-      result = await this._bridge({ action: "restricted_release_queue", params: { symbol } });
+      result = await this._bridge({ action: "restricted_release_queue", params: market ? {
+        scope: "market", start_date: start.replace(/-/g, ""), end_date: end.replace(/-/g, "")
+      } : { symbol } });
     } catch (err) {
       if (err instanceof ProviderError) throw err;
       throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
@@ -3087,18 +3257,19 @@ class AKShareProvider extends DataProvider {
       if (!row) continue;
       const date = dateOrNull(row["解禁时间"]);
       if (!date) continue;
+      if (market && (date < start || date > end || !/^\d{6}$/.test(row["股票代码"]))) continue;
       const totalRatio = num(row["占总市值比例"]);
-      const floatRatio = num(row["占流通市值比例"]);
+      const floatRatio = num(row[market ? "占解禁前流通市值比例" : "占流通市值比例"]);
       rows.push({
         date,
-        code,
+        code: market ? normalizeCode(row["股票代码"]) : code,
         shareholder_count: num(row["解禁股东数"]),
         release_shares: num(row["解禁数量"]),
         actual_release_shares: num(row["实际解禁数量"]),
         unreleased_shares: num(row["未解禁数量"]),
-        actual_release_market_value: num(row["实际解禁数量市值"]),
+        actual_release_market_value: num(row[market ? "实际解禁市值" : "实际解禁数量市值"]),
         total_market_cap_ratio: totalRatio === null ? null : round6(totalRatio * 100),
-        float_market_cap_ratio: floatRatio === null ? null : round6(floatRatio * 100),
+        float_market_cap_ratio: floatRatio === null ? null : (market ? floatRatio * 100 : round6(floatRatio * 100)),
         pre_release_close: num(row["解禁前一交易日收盘价"]),
         share_type: textOrNull(row["限售股类型"]),
         change_20d_before: num(row["解禁前20日涨跌幅"]),
@@ -3106,18 +3277,20 @@ class AKShareProvider extends DataProvider {
       });
     }
     rows.sort((a, b) => b.date.localeCompare(a.date));
-    const unique = [];
-    const seen = new Set();
-    for (const row of rows) {
-      if (seen.has(row.date)) continue;
-      seen.add(row.date);
-      unique.push(row);
+    let sliced = rows;
+    if (!market) {
+      const seen = new Set();
+      sliced = rows.filter(row => {
+        if (seen.has(row.date)) return false;
+        seen.add(row.date);
+        return true;
+      }).slice(0, limit);
     }
-    const sliced = unique.slice(0, limit);
     return {
       source: this.name,
       data: {
         code,
+        ...(market ? { date_range: { start, end }, truncated: rows.length !== result.rows.length } : {}),
         count: sliced.length,
         fields: RESTRICTED_RELEASE_FIELDS.slice(),
         units: {
@@ -4300,6 +4473,7 @@ class AKShareProvider extends DataProvider {
         main_business: textOrNull(row["主营业务"]),
         business_scope: textOrNull(row["经营范围"]),
         company_intro: textOrNull(row["机构简介"]),
+        listing_status: null, delisted_date: null,
       });
     }
     const sliced = rows.slice(0, 1);
@@ -4888,7 +5062,7 @@ class AKShareProvider extends DataProvider {
   }
 
   async _fetchAShareSpot(p) {
-    const limit = clampInt(p.limit, 1, 500, 50);
+    const limit = clampInt(p.limit, 1, 6000, 50);
     let codeFilter = null;
     if (p.code !== undefined && p.code !== null && p.code !== "") {
       try {
@@ -4948,6 +5122,7 @@ class AKShareProvider extends DataProvider {
         bid1_volume: null, bid2_volume: null, bid3_volume: null, bid4_volume: null, bid5_volume: null,
         ask1_volume: null, ask2_volume: null, ask3_volume: null, ask4_volume: null, ask5_volume: null,
         pe_dynamic: null, float_market_cap: null, limit_up: null, limit_down: null, volume_ratio: null, bid_ask_diff: null,
+        turnover_rate: null, pe_ttm: null, total_market_cap: null, main_net: null, main_pct: null, super_large_net: null, flow_source: null,
       });
     }
     rows.sort((a, b) => {
@@ -4965,16 +5140,79 @@ class AKShareProvider extends DataProvider {
       unique.push(row);
     }
     const sliced = unique.slice(0, limit);
+    const supplements = {};
+    if (p.enrich === "dsh" && sliced.length) {
+      // 仅对主动申请的全市场补充查询取数，一次一批，绝不按个股扇出。
+      const lookup = async (action, key) => {
+        const index = new Map();
+        try {
+          const response = await this._bridge({ action, params: {} });
+          if (!response?.ok || !Array.isArray(response.rows)) throw new ProviderError("NO_DATA", action);
+          for (const raw of response.rows) {
+            try { index.set(normalizeCode(raw[key]), raw); } catch { /* 非 A 股 */ }
+          }
+          supplements[action] = { count: index.size };
+        } catch (err) { supplements[action] = { error: err.code || "UPSTREAM_FAILED" }; }
+        return index;
+      };
+      const tx = await lookup("a_share_spot_tx", "code");
+      const em = new Map();
+      // 东财批量接口实测 3 批×600（1300 代码）稳定；超过 1800 代码（接近全市场）时分批过多会触发限流，
+      // 此时不强行扇出，保留腾讯主力口径并让超大单为 null，避免反复冷却。
+      if (sliced.length <= 1800) {
+        try {
+          // 东财 push2 批量资金流：一次性按已选代码取 f62/f184/f66，替代逐页全市场排名（后者易触发限流）。
+          const response = await this._bridge({ action: "fund_flow_batch", params: { codes: sliced.map((row) => row.code) } });
+          if (!response || response.ok !== true || !Array.isArray(response.rows)) throw new ProviderError("FUND_FLOW_BATCH_FAILED", "fund_flow_batch 返回格式不符合预期");
+          const fullBy6 = new Map(sliced.map((row) => [row.code.slice(2), row.code]));
+          for (const raw of response.rows) {
+            if (!raw) continue;
+            const full = fullBy6.get(String(raw.code6 || ""));
+            if (!full) continue;
+            em.set(full, { main_net: num(raw.main_net), main_pct: num(raw.main_pct), super_large_net: num(raw.super_large_net) });
+          }
+          supplements.fund_flow_batch = { count: em.size, rows: response.rows.length };
+        } catch (err) {
+          supplements.fund_flow_batch = { error: err.code || "UPSTREAM_FAILED" };
+        }
+      } else {
+        supplements.fund_flow_batch = { error: "BATCH_SIZE_LIMIT", max_codes: 1800 };
+      }
+      for (const row of sliced) {
+        const q = tx.get(row.code);
+        const f = em.get(row.code);
+        if (q) {
+          row.turnover_rate = num(q.hsl);
+          row.pe_ttm = num(q.pe_ttm);
+          row.total_market_cap = num(q.zsz);
+          row.float_market_cap = num(q.ltsz);
+          row.volume_ratio = num(q.lb);
+        }
+        // 金额、占比、超大单必须同源。腾讯排名的净流入与成交额均以万元计。
+        if (f && f.main_net !== null) {
+          row.main_net = f.main_net;
+          row.main_pct = f.main_pct;
+          row.super_large_net = f.super_large_net;
+          row.flow_source = "eastmoney";
+        } else if (q && num(q.zljlr) !== null && num(q.turnover) > 0) {
+          row.main_net = Math.round(num(q.zljlr) * 10000);
+          row.main_pct = round6(100 * num(q.zljlr) / num(q.turnover));
+          row.flow_source = "tencent";
+        }
+      }
+    }
     return {
       source: this.name,
       data: {
         count: sliced.length,
+        supplements,
         fields: A_SHARE_SPOT_FIELDS.slice(),
         units: {
           price: "元", change: "元", change_pct: "%", bid: "元", ask: "元",
           prev_close: "元", open: "元", high: "元", low: "元",
           volume: "股", amount: "元",
-          amplitude: "%", avg_price: "元/股",
+          amplitude: "%", avg_price: "元/股", turnover_rate: "%", pe_ttm: "倍",
+          total_market_cap: "亿元", float_market_cap: "亿元", main_net: "元", main_pct: "%", super_large_net: "元",
         },
         rows: sliced,
       },
@@ -5206,7 +5444,7 @@ class AKShareProvider extends DataProvider {
     }
     const reportDate = normalizeReportDate(p.report_date || "20260930");
     if (!reportDate) throw new ProviderError("INVALID_PARAM", "report_date 须为 YYYY-MM-DD 或 YYYYMMDD 报告期");
-    const limit = clampInt(p.limit, 1, 2000, 50);
+    const limit = clampInt(p.limit, 1, 6000, 50);
     let result;
     try {
       result = await this._bridge({
@@ -5266,6 +5504,7 @@ class AKShareProvider extends DataProvider {
       source: this.name,
       data: {
         count: sliced.length,
+        truncated: unique.length > limit,
         fields: DISCLOSURE_SCHEDULE_FIELDS.slice(),
         units: {},
         rows: sliced,
@@ -5964,6 +6203,88 @@ class AKShareProvider extends DataProvider {
         count: sliced.length,
         fields: INSTITUTIONAL_RESEARCH_DETAIL_FIELDS.slice(),
         units: { latest_price: "元", change_pct: "%" },
+        rows: sliced,
+      },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },
+    };
+  }
+
+  async _fetchInstitutionalResearchObjects(p) {
+    const rawDate = String(p.date || "20261201").replace(/-/g, "");
+    if (!/^\d{8}$/.test(rawDate)) throw new ProviderError("INVALID_PARAM", "date 须为 YYYYMMDD 或 YYYY-MM-DD 起始日期");
+    const limit = clampInt(p.limit, 1, 20000, 50);
+    let result;
+    try {
+      result = await this._bridge({
+        action: "institutional_research_detail",
+        params: { date: rawDate },
+      });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare institutional_research_detail bridge 返回格式不符合预期");
+    }
+    const textOrNull = (value) => (value === null || value === undefined ? null : String(value).trim() || null);
+    const dateOrNull = (value) => {
+      const raw = textOrNull(value);
+      return raw && /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : raw;
+    };
+    const groups = new Map();
+    for (const row of result.rows) {
+      if (!row) continue;
+      let code;
+      try {
+        code = normalizeCode(row["代码"]);
+      } catch (err) {
+        continue;
+      }
+      if (!code || !row["名称"]) continue;
+      const researchDate = dateOrNull(row["调研日期"]);
+      const announcementDate = dateOrNull(row["公告日期"]);
+      if (!researchDate || !announcementDate) continue;
+      const key = `${code}|${researchDate}|${announcementDate}`;
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          code, name: textOrNull(row["名称"]), research_date: researchDate, announcement_date: announcementDate,
+          institutions: new Set(), types: new Set(), modes: new Set(), places: new Set(),
+        };
+        groups.set(key, group);
+      }
+      for (const [column, set] of [["调研机构", group.institutions], ["机构类型", group.types], ["接待方式", group.modes], ["接待地点", group.places]]) {
+        const value = textOrNull(row[column]);
+        if (value) set.add(value);
+      }
+    }
+    const rows = Array.from(groups.values()).map((group) => ({
+      code: group.code,
+      name: group.name,
+      reception_object: group.institutions.size ? Array.from(group.institutions).join("、") : null,
+      institution_count: group.institutions.size,
+      institution_types: group.types.size ? Array.from(group.types).join("、") : null,
+      reception_mode: group.modes.size ? Array.from(group.modes).join("、") : null,
+      reception_place: group.places.size ? Array.from(group.places).join("；") : null,
+      research_date: group.research_date,
+      announcement_date: group.announcement_date,
+    }));
+    rows.sort((a, b) => {
+      const byAnnouncement = String(b.announcement_date || "").localeCompare(String(a.announcement_date || ""));
+      if (byAnnouncement !== 0) return byAnnouncement;
+      const byResearch = String(b.research_date || "").localeCompare(String(a.research_date || ""));
+      if (byResearch !== 0) return byResearch;
+      return String(a.code).localeCompare(String(b.code));
+    });
+    const sliced = rows.slice(0, limit);
+    return {
+      source: this.name,
+      data: {
+        count: sliced.length,
+        raw_count: result.rows.length,
+        fields: INSTITUTIONAL_RESEARCH_OBJECTS_FIELDS.slice(),
+        units: { institution_count: "家" },
         rows: sliced,
       },
       meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },
@@ -7595,6 +7916,82 @@ class AKShareProvider extends DataProvider {
     };
   }
 
+  async _fetchInstitutionRatingSummary(p) {
+    const limit = clampInt(p.limit, 1, 5000, 50);
+    let codeFilter = null;
+    if (p.code !== undefined && p.code !== null && p.code !== "") {
+      try {
+        codeFilter = normalizeCode(p.code);
+      } catch (err) {
+        throw new ProviderError("INVALID_PARAM", "code 须为带市场前缀或 6 位 A 股代码");
+      }
+    }
+    let result;
+    try {
+      result = await this._bridge({ action: "rating_summary", params: {} });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare rating_summary bridge 返回格式不符合预期");
+    }
+    const textOrNull = (value) => (value === null || value === undefined ? null : String(value).trim() || null);
+    const firstNum = (value) => {
+      if (value === null || value === undefined || value === "") return null;
+      if (typeof value === "number") return Number.isFinite(value) ? value : null;
+      const raw = String(value).trim();
+      if (!raw || raw === "--" || raw === "-" || raw === "暂无") return null;
+      const m = /-?\d[\d,]*(?:\.\d+)?/.exec(raw);
+      return m ? num(m[0].replace(/,/g, "")) : null;
+    };
+    const rows = [];
+    for (const row of result.rows) {
+      if (!row) continue;
+      let code;
+      try {
+        code = normalizeCode(row["股票代码"]);
+      } catch (err) {
+        continue;
+      }
+      if (!code || !row["股票名称"]) continue;
+      if (codeFilter && code !== codeFilter) continue;
+      const ratingKey = Object.keys(row).find((k) => k.indexOf("综合评级") === 0);
+      const counts = ["买入家数", "增持家数", "中性家数", "减持家数", "卖出家数"].map((k) => num(row[k]));
+      const known = counts.filter((v) => v !== null);
+      rows.push({
+        code,
+        name: textOrNull(row["股票名称"]),
+        rating: textOrNull(ratingKey ? row[ratingKey] : null),
+        industry: textOrNull(row["行业"]),
+        rating_buy_cnt: counts[0],
+        rating_inc_cnt: counts[1],
+        rating_hold_cnt: counts[2],
+        rating_dec_cnt: counts[3],
+        rating_sell_cnt: counts[4],
+        rating_cnt: known.length ? known.reduce((a, b) => a + b, 0) : null,
+        forecast_institution_count: num(row["评级机构数"]),
+        avg_target_price: num(row["平均目标价"]),
+        max_target_price: firstNum(row["最高目标价"]),
+        min_target_price: firstNum(row["最低目标价"]),
+        avg_target_upside: firstNum(row["平均目标涨幅"]),
+      });
+    }
+    rows.sort((a, b) => (b.rating_cnt || 0) - (a.rating_cnt || 0) || String(a.code).localeCompare(String(b.code)));
+    const sliced = rows.slice(0, limit);
+    return {
+      source: this.name,
+      data: {
+        count: sliced.length,
+        fields: INSTITUTION_RATING_SUMMARY_FIELDS.slice(),
+        units: { rating_buy_cnt: "家", rating_inc_cnt: "家", rating_hold_cnt: "家", rating_dec_cnt: "家", rating_sell_cnt: "家", rating_cnt: "家", forecast_institution_count: "家", avg_target_price: "元", max_target_price: "元", min_target_price: "元", avg_target_upside: "%" },
+        rows: sliced,
+      },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },
+    };
+  }
+
   async _fetchProfitForecast(p) {
     const code = normalizeCode(p.code || "sh600519");
     const symbol = code.replace(/^(sh|sz|bj)/, "");
@@ -8011,11 +8408,6 @@ class AKShareProvider extends DataProvider {
   }
 }
 
-/**
- * AKShare 新浪历史行情通道（备用 provider）：与 AKShareProvider 同属 AKShare 学术许可范围
- * （authorizationRef=licenses/akshare/LICENSE.md），仅实现 quote/kline，用于主源失败自动切换与交叉校验。
- * 数据来自 AKShare stock_zh_a_hist_sina（新浪财经历史行情；日线，周/月线由日线本地按自然周/月聚合）。
- */
 const EM_FINANCE_METRICS = [
   ["EPSJB", "eps", "元"],
   ["EPSXS", "diluted_eps", "元"],
@@ -8179,6 +8571,7 @@ class AKShareSectorSinaProvider extends DataProvider {
     const limit = clampInt(p.limit, 1, 200, 20);
     let result;
     try {
+      if (p.board_type === "concept") throw new ProviderError("CAPABILITY_NOT_SUPPORTED", "新浪行业列表不能替代概念板块");
       result = await this._bridge({ action: "sector_spot_sina", params: {} });
     } catch (err) {
       if (err instanceof ProviderError) throw err;
@@ -8717,6 +9110,7 @@ class AKShareDividendCninfoProvider extends DataProvider {
         transfer_share_ratio: num(row["转增比例"]),
         cash_dividend_ratio: num(row["派息比例"]),
         total_cash_dividend: null,
+        dividend_ttm: null,
         cash_dividend_desc: textOrNull(row["实施方案分红说明"]),
         dividend_yield: null,
         eps: null,
@@ -8728,6 +9122,8 @@ class AKShareDividendCninfoProvider extends DataProvider {
         plan_notice_date: null,
         record_date: dateOrNull(row["股权登记日"]),
         ex_dividend_date: dateOrNull(row["除权日"]),
+        payment_date: dateOrNull(row["派息日"]),
+        shares_arrival_date: dateOrNull(row["股份到账日"]),
         progress: null,
         latest_notice_date: dateOrNull(row["实施方案公告日期"]),
       });
@@ -8893,6 +9289,11 @@ class AKShareCsindexProvider extends DataProvider {
   }
 }
 
+/**
+ * AKShare 新浪历史行情通道（备用 provider）：与 AKShareProvider 同属 AKShare 学术许可范围
+ * （authorizationRef=licenses/akshare/LICENSE.md），实现 quote/kline 及本地派生 technical，用于主源失败自动切换，quote/kline 另用于交叉校验。
+ * 数据来自 AKShare stock_zh_a_hist_sina（新浪财经历史行情；日线，周/月线由日线本地按自然周/月聚合）。
+ */
 class AKShareSinaProvider extends DataProvider {
   constructor(opts) {
     const options = opts || {};
@@ -8905,7 +9306,7 @@ class AKShareSinaProvider extends DataProvider {
   }
 
   capabilities() {
-    return ["quote", "kline"];
+    return ["quote", "kline", "technical"];
   }
 
   async _history(symbol, startDate, endDate, adjust) {
@@ -8929,12 +9330,13 @@ class AKShareSinaProvider extends DataProvider {
   async fetch(capability, params) {
     if (capability === "quote") return this._fetchQuote(params || {});
     if (capability === "kline") return this._fetchKline(params || {});
-    throw new ProviderError("CAPABILITY_NOT_SUPPORTED", `AKShare 新浪通道仅支持 quote/kline，不支持能力：${capability}`);
+    if (capability === "technical") return deriveTechnical(this, params || {}, "新浪");
+    throw new ProviderError("CAPABILITY_NOT_SUPPORTED", `AKShare 新浪通道仅支持 quote/kline/technical，不支持能力：${capability}`);
   }
 
   async _fetchQuote(p) {
     const code = normalizeCode(p.code || "sh600519");
-    const limit = clampInt(p.limit, 1, 30, 5);
+    const limit = clampInt(p.limit, 1, 260, 5);
     const nowMs = this._now();
     const startDate = compactDate(nowMs - Math.max(30, limit * 4) * DAY_MS);
     const endDate = compactDate(nowMs);
@@ -8950,6 +9352,7 @@ class AKShareSinaProvider extends DataProvider {
       data: {
         code,
         count: rows.length,
+        adj: "none",
         fields: QUOTE_FIELDS.slice(),
         units: { price: "元", volume: "手(100股)", amount: "元", turnover: "%" },
         rows,
@@ -8964,7 +9367,7 @@ class AKShareSinaProvider extends DataProvider {
     if (!["day", "week", "month"].includes(period)) {
       throw new ProviderError("INVALID_PARAM", "period 只支持 day/week/month");
     }
-    const count = clampInt(p.count, 1, 100, 5);
+    const count = clampInt(p.count, 1, 1000, 5);
     const nowMs = this._now();
     const days = period === "month"
       ? Math.max(365, count * 35)

@@ -1,13 +1,15 @@
-# 数据源覆盖总览（2026-12-16，2026-12-17 更新）
+# 数据源覆盖总览（2026-12-16，2026-12-17 更新；2026-12-21 排除决定）
 
 本页汇总当前配置、启用状态、归档计数与许可证入口，便于快速核对“有哪些源、哪些能力、哪些还没拿到授权”。运行状态以 `node tools/academic_data_ops.js sources --json` 与 `data/manifest.json` 为准；本页数据为 2026-12-17 更新的快照（已新增 `indexMembership` 官方指数成分名单能力并归档 300 条；归档条数以 `data/manifest.json` 为准）。
 
+> **2026-12-21 用户决定：排除所有需要申请/另行授权的外部数据源，仅使用免费公开数据源。** 当前 `sources --json`：total **37** / enabled **29** / pending_authorization **0** / blocked **0** / excluded **8**（`eastmoney`、`sina_finance`、`tencent_finance`、`nbs`、`pbc`、`sse`、`szse`、`tushare`）/ requested_external **36**。上述 7 个原待授权源现均为 `excluded=true`、`enabled=false`、`authorization=null`，不再申请、不实现 Provider、不抓取。以下除本注、总览和 §4 外为历史快照，未逐项重写。
+
 ## 1. 总览
 
-- 配置来源：**36** 个（含 `synthetic`、外部来源 35 个）
-- 已启用：**28** 个（`synthetic` + 27 个外部来源）
-- 待授权：**7** 个
-- 已排除：**1** 个（`tushare`）
+- 配置来源：**37** 个（含 `synthetic`、外部来源 36 个）
+- 已启用：**29** 个（`synthetic` + 28 个外部来源）
+- 待授权：**0** 个
+- 已排除：**8** 个（`eastmoney`、`sina_finance`、`tencent_finance`、`nbs`、`pbc`、`sse`、`szse`、`tushare`）
 - 归档：**9827** 条（116 个文件；53 legacy + 9774 v2；open-licensed 9659 / synthetic 168；dup 2722；第 60 轮 `aggregate finance --source baostock --params '{"code":"sh600519"}'` 追加 30 条（batch-20261217T182421341Z-b01712cd；8 指标新增 asset_turnover/equity_multiplier；baostock finance 归档 66 = 14+22+30，latest 30；+22 条旧键快照 → dup 2680→2702；baostock 总 443、finance/2026-12-17.jsonl total 284）；第 59 轮追加 22 条（batch-20261217T181448053Z-48c20be8；dupp 2666→2680）；第 58 轮经 `aggregate --source ... --params` 追加全部备份频道快照 +475 条：akshare_sina 10、baostock +44（valuation 30 + finance 14 → 391）、akshare_em 72、akshare_dividend_cninfo 8、akshare_shareholder_cninfo 1、akshare_csindex 300、akshare_sector_sina 20、akshare_news_ths 20；27 个已启用外部来源全部有归档记录；18 个 crosscheck 能力均有 ≥2 个 open-licensed 归档来源；statcan 24、akshare_announcement_cninfo 6、easyquotation 1、akshare_topshareholders_sina 10、akshare_lhb_sina 71、baostock 347（其中 suspension 3、earningsForecast 1、earningsExpress 1、companyProfile 1）；2026-12-17 第 57 轮经 `aggregate --source ... --params` 追加 easyquotation aShareSpot 1 条（sh600519，batch-20261217T180137857Z-d7673d16）与巨潮公告 3 条（sz000039 2026-12-16，batch-20261217T180140301Z-b724958a）→ 8955 条 / 101 文件 / v2 8902 / open-licensed 8787 / dup 2666 不变；2026-12-17 第 47 轮 baostock companyProfile 降级备份新增 industry（query_stock_industry，去证监会行业代码前缀；bridge 新 action stock_industry 9→10）并经 `aggregate companyProfile --source baostock` 追加 1 条（sh600519，industry=酒、饮料和精制茶制造业）；此前第 46 轮 earningsExpress 1 条、第 45 轮 earningsForecast 1 条、第 44 轮 suspension 3 条、第 43 轮龙虎榜备用 71 条、第 42 轮十大股东备用 10 条、第 41 轮公告备用 3 条、第 40 轮 Statistics Canada 24 条、第 34 轮 indexMembership 300 条）
 - 数据能力：**96** 个（`quote`、`kline`、`hot`、`finance`、`sector`、`fundFlow`、`lhb`、`news`、`macro`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`indexMembership`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`）
 - 测试基线：`npm test` **326/326 通过**（2026-12-19）
@@ -131,12 +133,12 @@
 
 > 注（2026-12-17 第 27 轮更新）：`hot`（20 条）与 `fundFlow`（3 条）的 AKShare 真实记录此前因东方财富 push2 限流未取到，归档中一度只有 synthetic 记录；等限流冷却到期（`logs/akshare_rate_limit.json` 中 `until` 已过期）后经受控 CLI `aggregate hot --source akshare` / `aggregate fundFlow --source akshare` 各一次成功写入，未绕过限流。至此 **90/90 个能力均有 open-licensed 真实记录**（仅 synthetic 的能力 0 个）。
 
-## 4. 待授权 / 已排除
+## 4. 已排除（2026-12-21 更新）
 
-| 来源 | 状态 | 阻塞点 |
+| 来源 | 状态 | 说明 |
 |---|---|---|
-| `eastmoney`、`sina_finance`、`tencent_finance`、`nbs`、`pbc`、`sse`、`szse`（7 个） | `authorization=null`，待授权 | 2026-12-17 已复核公开条款并保存摘录/评估到 `licenses/<id>/TERMS.md`：均未发现允许「程序化访问+本地缓存+归档」的开放许可；`nbs` 有「下载和使用发布的统计数据」正面条款，属优先待用户确认候选；其余需书面授权/官方 API。保持 `enabled=false`、暂不抓取（详见 `docs/data-sources.md` §7） |
-| `tushare` | `excluded=true`、`enabled=false` | 用户 2026-12-16 明确排除（收费贵）；不再请求 token |
+| `eastmoney`、`sina_finance`、`tencent_finance`、`nbs`、`pbc`、`sse`、`szse`（7 个） | `excluded=true`、`enabled=false`、`authorization=null` | 用户 2026-12-21 决定排除所有需要申请/另行授权的外部数据源；保留历史 `TERMS.md` 与 `blockers` 供审计，不实现 Provider、不申请、不抓取、不入库 |
+| `tushare` | `excluded=true`、`enabled=false`、`authorization=open-licensed`（历史） | 用户 2026-12-16 明确排除（收费贵）；不再请求 token |
 
 ## 5. 未登记 / 暂不可接入候选
 

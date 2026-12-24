@@ -2,6 +2,8 @@
 
 本文档说明当前数据源启用/待授权/排除状态、各申请接入的数据源分别缺什么，以及满足条件后如何接入。**本文不是法律意见**；许可范围以许可方/用户确认的条款原文为准。
 
+> **2026-12-21 用户决定：排除所有需要申请或另行授权的外部数据源，仅使用免费公开数据源。** 原 7 个待授权源（`eastmoney`、`sina_finance`、`tencent_finance`、`nbs`、`pbc`、`sse`、`szse`）已在 `config/data_sources.json` 中标记 `excluded=true`、`enabled=false`、`authorization=null`；加上此前已排除的 `tushare`，当前 `sources --json` 为 total 37 / enabled 29 / pending_authorization 0 / excluded 8。本文第 7 节及历史轮次中“待授权/可申请”描述为历史记录，不再代表当前计划。
+
 > 用户于 2026-12-16 调整优先级：**优先使用 AKShare，排除 Tushare（收费贵）**。AKShare 的许可/实现与验证记录见 [data-sources-akshare.md](data-sources-akshare.md)；Tushare 的既有准备记录保留在 [data-sources-tushare.md](data-sources-tushare.md)，当前标记为已排除。
 
 机器可读状态见 [`config/data_sources.json`](../config/data_sources.json)，查看命令：

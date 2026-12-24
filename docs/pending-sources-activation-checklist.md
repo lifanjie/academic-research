@@ -1,6 +1,6 @@
 # 待授权公开源：申请渠道与启用前检查单（7 个源，2026-12-17）
 
-> 状态：**7 个源均未取得授权**（`authorization=null`、`enabled=false`）。本文件把「若要推进，用户/许可方需要向谁申请什么、拿到什么文件、满足哪些门槛才能启用」写清，供用户决策与后续执行；**它不是许可，也不代表已提交任何申请**。条款摘录与评估见 `licenses/<id>/TERMS.md`，复核结论见 `docs/data-sources.md` §7；`nbs` 的设计稿见 `docs/data-sources-nbs.md`。
+> 状态（2026-12-21 更新）：**用户已决定排除所有需要申请的数据源**。原 7 个待授权源（`eastmoney`、`sina_finance`、`tencent_finance`、`nbs`、`pbc`、`sse`、`szse`）现均为 `excluded=true`、`enabled=false`、`authorization=null`；加上 `tushare` 共 8 个已排除，`pending_authorization=0`。本文件保留为历史申请资料与审计记录，**不再执行申请**；它不是许可，也不代表曾提交申请。条款摘录与评估见 `licenses/<id>/TERMS.md`，`nbs` 的设计稿见 `docs/data-sources-nbs.md`。
 
 ## 1. 各源申请/确认渠道（仅摘录其公开条款中出现的信息；未列明的写「条款未列明」）
 
@@ -28,7 +28,7 @@
 - [ ] **H. 策略评审（可选）**：是否加入 `config/source_policy.json` 的 `order`/`crosscheck`/`equivalents`（`order.macro` 仍不配置，不替换 akshare 主源）；等价组需先样本核对口径；交叉校验只读、不改写归档行。
 - [ ] **I. 文档与追溯**：`docs/data-sources-<id>.md` 记录来源/口径/单位/访问约束/署名/限制；`AGENTS.md`、`SKILL.md`、`docs/source-coverage.md`、`docs/data-sources.md` 同步；本检查单勾选记录写入轮次报告。
 
-## 3. 当前决定状态（2026-12-17，第 3 个目标轮）
+## 3. 历史决定状态（2026-12-17，已由 2026-12-21 排除决定取代）
 
 | 源 | 复核 | 用户确认 | 授权文件 | 是否可启用 |
 |---|---|---|---|---|
@@ -44,3 +44,10 @@
 
 ---
 仅为学术研究数据整理，不构成投资建议；本文件不是许可文件，不构成法律意见。
+
+## 4. 2026-12-21 官方授权渠道复核（申请工作包）
+
+- 本轮复核了上交所信息网络、深证信息（深交所行情授权）、北交所/全国股转、东方财富 Choice、同花顺 iFinD、腾讯、新浪及巨潮资讯的官方公开页面，整理了联系方式、申请门槛、询价邮件模板与跟踪表：[data-source-authorization-outreach-20261221.md](data-source-authorization-outreach-20261221.md)、[authorization-request-templates-20261221.md](authorization-request-templates-20261221.md)。
+- 关键门槛：深交所股票现货基本行情要求合法成立的信息经营单位、固定营业场所、相关资质、注册资金 50 万元以上；北交所/全国股转 Level-1 要求公司法人、固定经营场所、注册资金 100 万元以上。个人通常不能直接申请交易所行情许可，应优先走高校/科研机构或持牌信息商路线。
+- 当前未向任何机构发出邮件/工单，未接受任何合同或条款，7 个源仍为 `authorization=null`、`enabled=false`；取得书面许可并保存到 `licenses/<id>/LICENSE.md` 前不得启用。
+- 2026-12-21 用户确认申请条件为「个人研究者、无预算、只接受免费授权」；据此交易所直授与付费商业授权暂不满足条件，详见工作包第 6 节与模板 E。

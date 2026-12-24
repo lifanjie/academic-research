@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""BaoStock 受控 bridge（白名单 action：kline_history / valuation_history / stock_basic / stock_industry / trade_dates / index_stocks / profit_data / growth_data / forecast_report / express_report）。
+"""BaoStock 受控 bridge（白名单 action：kline_history / valuation_history / stock_basic / stock_industry / trade_dates / index_stocks / profit_data / growth_data / forecast_report / express_report / kline_minute）。
 
 请求 JSON 从 stdin 读取；结果 JSON 写到 stdout（baostock 的打印重定向到 stderr）。
 不拼接 shell、不重试、不并发（串行、最小间隔与每日预算由 Node 侧 src/baostock_bridge.js 控制）。
@@ -13,11 +13,14 @@ import sys
 
 import baostock as bs
 
-ALLOWED_ACTIONS = {"kline_history", "valuation_history", "stock_basic", "stock_industry", "trade_dates", "index_stocks", "profit_data", "growth_data", "balance_data", "dupont_data", "forecast_report", "express_report"}
+ALLOWED_ACTIONS = {"kline_history", "valuation_history", "stock_basic", "stock_industry", "trade_dates", "index_stocks", "profit_data", "growth_data", "balance_data", "dupont_data", "forecast_report", "express_report", "kline_minute"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CODE_RE = re.compile(r"^(sh|sz|bj)\.\d{6}$")
 KLINE_FIELDS = "date,code,open,high,low,close,preclose,volume,amount,adjustflag,turn,tradestatus,pctChg"
 VALUATION_FIELDS = "date,code,peTTM,pbMRQ,psTTM,pcfNcfTTM"
+MINUTE_FIELDS = "date,time,code,open,high,low,close,volume,amount,adjustflag"
+# BaoStock 分钟线仅支持 5/15/30/60；frequency=1/2/3 实测返回 10004012「请求数据类型不正确」。
+MINUTE_PERIODS = ("5", "15", "30", "60")
 
 
 class BridgeError(Exception):
@@ -83,6 +86,47 @@ def _kline_history(params):
         adjustflag=adjustflag,
     )
     _check(rs, "query_history_k_data_plus")
+    fields = [str(f) for f in rs.fields]
+    out = []
+    for row in _rows(rs):
+        out.append({fields[i]: (row[i] if i < len(row) else None) for i in range(len(fields))})
+    return fields, out
+
+
+def _kline_minute(params):
+    """分钟线（failover-only 备用通道，独立于 kline_history，不放宽其 d/w/m 限制）。
+
+    约束：
+    - period 仅 5/15/30/60；BaoStock 不支持 1 分钟（frequency=1 实测 10004012），故在 bridge 层显式拒绝，
+      避免上游返回「请求数据类型不正确」被误读为「无数据」。
+    - code 仅 sh/sz；北交所（bj.*）实测返回 10004011「股票代码未标识sh或sz」，此处显式拒绝，
+      避免静默空结果。
+    - adjustflag 固定 3（不复权）：分钟线无复权口径，与主通道新浪分钟线一致。
+    """
+    code = str(params.get("code") or "").strip().lower()
+    if not CODE_RE.match(code):
+        raise BridgeError("INVALID_PARAM", "kline_minute 需要形如 sh.600519 的 code")
+    if code.startswith("bj."):
+        # 北交所实测 10004011「股票代码未标识sh或sz」。不用 INVALID_PARAM（同上，避免中断 failover 链）。
+        raise BridgeError("UNSUPPORTED_MARKET", "BaoStock 分钟线不支持北交所（bj.*）：实测返回 10004011「股票代码未标识sh或sz」；请由其他源提供")
+    start, end = _validate_range(params)
+    period = str(params.get("period") or "5").strip()
+    if period == "1":
+        # 契约允许 period=1，但 BaoStock 不提供 1 分钟线。不用 INVALID_PARAM：
+        # source_router 的 NON_RETRYABLE 含 INVALID_PARAM，会中断整条 failover 链、阻止其他源被尝试。
+        raise BridgeError("UNSUPPORTED_PERIOD", "BaoStock 分钟线不提供 1 分钟（frequency=1 实测返回 10004012「请求数据类型不正确」）；请由其他源提供")
+    if period not in MINUTE_PERIODS:
+        raise BridgeError("INVALID_PARAM", f"kline_minute period 只支持 {'/'.join(MINUTE_PERIODS)}")
+    rs = _quiet(
+        bs.query_history_k_data_plus,
+        code,
+        MINUTE_FIELDS,
+        start_date=start,
+        end_date=end,
+        frequency=period,
+        adjustflag="3",
+    )
+    _check(rs, "query_history_k_data_plus(minute)")
     fields = [str(f) for f in rs.fields]
     out = []
     for row in _rows(rs):
@@ -310,6 +354,8 @@ def main():
             fields, rows = _forecast_report(params)
         elif action == "express_report":
             fields, rows = _express_report(params)
+        elif action == "kline_minute":
+            fields, rows = _kline_minute(params)
         else:
             fields, rows = _trade_dates(params)
         print(json.dumps({"ok": True, "action": action, "fields": fields, "rows": rows}, ensure_ascii=False))

@@ -5,6 +5,8 @@
  * 从 src/catalog.js 与数据访问契约生成，供 /api/v1/openapi.json 与 docs/api/openapi.json 使用。
  */
 
+const { CATEGORIES } = require("../src/data_access");
+const realtimeIds = Object.keys(require("../config/realtime_policy.json").capabilities);
 const pkg = require("../package.json");
 const {
   CAPABILITY_IDS, RECORD_SCHEMA_VERSION,
@@ -114,17 +116,18 @@ function buildOpenApiSpec() {
       summary: "学术研究数据的只读数据访问 API（HTTP REST + MCP）",
       description: [
         "本地只读数据访问 API：数据目录、归档查询、provider 样例取数与状态检查。",
-        "已配置 synthetic（data_status=sample）、AKShare（全部 83 个能力，data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，provider 样例取数端点仍返回合成样例。AKShare 数据仅限学术研究、不可商用，不得公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB), EXR`；Eurostat 数据须注明 Eurostat 来源。",
+        "已配置 synthetic（data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，provider 样例取数端点仍返回合成样例。AKShare 数据仅限学术研究、不可商用，不得公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB), EXR`；Eurostat 数据须注明 Eurostat 来源。",
         "仅为学术研究数据整理，不构成投资建议。",
         "写归档操作不在本 API 内，请使用受控的运维 CLI 或后台管理端。",
       ].join(" "),
     },
     servers: [{ url: "http://127.0.0.1:8787", description: "默认本地回环服务（仅监听回环地址）" }],
-    security: [{}, { bearerAuth: [] }],
+    security: [{ apiKey: [] }, { bearerAuth: [] }],
     tags: [
       { name: "meta", description: "健康检查、OpenAPI 与运行状态" },
       { name: "catalog", description: "数据目录（能力/字段/单位/主键）" },
       { name: "archive", description: "本地归档查询（只读）" },
+      { name: "realtime", description: "实时查询（开放许可上游；短 TTL 缓存 + 在途合并 + 并发上限 + stale 降级；只读、不写归档）" },
       { name: "provider", description: "provider 样例取数（只读、无网络）" },
     ],
     paths: {
@@ -163,8 +166,13 @@ function buildOpenApiSpec() {
           operationId: "getCatalog",
           tags: ["catalog"],
           summary: "获取数据目录与记录结构",
+          parameters: [
+            { name: "category", in: "query", schema: { type: "string", enum: CATEGORIES } },
+            { name: "view", in: "query", schema: { type: "string", enum: ["full", "summary"], default: "full" } },
+          ],
           responses: {
-            200: { description: "83 个能力的字段、单位、主键、默认参数、归档计数与记录结构", content: jsonContent("#/components/schemas/CatalogResponse") },
+            400: { description: "目录分类或视图无效" },
+            200: { description: "能力的字段、单位、主键、默认参数、归档计数与记录结构", content: jsonContent("#/components/schemas/CatalogResponse") },
             401: { $ref: "#/components/responses/Unauthorized" },
             405: { $ref: "#/components/responses/MethodNotAllowed" },
             500: { $ref: "#/components/responses/InternalError" },
@@ -265,6 +273,62 @@ function buildOpenApiSpec() {
           },
         },
       },
+      "/api/v1/archive/export": {
+        get: {
+          operationId: "exportArchive",
+          tags: ["archive"],
+          summary: "导出归档查询结果（下载历史数据到本地）",
+          description: "与 /api/v1/archive 相同的过滤、latest 去重与排序语义，但以附件流返回全部匹配记录（分页上限不适用，默认最多 200000 行，响应头 X-Export-Rows / X-Export-Truncated 标明行数与是否截断）。format=jsonl（默认，每行一条归档记录）或 csv（UTF-8，含表头，params/value 为 JSON 字符串）。只读；不写归档、不写文件。",
+          parameters: [
+            { $ref: "#/components/parameters/CapabilityQuery" },
+            { $ref: "#/components/parameters/SourceQuery" },
+            { $ref: "#/components/parameters/DataStatusQuery" },
+            { $ref: "#/components/parameters/AuthorizationQuery" },
+            { $ref: "#/components/parameters/QQuery" },
+            { $ref: "#/components/parameters/LatestQuery" },
+            { $ref: "#/components/parameters/OrderQuery" },
+            { $ref: "#/components/parameters/FormatQuery" },
+          ],
+          responses: {
+            200: {
+              description: "导出文件（Content-Disposition: attachment）；JSONL（application/x-ndjson）或 CSV（text/csv）",
+              content: {
+                "application/x-ndjson": { schema: { type: "string" } },
+                "text/csv": { schema: { type: "string" } },
+              },
+            },
+            400: { $ref: "#/components/responses/BadRequest" },
+            401: { $ref: "#/components/responses/Unauthorized" },
+            405: { $ref: "#/components/responses/MethodNotAllowed" },
+            500: { $ref: "#/components/responses/InternalError" },
+          },
+        },
+      },
+      "/api/v1/realtime/{capability}": {
+        get: {
+          operationId: "fetchRealtimeData",
+          tags: ["realtime"],
+          summary: "实时查询（开放许可上游）",
+          description: "仅对 config/realtime_policy.json 中列出的实时能力开放。只使用 open-licensed provider，按 config/source_policy.json 的 order 自动切换，不使用 synthetic 样例，不写归档。并发策略：按能力配置的短 TTL 内存缓存 + 同参数在途合并（singleflight）+ 上游并发信号量/有界排队（满或超时返回 503 REALTIME_BUSY）+ 失败时在 stale_ms 窗口内返回最近一次成功快照（meta.cache=\"stale\"、meta.stale=true、meta.upstream_error）。响应 meta 含 fetched_at/expires_at/ttl_ms/stale_ms/cached/cache/coalesced/fallback_used/attempts 等。",
+          parameters: [
+            { name: "capability", in: "path", required: true, schema: { type: "string", enum: realtimeIds } },
+            { $ref: "#/components/parameters/CodeQuery" },
+            { $ref: "#/components/parameters/ProviderLimitQuery" },
+            { $ref: "#/components/parameters/CategoryQuery" },
+            { $ref: "#/components/parameters/DateQuery" },
+          ],
+          responses: {
+            200: { description: "实时查询响应（ProviderResponse 结构 + mode=realtime + 缓存/时效元数据）", content: jsonContent("#/components/schemas/RealtimeResponse") },
+            400: { $ref: "#/components/responses/BadRequest" },
+            401: { $ref: "#/components/responses/Unauthorized" },
+            404: { $ref: "#/components/responses/NotFound" },
+            405: { $ref: "#/components/responses/MethodNotAllowed" },
+            500: { $ref: "#/components/responses/InternalError" },
+            502: { $ref: "#/components/responses/BadGateway" },
+            503: { $ref: "#/components/responses/ServiceUnavailable" },
+          },
+        },
+      },
       "/api/v1/provider/{capability}": {
         get: {
           operationId: "fetchProviderData",
@@ -294,10 +358,11 @@ function buildOpenApiSpec() {
     },
     components: {
       securitySchemes: {
+        apiKey: { type: "apiKey", in: "header", name: "X-API-Key" },
         bearerAuth: {
           type: "http",
           scheme: "bearer",
-          description: "可选。仅当服务启动时配置了 token（ACADEMIC_DATA_API_TOKEN 或 --token）才需要；格式为 Authorization: Bearer <token>。",
+          description: "后台生成的 API Key 或兼容的静态 token。仅发送一个鉴权请求头。",
         },
       },
       parameters: {
@@ -372,6 +437,11 @@ function buildOpenApiSpec() {
           name: "date", in: "query", required: false,
           description: "lhb 上榜日期（YYYY-MM-DD）", schema: { type: "string", format: "date" },
         },
+        FormatQuery: {
+          name: "format", in: "query", required: false,
+          description: "导出格式：jsonl（默认，每行一条归档记录）或 csv（UTF-8 含表头）",
+          schema: { type: "string", enum: ["jsonl", "csv"], default: "jsonl" },
+        },
       },
       responses: {
         BadRequest: {
@@ -379,7 +449,7 @@ function buildOpenApiSpec() {
           content: jsonContent("#/components/schemas/Error"),
         },
         Unauthorized: {
-          description: "未授权（仅在服务启用 token 时）",
+          description: "缺少有效凭据或凭据已撤销",
           content: jsonContent("#/components/schemas/Error"),
         },
         NotFound: {
@@ -396,6 +466,10 @@ function buildOpenApiSpec() {
         },
         BadGateway: {
           description: "provider 调用失败且并非客户端参数错误",
+          content: jsonContent("#/components/schemas/Error"),
+        },
+        ServiceUnavailable: {
+          description: "实时上游并发已满/排队超时（REALTIME_BUSY）或实时数据源不可用（REALTIME_SOURCE_UNAVAILABLE）",
           content: jsonContent("#/components/schemas/Error"),
         },
       },
@@ -423,6 +497,7 @@ function buildOpenApiSpec() {
           properties: {
             ok: { const: true },
             api_version: { const: "v1" },
+            categories: { type: "array", items: { type: "string", enum: CATEGORIES } },
             record_schema: {
               type: "object",
               properties: {
@@ -435,11 +510,18 @@ function buildOpenApiSpec() {
               type: "array",
               items: {
                 type: "object",
-                required: ["id", "label", "description", "fields", "key", "defaultParams"],
+                required: ["id", "label", "category", "realtime"],
                 properties: {
                   id: { type: "string", enum: capabilityEnum },
                   label: { type: "string" },
                   domain: { type: "string" },
+                  category: { type: "string", enum: CATEGORIES },
+                  realtime: {
+                    type: "object", properties: {
+                      sources: { type: "array", items: { type: "object", additionalProperties: true } },
+                      backup_count: { type: "integer", minimum: 0 },
+                    },
+                  },
                   description: { type: "string" },
                   fields: { type: "array", items: { type: "object", additionalProperties: true } },
                   variants: { type: "array", items: { type: "object", additionalProperties: true } },
@@ -470,6 +552,21 @@ function buildOpenApiSpec() {
             source: { type: "string" },
             data: { type: "object", additionalProperties: true },
             meta: { type: "object", additionalProperties: true },
+          },
+        },
+        RealtimeResponse: {
+          type: "object",
+          required: ["ok", "api_version", "mode", "capability", "params", "source", "data", "meta"],
+          properties: {
+            ok: { const: true },
+            api_version: { const: "v1" },
+            mode: { const: "realtime" },
+            capability: { type: "string", enum: capabilityEnum },
+            params: { type: "object", additionalProperties: true },
+            source: { type: "string", description: "实际返回数据的开放许可 provider" },
+            provider: { type: "object", additionalProperties: true },
+            data: { type: "object", additionalProperties: true },
+            meta: { type: "object", additionalProperties: true, description: "含 cached/cache(hit|miss|coalesced|stale)/coalesced/fetched_at/expires_at/ttl_ms/stale_ms/fallback_used/attempts，以及 stale=true 时的 upstream_error" },
           },
         },
         StatusResponse: {

@@ -38,7 +38,7 @@ test("baostock companyProfile maps industry from query_stock_industry (CSRC code
   assert.equal(res.data.degraded, true);
   assert.ok(res.data.degraded_note.includes("query_stock_industry"));
   assert.equal(res.data.count, 1);
-  assert.equal(res.data.fields.length, 26);
+  assert.equal(res.data.fields.length, 28);
   const row = res.data.rows[0];
   assert.equal(row.code, "sh600519");
   assert.equal(row.short_name, "贵州茅台");

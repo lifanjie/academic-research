@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "updated_at": "2026-12-17",
-  "description": "多源容灾与交叉校验策略：order 为自动切换候选顺序（第一个成功的源被采用），crosscheck 为交叉校验候选源。名单里的 provider 必须已在 config/data_sources.json 启用并加载成功才会被调用；未配置/未启用/未声明能力的源会被跳过并在 attempts/sources 里记录原因。仅在字段契约与口径可对齐时把同一 capability 配给多个源；指标命名空间不同的能力用 equivalents 定义规范指标投影（只用于交叉校验，不改写归档行），params 指定这些能力的默认取数参数。macro 不配置 order（各官方源的指标集合互不替代，只做逐指标等价校验）。",
+  "updated_at": "2026-12-21",
+  "description": "多源容灾与交叉校验策略：order 为自动切换候选顺序（第一个成功的源被采用），crosscheck 为交叉校验候选源。名单里的 provider 必须已在 config/data_sources.json 启用并加载成功才会被调用；未配置/未启用/未声明能力的源会被跳过并在 attempts/sources 里记录原因。仅在字段契约与口径可对齐时把同一 capability 配给多个源；指标命名空间不同的能力用 equivalents 定义规范指标投影（只用于交叉校验，不改写归档行），params 指定这些能力的默认取数参数。macro 不配置 order（各官方源的指标集合互不替代，只做逐指标等价校验）。minute 只配 order、不配 crosscheck：baostock 分钟线与主通道新浪分钟线实测逐 bar 差异全面超出默认容差（2026-12-18 sh600519 period=5 共 48 bar：OHLC 73 处不一致、close 7 处最大差 1.44 元、volume 21 处 ±100~±1000 股、amount 最大差约 196 万元），仅可作自动切换备用；且 baostock 不支持 1 分钟与北交所（分别抛 UNSUPPORTED_PERIOD / UNSUPPORTED_MARKET，不使用会中断 failover 链的 INVALID_PARAM）。 2026-12-21: order 移除未启用的 efinance/adata/qstock/mootdx（许可待确认/失效），仅保留已启用的真实备份源；source_policy 记录待评估候选见 docs/public-source-candidates.json。 2026-12-21: 补 order.technical=[\"akshare\"]，technical 为 kline 下游本地派生，输入直调 akshare hist_tx，默认需可路由；多源输入切换受 akshare_sina 行数上限与 baostock 环境约束，暂不展开。 2026-12-21: technical 输入层多源化：akshare 主源 + baostock 备源（走 bridge 底层 kline_history 取 430 天 qfq，不受 count=100 上限），两源共用 computeTechnicalRows 保证逐位一致；baostock 需 BAOSTOCK_PYTHON 指向装了 baostock 的 Python。",
   "defaults": {
-    "abs_tol": 0.000001,
-    "rel_tol": 0.000001,
+    "abs_tol": 1e-06,
+    "rel_tol": 1e-06,
     "max_discrepancies": 200
   },
   "field_tolerances": {
@@ -29,48 +29,38 @@
     "quote": [
       "akshare",
       "akshare_sina",
-      "baostock",
-      "efinance",
-      "adata",
-      "qstock"
+      "baostock"
     ],
     "kline": [
       "akshare",
       "akshare_sina",
+      "baostock"
+    ],
+    "technical": [
+      "akshare",
       "baostock",
-      "mootdx",
-      "efinance",
-      "adata",
-      "qstock"
+      "akshare_sina"
     ],
     "finance": [
       "akshare",
       "akshare_em",
-      "baostock",
-      "adata",
-      "efinance"
+      "baostock"
     ],
     "tradeCalendar": [
       "akshare",
-      "baostock",
-      "adata"
+      "baostock"
     ],
     "fundFlow": [
-      "akshare",
-      "efinance",
-      "adata"
+      "akshare"
     ],
     "sector": [
       "akshare",
-      "akshare_sector_sina",
-      "adata",
-      "qstock"
+      "akshare_sector_sina"
     ],
     "indexConstituent": [
       "akshare",
       "akshare_csindex",
-      "baostock",
-      "adata"
+      "baostock"
     ],
     "indexMembership": [
       "akshare",
@@ -123,6 +113,10 @@
     "earningsExpress": [
       "akshare",
       "baostock"
+    ],
+    "minute": [
+      "akshare",
+      "baostock"
     ]
   },
   "crosscheck": {
@@ -134,31 +128,21 @@
     "kline": [
       "akshare",
       "akshare_sina",
-      "baostock",
-      "mootdx"
+      "baostock"
     ],
     "finance": [
       "akshare",
       "akshare_em",
-      "baostock",
-      "adata",
-      "efinance"
+      "baostock"
     ],
     "tradeCalendar": [
       "akshare",
-      "baostock",
-      "adata"
-    ],
-    "fundFlow": [
-      "akshare",
-      "efinance",
-      "adata"
+      "baostock"
     ],
     "indexConstituent": [
       "akshare",
       "akshare_csindex",
-      "baostock",
-      "adata"
+      "baostock"
     ],
     "dividend": [
       "akshare",
@@ -352,7 +336,7 @@
       {
         "id": "fx_usd_nok_monthly_avg",
         "unit": "NOK/美元",
-        "rel_tol": 0.00001,
+        "rel_tol": 1e-05,
         "members": [
           {
             "source": "norges",

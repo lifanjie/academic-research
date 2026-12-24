@@ -1,7 +1,7 @@
 "use strict";
 
 const { ProviderError } = require("./provider");
-const { FileCache, cacheKey } = require("./cache");
+const { FileCache, cacheKey, sharedNamespace } = require("./cache");
 
 const ALLOWED_AUTHORIZATION = new Set(["synthetic", "open-licensed"]);
 const DEFAULT_TTL_MS = {
@@ -87,6 +87,30 @@ const DEFAULT_TTL_MS = {
   fundHoldingsDetail: 24 * 3600 * 1000,
   buffettIndex: 24 * 3600 * 1000,
   equityBondSpread: 24 * 3600 * 1000,
+  // —— 以下为补齐的 TTL（原缺省落到 60s，对日频/静态目录类能力过短，会造成无谓回源）——
+  // 指数/板块/清单类目录：变动以交易日为单位
+  indexMembership: 6 * 3600 * 1000,
+  indexList: 24 * 3600 * 1000,
+  sectorList: 24 * 3600 * 1000,
+  stockList: 24 * 3600 * 1000,
+  search: 6 * 3600 * 1000,
+  // 历史日线类：当日收盘后不再变化
+  etfKlineHistory: 6 * 3600 * 1000,
+  usKline: 6 * 3600 * 1000,
+  // 分钟线：与 realtime_policy 的 minute.ttl_ms=15000 对齐放宽到 60s（归档取数为批量窗口）
+  minute: 60 * 1000,
+  // 财务/估值/基金清单类：按报告期或交易日更新
+  industryPe: 24 * 3600 * 1000,
+  financeSheet: 24 * 3600 * 1000,
+  financeIndicator: 24 * 3600 * 1000,
+  financeKeyIndicator: 24 * 3600 * 1000,
+  etfPcf: 6 * 3600 * 1000,
+  // 实时快照类：与 realtime_policy 对齐（etfThsSpot 30s / futuresSpot 30s / fxSpot 30s / flash 10s）
+  etfThsSpot: 30 * 1000,
+  futuresKline: 300 * 1000,
+  futuresSpot: 30 * 1000,
+  fxSpot: 30 * 1000,
+  flash: 10 * 1000,
 };
 
 class ProviderService {
@@ -118,9 +142,17 @@ class ProviderService {
 
   /**
    * 取数（统一信封）：缓存命中不调用 provider；provider 失败时返回 ok:false 且不写缓存。
+   *
+   * 缓存键始终按 provider 名隔离——本源的缓存只能被本源命中。
+   * 这保证了容灾优先级不被颠倒：健康的主源永远用自己的数据，不会命中备用源的结果。
+   *
+   * cacheScope === "shared" 时，成功结果额外写入同 authorization 的共享域，
+   * 供「全链失败后兜底」使用（见 readShared / SourceRouter 的 rescue 阶段）。
+   * 共享写入不改变本次返回的 source；跨源命中只发生在兜底路径，且如实标注原写入源。
+   *
    * @param {string} capability
    * @param {object} params
-   * @param {{ttlMs?: number, bypassCache?: boolean}} [options]
+   * @param {{ttlMs?: number, bypassCache?: boolean, cacheScope?: "provider"|"shared"}} [options]
    */
   async get(capability, params, options) {
     const opts = options || {};
@@ -132,40 +164,38 @@ class ProviderService {
         meta: { cached: false, data_status: "none" },
       };
     }
+    const shareWrites = opts.cacheScope === "shared";
     const key = cacheKey(capability, p, this.provider.name);
     const ttlMs = typeof opts.ttlMs === "number" ? opts.ttlMs : (this.ttlMs[capability] || 60 * 1000);
     if (this.cache && !opts.bypassCache) {
-      let rec = this.cache.read(key);
-      if (rec && !("data" in rec.payload)) rec = null;
-      if (rec && rec.meta && rec.meta.provider && rec.meta.provider !== this.provider.name) rec = null;
-      if (rec && rec.meta && rec.meta.authorization && rec.meta.authorization !== this.provider.authorization) rec = null;
+      const rec = this._usable(this.cache.read(key));
       if (rec) {
-        return {
-          ok: true, capability, data: rec.payload.data, source: rec.payload.source,
-          error: null,
-          meta: {
-            cached: true, cache: "hit", cache_key: key,
-            stored_at: rec.stored_at, expires_at: new Date(rec.expires_at).toISOString(),
-            data_status: (rec.payload.meta && rec.payload.meta.data_status) || "unknown",
-            disclaimer: (rec.payload.meta && rec.payload.meta.disclaimer) || "",
-            authorization: this.provider.authorization,
-          },
-        };
+        return this._hitEnvelope(capability, key, rec, "provider");
       }
     }
     try {
       const result = await this.provider.fetch(capability, p);
       if (!result || result.data === undefined) throw new ProviderError("INVALID_PROVIDER_RESPONSE", "provider 返回缺少 data");
       if (this.cache) {
-        this.cache.write(key, { data: result.data, source: result.source || this.provider.name, meta: result.meta || {} }, ttlMs, {
+        const payload = { data: result.data, source: result.source || this.provider.name, meta: result.meta || {} };
+        const meta = {
           capability, params: p, provider: this.provider.name, authorization: this.provider.authorization,
-        });
+          cache_scope: "provider",
+        };
+        this.cache.write(key, payload, ttlMs, meta);
+        if (shareWrites) {
+          this.cache.write(
+            cacheKey(capability, p, sharedNamespace(this.provider.authorization)),
+            payload, ttlMs, { ...meta, cache_scope: "shared" },
+          );
+        }
       }
       return {
         ok: true, capability, data: result.data, source: result.source || this.provider.name,
         error: null,
         meta: {
           cached: false, cache: "miss", cache_key: key,
+          cache_scope: "provider",
           data_status: (result.meta && result.meta.data_status) || "unknown",
           disclaimer: (result.meta && result.meta.disclaimer) || "",
           authorization: this.provider.authorization,
@@ -179,6 +209,45 @@ class ProviderService {
         meta: { cached: false, cache: "error", data_status: "none", authorization: this.provider.authorization },
       };
     }
+  }
+
+  /** 校验缓存记录是否可用：结构完整 + 授权一致（synthetic 与 open-licensed 绝不互相命中）。 */
+  _usable(rec) {
+    if (!rec) return null;
+    if (!("data" in rec.payload)) return null;
+    if (rec.meta && rec.meta.authorization && rec.meta.authorization !== this.provider.authorization) return null;
+    return rec;
+  }
+
+  _hitEnvelope(capability, key, rec, scope) {
+    const originProvider = (rec.meta && rec.meta.provider) || this.provider.name;
+    return {
+      ok: true, capability, data: rec.payload.data, source: rec.payload.source,
+      error: null,
+      meta: {
+        cached: true, cache: "hit", cache_key: key,
+        cache_scope: scope,
+        cache_origin_provider: originProvider,
+        cache_cross_source: originProvider !== this.provider.name,
+        stored_at: rec.stored_at, expires_at: new Date(rec.expires_at).toISOString(),
+        data_status: (rec.payload.meta && rec.payload.meta.data_status) || "unknown",
+        disclaimer: (rec.payload.meta && rec.payload.meta.disclaimer) || "",
+        authorization: this.provider.authorization,
+      },
+    };
+  }
+
+  /**
+   * 共享域兜底读取：只在「全部候选源都失败」后由 SourceRouter 调用。
+   * 返回同 authorization 内任一源此前成功写入的结果（可能是别的源写的，source 如实标注）。
+   * 不调用 provider，不写缓存。
+   */
+  readShared(capability, params) {
+    if (!this.cache) return null;
+    const p = params || {};
+    const key = cacheKey(capability, p, sharedNamespace(this.provider.authorization));
+    const rec = this._usable(this.cache.read(key));
+    return rec ? this._hitEnvelope(capability, key, rec, "shared") : null;
   }
 }
 

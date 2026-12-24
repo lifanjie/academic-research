@@ -37,7 +37,7 @@ test("easyquotation aShareSpot mapping (code-required single stock query, dedupe
   assert.equal(res.source, "easyquotation");
   assert.equal(res.meta.data_status, "open-licensed");
   assert.equal(res.data.count, 1);
-  assert.equal(res.data.fields.length, 41);
+  assert.equal(res.data.fields.length, 48);
   assert.deepEqual(res.data.rows.map((r) => r.code), ["sh600519"]);
   assert.equal(res.data.rows[0].name, "贵州茅台");
   assert.equal(res.data.rows[0].price, 1507);

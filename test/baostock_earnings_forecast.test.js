@@ -75,7 +75,7 @@ test("baostock earningsForecast policy: failover order kept; crosscheck on 7 ali
 
 test("baostock earningsForecast: invalid params, unsupported capability, NO_DATA and bridge error mapping", async () => {
   const noBridge = new BaostockProvider({ bridge: async () => { throw new Error("bridge should not be called"); }, now: NOW });
-  await assert.rejects(() => noBridge.fetch("technical", {}), (err) => err.code === "CAPABILITY_NOT_SUPPORTED");
+  await assert.rejects(() => noBridge.fetch("fundFlow", {}), (err) => err.code === "CAPABILITY_NOT_SUPPORTED");
   await assert.rejects(() => noBridge.fetch("earningsForecast", { report_date: "bad" }), (err) => err.code === "INVALID_PARAM");
   await assert.rejects(() => noBridge.fetch("earningsForecast", { start_date: "2026-01-01" }), (err) => err.code === "INVALID_PARAM");
   await assert.rejects(() => noBridge.fetch("earningsForecast", { start_date: "2026-03-01", end_date: "2026-01-01" }), (err) => err.code === "INVALID_PARAM");

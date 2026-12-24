@@ -33,7 +33,7 @@ test("akshare_sina provider metadata and quote mapping from Sina rows", async ()
   assert.equal(provider.name, "akshare_sina");
   assert.equal(provider.authorization, "open-licensed");
   assert.equal(provider.authorizationRef, "licenses/akshare/LICENSE.md");
-  assert.deepEqual(provider.capabilities(), ["quote", "kline"]);
+  assert.deepEqual(provider.capabilities(), ["quote", "kline", "technical"]);
   const source = inspectSources().sources.find((s) => s.id === "akshare_sina");
   assert.equal(source.status, "enabled");
   assert.doesNotThrow(() => validateProvider(provider, source));

@@ -200,7 +200,7 @@ test("unsupported capability returns CAPABILITY_NOT_SUPPORTED", async () => {
   assert.equal(res.error.code, "CAPABILITY_NOT_SUPPORTED");
 });
 
-test("synthetic provider implements all 96 capability contracts with sample status", async () => {
+test("synthetic provider implements all 110 capability contracts with sample status", async () => {
   const svc = new ProviderService({ provider: new SyntheticProvider() });
   const cases = [
     ["quote", { code: "sh600519", limit: 2 }],
@@ -209,6 +209,8 @@ test("synthetic provider implements all 96 capability contracts with sample stat
     ["finance", { code: "sh600519" }],
     ["sector", {}],
     ["fundFlow", { code: "sh600519" }],
+    ["fundFlowMinute", { code: "sh600519", limit: 2 }],
+    ["fundFlowBatch", { codes: "sh600519,sz000001" }],
     ["lhb", {}],
     ["news", { limit: 2 }],
     ["macro", {}],
@@ -260,6 +262,7 @@ test("synthetic provider implements all 96 capability contracts with sample stat
     ["managementHoldingsThs", { limit: 2 }],
     ["institutionalResearch", { limit: 2 }],
     ["institutionalResearchDetail", { limit: 2 }],
+    ["institutionalResearchObjects", { limit: 2 }],
     ["marginTrading", { limit: 2 }],
     ["marginSummary", { limit: 2 }],
     ["northboundFlow", { limit: 2 }],
@@ -278,6 +281,11 @@ test("synthetic provider implements all 96 capability contracts with sample stat
     ["stockList", { limit: 2 }],
     ["industryPe", { limit: 2 }],
     ["financeSheet", { limit: 2 }],
+    ["financeRatios", { limit: 2 }],
+    ["sectorFundFlow", { period: "即时", limit: 2 }],
+    ["etfSize", { date: "20261222", limit: 2 }],
+    ["etfProfile", { code: "sh510300" }],
+    ["etfHoldingsSummary", { code: "sh510300" }],
     ["etfPcf", { limit: 2 }],
     ["financeIndicator", { limit: 2 }],
     ["etfThsSpot", { limit: 2 }],
@@ -292,6 +300,7 @@ test("synthetic provider implements all 96 capability contracts with sample stat
     ["indexPb", { limit: 2 }],
     ["marketDividendYield", { limit: 2 }],
     ["institutionRatings", { limit: 2 }],
+    ["institutionRatingSummary", { limit: 2 }],
     ["profitForecast", { limit: 2 }],
     ["profitForecastNet", { limit: 2 }],
     ["esgRating", { limit: 2 }],
@@ -299,6 +308,11 @@ test("synthetic provider implements all 96 capability contracts with sample stat
     ["fundHoldingsDetail", { limit: 2 }],
     ["buffettIndex", { limit: 2 }],
     ["equityBondSpread", { limit: 2 }],
+    ["usKline", { symbol: "AAPL", count: 2 }],
+    ["futuresKline", { code: "nf_RB0" }],
+    ["futuresSpot", { codes: "hf_CL,hf_GC" }],
+    ["fxSpot", {}],
+    ["usSpot", { codes: "usAAPL,usNVDA" }],
   ];
   assert.deepEqual(new Set(svc.capabilities()), new Set(cases.map((c) => c[0])));
   for (const [cap, params] of cases) {

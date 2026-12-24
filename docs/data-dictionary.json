@@ -74,7 +74,7 @@
       "id": "quote",
       "label": "行情快照",
       "domain": "市场行情",
-      "description": "日线行情快照：开高低收、成交量/成交额与换手率；返回最近 N 个交易日，按日期倒序。",
+      "description": "不复权日线行情快照：开高低收、成交量/成交额与换手率；实时接口最多 260 个交易日，按日期倒序。",
       "fields": [
         {
           "name": "date",
@@ -136,7 +136,7 @@
       "id": "kline",
       "label": "K 线",
       "domain": "市场行情",
-      "description": "日/周/月 K 线（period=day/week/month）；契约固定前复权（合成样例仅演示字段），最多返回 100 条。",
+      "description": "日/周/月 K 线（period=day/week/month）；契约固定前复权（合成样例仅演示字段），最多返回 1000 条（count 默认 5；日K可传 640 取更长历史）。",
       "fields": [
         {
           "name": "date",
@@ -467,10 +467,87 @@
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
     },
     {
+      "id": "sectorFundFlow",
+      "label": "行业资金流排行（同花顺）",
+      "domain": "资金面",
+      "description": "同花顺行业资金流排行（AKShare stock_fund_flow_industry_ths，非东财 push2）：period 支持 即时/3日排行/5日排行/10日排行/20日排行，默认 即时；输出行业、行业指数、涨跌幅、流入资金/流出资金/净额（源为亿元，换算为元）、公司家数、领涨股/涨跌幅/当前价（仅即时）；用于补齐 sector 的 mainInflow/mainOutflow/mainNetInflow5d/mainNetInflow20d 等字段（行业归类/资金口径与 ashareapi 可能不同，需按名称关联并核对）；默认 limit=90。",
+      "fields": [
+        {
+          "name": "period",
+          "type": "string",
+          "description": "周期（即时/3日排行/5日排行/10日排行/20日排行）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "行业名称（同花顺行业）"
+        },
+        {
+          "name": "industry_index",
+          "type": "number",
+          "description": "行业指数"
+        },
+        {
+          "name": "change_pct",
+          "type": "number",
+          "description": "涨跌幅（即时为当日，其他为阶段涨跌幅）",
+          "unit": "%"
+        },
+        {
+          "name": "inflow",
+          "type": "number",
+          "description": "流入资金（源亿→元）",
+          "unit": "元"
+        },
+        {
+          "name": "outflow",
+          "type": "number",
+          "description": "流出资金（源亿→元）",
+          "unit": "元"
+        },
+        {
+          "name": "net_inflow",
+          "type": "number",
+          "description": "净额（源亿→元）",
+          "unit": "元"
+        },
+        {
+          "name": "company_count",
+          "type": "number",
+          "description": "公司家数",
+          "unit": "家"
+        },
+        {
+          "name": "leader",
+          "type": "string",
+          "description": "领涨股（仅即时）"
+        },
+        {
+          "name": "leader_pct",
+          "type": "number",
+          "description": "领涨股涨跌幅（仅即时）",
+          "unit": "%"
+        },
+        {
+          "name": "leader_price",
+          "type": "number",
+          "description": "领涨股当前价（仅即时）",
+          "unit": "元"
+        }
+      ],
+      "key": "period|name",
+      "key_description": "周期 + 同花顺行业名称 唯一标识一条行业资金流记录",
+      "defaultParams": {
+        "period": "即时",
+        "limit": 90
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
       "id": "fundFlow",
       "label": "资金流向",
       "domain": "资金面",
-      "description": "近 3 个交易日主力、小单、中单、大单、超大单净额，收盘价/涨跌幅、各单净占比，以及总净额/散户净额（=小单+中单，派生）；不同厂商资金流口径不可直接横比。",
+      "description": "默认近 3 个交易日（实时接口 limit 上限 110，实际长度取决于上游）的主力、小单、中单、大单、超大单净额，收盘价/涨跌幅、各单净占比，以及总净额/散户净额（=小单+中单，派生）；不同厂商资金流口径不可直接横比。",
       "fields": [
         {
           "name": "date",
@@ -584,6 +661,103 @@
       "key_description": "code 为股票代码，date 为交易日",
       "defaultParams": {
         "code": "sh600519"
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "fundFlowMinute",
+      "label": "分钟资金流",
+      "domain": "资金面",
+      "description": "A 股个股当日分钟级资金流（东方财富 push2 fflow/kline/get klt=1；经用户 2026-12-23 确认的受控桥接，仅本人非商业学术研究、本地缓存、不公开不再分发）。返回分钟时间与主力/小单/中单/大单/超大单净额（元），按时间升序；仅覆盖最近交易日盘中至收盘的分钟行，不同厂商资金流分档口径不可直接横比；不宣称交易所/L2/官方授权。",
+      "fields": [
+        {
+          "name": "time",
+          "type": "string",
+          "description": "分钟时间（YYYY-MM-DD HH:MM）"
+        },
+        {
+          "name": "main_net",
+          "type": "number",
+          "description": "主力净额",
+          "unit": "元"
+        },
+        {
+          "name": "small_net",
+          "type": "number",
+          "description": "小单净额",
+          "unit": "元"
+        },
+        {
+          "name": "medium_net",
+          "type": "number",
+          "description": "中单净额",
+          "unit": "元"
+        },
+        {
+          "name": "large_net",
+          "type": "number",
+          "description": "大单净额",
+          "unit": "元"
+        },
+        {
+          "name": "super_large_net",
+          "type": "number",
+          "description": "超大单净额",
+          "unit": "元"
+        }
+      ],
+      "key": "code|time",
+      "key_description": "code 为带市场前缀的 A 股代码，time 为分钟时间",
+      "defaultParams": {
+        "code": "sh600519",
+        "limit": 500
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "fundFlowBatch",
+      "label": "资金流批量快照",
+      "domain": "资金面",
+      "description": "A 股个股实时资金流批量快照（东方财富 push2 ulist.np 的 f62/f184/f66；经用户 2026-12-23 允许评估后采用的受控桥接；仅本人非商业学术研究、本地缓存、不公开不再分发）。按代码列表返回主力净额（元）、主力净占比（%）、超大单净额（元）与 flow_source；单次最多 1800 个代码（600 代码/批，避免限流）；失败保持 null，不与腾讯分档混用；不宣称交易所/官方授权。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "证券代码（带市场前缀，如 sh600519）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "证券简称"
+        },
+        {
+          "name": "main_net",
+          "type": "number",
+          "description": "主力净额（f62）",
+          "unit": "元"
+        },
+        {
+          "name": "main_pct",
+          "type": "number",
+          "description": "主力净流入净占比（f184）",
+          "unit": "%"
+        },
+        {
+          "name": "super_large_net",
+          "type": "number",
+          "description": "超大单净额（f66）",
+          "unit": "元"
+        },
+        {
+          "name": "flow_source",
+          "type": "string",
+          "description": "资金流来源（当前固定 eastmoney）"
+        }
+      ],
+      "key": "code",
+      "key_description": "证券代码唯一标识一只股票的实时资金流快照",
+      "defaultParams": {
+        "codes": "sh600519,sz000001"
       },
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
     },
@@ -827,7 +1001,7 @@
       "id": "technical",
       "label": "技术指标",
       "domain": "技术面",
-      "description": "基于 AKShare 腾讯前复权日线计算的日线技术指标（MA5/10/20/30/60/120/250、EMA12/26/50、MACD、KDJ、RSI2/6/12/24、BOLL、BIAS、WR）；为项目派生计算，非数据源直接提供，不保证与第三方终端逐位一致。",
+      "description": "基于 AKShare 腾讯前复权日线计算的日线技术指标（MA5/10/20/30/60/120/250、EMA12/26/50、MACD、KDJ、RSI2/6/12/24、BOLL、BIAS、WR）；为项目派生计算，非数据源直接提供，不保证与第三方终端逐位一致。其中 4 个筹码字段（chip_profit_rate / chip_avg_cost / chip_concentration_90 / chip_concentration_70）为项目自建的近似代理模型，非数据源或第三方终端的原始筹码分布：模型取历史日线典型价 (high+low+close)/3 为成本价、以 成交量 × 0.5^(age/60) 为权重（60 个交易日半衰期，自区间首个交易日起累计至当期），获利盘比例=成本价≤当期收盘价的权重占比，平均成本=加权均价，集中度=(P95−P5)/平均成本×100 与 (P85−P15)/平均成本×100；该模型忽略换手率、限售与大宗交易等真实筹码转移因素，不可与第三方终端筹码指标逐位比较。",
       "fields": [
         {
           "name": "date",
@@ -1154,25 +1328,25 @@
         {
           "name": "chip_profit_rate",
           "type": "number",
-          "description": "筹码获利盘比例（派生近似：典型价量衰减分布中成本≤收盘价的权重占比，%；模型见注）",
+          "description": "筹码获利盘比例（项目近似代理，非原始筹码：典型价 (high+low+close)/3 为成本价、成交量×0.5^(age/60) 为权重，统计成本价≤当期收盘价的权重占比）",
           "unit": "%"
         },
         {
           "name": "chip_avg_cost",
           "type": "number",
-          "description": "筹码平均成本（派生近似：典型价量衰减分布加权均价，元）",
+          "description": "筹码平均成本（项目近似代理，非原始筹码：典型价按成交量×0.5^(age/60) 加权的均价）",
           "unit": "元"
         },
         {
           "name": "chip_concentration_90",
           "type": "number",
-          "description": "90% 筹码集中度（派生近似：(P95-P5)/avg_cost×100，%）",
+          "description": "90% 筹码集中度（项目近似代理，非原始筹码：(P95−P5)/平均成本×100）",
           "unit": "%"
         },
         {
           "name": "chip_concentration_70",
           "type": "number",
-          "description": "70% 筹码集中度（派生近似：(P85-P15)/avg_cost×100，%）",
+          "description": "70% 筹码集中度（项目近似代理，非原始筹码：(P85−P15)/平均成本×100）",
           "unit": "%"
         }
       ],
@@ -1391,6 +1565,12 @@
           "unit": "元"
         },
         {
+          "name": "dividend_ttm",
+          "type": "number",
+          "description": "近12个月现金分红总额（按除权除息日 ex_dividend_date 回看365天，对区间内 total_cash_dividend 求和；派生）",
+          "unit": "元"
+        },
+        {
           "name": "cash_dividend_desc",
           "type": "string",
           "description": "现金分红比例描述（含税/扣税说明）"
@@ -1451,6 +1631,16 @@
           "name": "ex_dividend_date",
           "type": "string",
           "description": "除权除息日（YYYY-MM-DD）"
+        },
+        {
+          "name": "payment_date",
+          "type": "string",
+          "description": "派息日（现金红利发放日；主源 dividend_detail 为空，akshare_dividend_cninfo 备援映射派息日）"
+        },
+        {
+          "name": "shares_arrival_date",
+          "type": "string",
+          "description": "股份到账日（送转股份到账；主源为空，备援映射股份到账日）"
         },
         {
           "name": "progress",
@@ -3418,6 +3608,16 @@
           "name": "company_intro",
           "type": "string",
           "description": "机构简介"
+        },
+        {
+          "name": "listing_status",
+          "type": "string",
+          "description": "上市状态（BaoStock 的 1 为 listed，0 为 delisted，未知为空）"
+        },
+        {
+          "name": "delisted_date",
+          "type": "string",
+          "description": "退市日期（BaoStock outDate，缺失为空）"
         }
       ],
       "key": "code",
@@ -4261,7 +4461,7 @@
         {
           "name": "float_market_cap",
           "type": "number",
-          "description": "流通市值（easyquotation 腾讯源；单位与 ashareapi snapshot 需核对）",
+          "description": "流通市值（腾讯）",
           "unit": "亿元"
         },
         {
@@ -4285,6 +4485,47 @@
           "name": "bid_ask_diff",
           "type": "number",
           "description": "委差（easyquotation 腾讯源；买卖盘挂单量差，单位/口径需核对）"
+        },
+        {
+          "name": "turnover_rate",
+          "type": "number",
+          "description": "换手率",
+          "unit": "%"
+        },
+        {
+          "name": "pe_ttm",
+          "type": "number",
+          "description": "滚动市盈率",
+          "unit": "倍"
+        },
+        {
+          "name": "total_market_cap",
+          "type": "number",
+          "description": "总市值",
+          "unit": "亿元"
+        },
+        {
+          "name": "main_net",
+          "type": "number",
+          "description": "主力净流入",
+          "unit": "元"
+        },
+        {
+          "name": "main_pct",
+          "type": "number",
+          "description": "主力净流入占成交额比例",
+          "unit": "%"
+        },
+        {
+          "name": "super_large_net",
+          "type": "number",
+          "description": "超大单净流入",
+          "unit": "元"
+        },
+        {
+          "name": "flow_source",
+          "type": "string",
+          "description": "资金流口径 eastmoney 或 tencent。不同口径不可混比"
         }
       ],
       "key": "code",
@@ -5254,6 +5495,67 @@
       ],
       "key": "code|research_date|announcement_date|institution|reception_mode",
       "key_description": "证券代码、调研日期、公告日期、调研机构与接待方式组合唯一标识一条机构调研明细",
+      "defaultParams": {
+        "date": "20261201",
+        "limit": 50
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "institutionalResearchObjects",
+      "label": "机构调研对象",
+      "domain": "机构动向",
+      "description": "A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）：来自 AKShare 东方财富机构调研明细接口 stock_jgdy_detail_em，按 证券代码+调研日期+公告日期 聚合调研机构，reception_object 为去重后的调研机构名称（顿号连接），并给出机构家数、机构类型、接待方式/地点；默认起始日期 2026-12-01、按公告日期与调研日期倒序、limit=50（为 0-20000 条事件上限）；不含调研纪要与问答正文，机构名称以源披露为准。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "证券代码（带市场前缀）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "证券简称"
+        },
+        {
+          "name": "reception_object",
+          "type": "string",
+          "description": "接待对象（调研机构名称去重后用顿号连接；源未披露时为空）"
+        },
+        {
+          "name": "institution_count",
+          "type": "number",
+          "description": "调研机构数量（按 reception_object 去重后计数）",
+          "unit": "家"
+        },
+        {
+          "name": "institution_types",
+          "type": "string",
+          "description": "机构类型去重后顿号连接"
+        },
+        {
+          "name": "reception_mode",
+          "type": "string",
+          "description": "接待方式去重后顿号连接"
+        },
+        {
+          "name": "reception_place",
+          "type": "string",
+          "description": "接待地点（同次调研有多个地点时用分号连接）"
+        },
+        {
+          "name": "research_date",
+          "type": "string",
+          "description": "调研日期（YYYY-MM-DD）"
+        },
+        {
+          "name": "announcement_date",
+          "type": "string",
+          "description": "公告日期（YYYY-MM-DD）"
+        }
+      ],
+      "key": "code|research_date|announcement_date",
+      "key_description": "证券代码、调研日期与公告日期组合唯一标识一次机构调研的调研对象汇总",
       "defaultParams": {
         "date": "20261201",
         "limit": 50
@@ -6497,7 +6799,7 @@
       "id": "institutionRatings",
       "label": "机构评级明细（个股）",
       "domain": "研报观点",
-      "description": "个股机构评级明细（对应 ashareapi 机构评级/目标价方向）：股票代码/名称、目标价、最新评级、评级机构、分析师、行业、评级日期；来自 AKShare 东方财富机构推荐明细接口，默认 sh600519、按评级日期倒序、limit=50；目标价元；仅个股评级记录，不含盈利预测与一致预期。",
+      "description": "个股机构评级明细（对应 ashareapi 机构评级/目标价方向）：股票代码/名称、目标价、最新评级、评级机构、分析师、行业、评级日期；来自 AKShare 新浪财经机构推荐明细接口（stock_institute_recommend_detail），默认 sh600519、按评级日期倒序、limit=50；目标价元；仅个股评级记录，不含盈利预测与一致预期。",
       "fields": [
         {
           "name": "code",
@@ -6545,6 +6847,106 @@
       "key_description": "股票代码、评级日期与评级机构组合唯一标识一条机构评级记录",
       "defaultParams": {
         "code": "sh600519",
+        "limit": 50
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "institutionRatingSummary",
+      "label": "机构评级汇总（个股）",
+      "domain": "研报观点",
+      "description": "A 股机构评级汇总（对应 ashareapi rating 的评级分布与目标价字段）：来自 AKShare 新浪财经机构推荐池，合并『股票综合评级』（综合评级、买入/增持/中性/减持/卖出家数、行业）与『目标涨幅排名』（平均/最高/最低目标价、平均目标涨幅、评级机构数）；按代码唯一、可选 code 过滤、limit 默认 50；rating_hold_cnt 取新浪『中性家数』语义近似；仅覆盖 A 股，非港股/美股评级，口径与 ashareapi 需按字段核对。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码（带市场前缀）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "股票名称"
+        },
+        {
+          "name": "rating",
+          "type": "string",
+          "description": "综合评级（新浪：买入/增持/中性/减持/卖出等）"
+        },
+        {
+          "name": "industry",
+          "type": "string",
+          "description": "行业（源未披露为空）"
+        },
+        {
+          "name": "rating_buy_cnt",
+          "type": "number",
+          "description": "买入家数",
+          "unit": "家"
+        },
+        {
+          "name": "rating_inc_cnt",
+          "type": "number",
+          "description": "增持家数",
+          "unit": "家"
+        },
+        {
+          "name": "rating_hold_cnt",
+          "type": "number",
+          "description": "中性家数（语义近似 ratingHoldCnt）",
+          "unit": "家"
+        },
+        {
+          "name": "rating_dec_cnt",
+          "type": "number",
+          "description": "减持家数",
+          "unit": "家"
+        },
+        {
+          "name": "rating_sell_cnt",
+          "type": "number",
+          "description": "卖出家数",
+          "unit": "家"
+        },
+        {
+          "name": "rating_cnt",
+          "type": "number",
+          "description": "评级家数合计（买入+增持+中性+减持+卖出，派生）",
+          "unit": "家"
+        },
+        {
+          "name": "forecast_institution_count",
+          "type": "number",
+          "description": "评级机构数（目标涨幅排名表）",
+          "unit": "家"
+        },
+        {
+          "name": "avg_target_price",
+          "type": "number",
+          "description": "平均目标价",
+          "unit": "元"
+        },
+        {
+          "name": "max_target_price",
+          "type": "number",
+          "description": "最高目标价",
+          "unit": "元"
+        },
+        {
+          "name": "min_target_price",
+          "type": "number",
+          "description": "最低目标价",
+          "unit": "元"
+        },
+        {
+          "name": "avg_target_upside",
+          "type": "number",
+          "description": "平均目标涨幅",
+          "unit": "%"
+        }
+      ],
+      "key": "code",
+      "key_description": "股票代码唯一标识一只股票的机构评级汇总",
+      "defaultParams": {
         "limit": 50
       },
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
@@ -7390,12 +7792,17 @@
       "id": "financeSheet",
       "label": "三表指标（同花顺长表）",
       "domain": "公司财务",
-      "description": "同花顺利润表/资产负债表/现金流量表-按报告期长表（对应 finance 的补充抽取，非 ashareapi 官方/非等价）：来自 AKShare stock_profit_sheet_ths / stock_balance_sheet_ths / stock_cash_flow_sheet_ths（basic.10jqka.com.cn，statement 参数 profit/balance/cashflow，默认 profit），字段 report_date/report_name/report_period/quarter_name/metric_name/value/single/yoy/mom/single_yoy；实测 600519 profit 2550 行/51 metrics、balance 5950 行/119 metrics、cashflow 4500 行/90 metrics；单位为各 metric 原始口径（未统一），可作为 finance 三表 raw 字段的候选来源。",
+      "description": "同花顺利润表/资产负债表/现金流量表-按报告期长表（对应 finance 的补充抽取，非 ashareapi 官方/非等价）：来自 AKShare stock_profit_sheet_ths / stock_balance_sheet_ths / stock_cash_flow_sheet_ths（basic.10jqka.com.cn，statement 参数 profit/balance/cashflow，默认 profit），字段 report_date/statement/report_name/report_period/quarter_name/metric_name/value/single/yoy/mom/single_yoy；statement=profit 对应 ashareapi type=income；实测 600519 profit 2550 行/51 metrics、balance 5950 行/119 metrics、cashflow 4500 行/90 metrics；单位为各 metric 原始口径（未统一），可作为 finance 三表 raw 字段的候选来源。",
       "fields": [
         {
           "name": "report_date",
           "type": "string",
           "description": "报告期日期（YYYY-MM-DD）"
+        },
+        {
+          "name": "statement",
+          "type": "string",
+          "description": "报表类型（profit 利润表 / balance 资产负债表 / cashflow 现金流量表；profit 对应 ashareapi income）"
         },
         {
           "name": "report_name",
@@ -7450,6 +7857,412 @@
         "statement": "profit",
         "indicator": "按报告期",
         "limit": 120
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "financeRatios",
+      "label": "财务派生比率（TTM / 每股）",
+      "domain": "公司财务",
+      "description": "由同花顺三表（AKShare stock_profit_sheet_ths / stock_balance_sheet_ths / stock_cash_flow_sheet_ths）按同一报告期合并计算的财务派生指标（非 ashareapi 官方/非等价，仅填补 finance 剩余可验证字段）：EPS=归母净利润/总股本、EPSTTM=归母净利润TTM/总股本、ROETTM=归母净利润TTM/归母权益、ROECut=扣非归母净利润/归母权益、ROECut_Q=单季扣非归母净利润/归母权益、ROE_Q=单季归母净利润/归母权益、ROATTM=净利润TTM/总资产、MainIncomePS=营业收入/总股本、OperatingRevenuePSTTM=营业收入TTM/总股本、OperCashFlowPSTTM=经营现金流TTM/总股本、CashFlowPSTTM=现金及等价物净增加额TTM/总股本、EBIT=利润总额+利息费用-利息收入、RoeYOY_Q=单季ROE同比变动%、NPPCCGrowRate3Y=归母净利润3年复合增速、ORComGrowRate3Y=营业收入3年复合增速；InterestBearDebt=短期借款+长期借款+应付债券+应付短期债券+租赁负债+一年内到期的非流动负债+吸收存款及同业存放等有利息负债项目之和（同花顺三表摘要可用项）；DebtARatioCutADRecp=(负债合计-合同负债)/(资产总额-合同负债)×100（剔除预收/合同负债后的资产负债率；同花顺摘要无单独预收款项列，仅扣合同负债）；OperCashInToDueDebt_Q=单季经营现金流净额/(短期借款+一年内到期的非流动负债+应付票据)×100；NetOperCycle=同花顺 keyIndicator.business_cycle(存货+应收周转天数)-应付账款周转天数（应付天数=季度天数×(期末应付账款+上年末应付账款)/(2×营业成本累计)）；默认 sh600519、按报告期倒序、limit=8；单位：股/元/%、比率按字段说明；仅作学术研究，不构成投资建议。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码（带市场前缀）"
+        },
+        {
+          "name": "report_date",
+          "type": "string",
+          "description": "报告期（YYYY-MM-DD）"
+        },
+        {
+          "name": "paid_in_capital",
+          "type": "number",
+          "description": "总股本（同花顺 balance.equity，股）",
+          "unit": "股"
+        },
+        {
+          "name": "parent_holder_equity",
+          "type": "number",
+          "description": "归母权益（同花顺 balance.parent_holder_equity_total）",
+          "unit": "元"
+        },
+        {
+          "name": "total_assets",
+          "type": "number",
+          "description": "总资产（同花顺 balance.assets_total）",
+          "unit": "元"
+        },
+        {
+          "name": "parent_net_profit",
+          "type": "number",
+          "description": "归母净利润（累计）",
+          "unit": "元"
+        },
+        {
+          "name": "parent_net_profit_ttm",
+          "type": "number",
+          "description": "归母净利润 TTM",
+          "unit": "元"
+        },
+        {
+          "name": "deduct_net_profit",
+          "type": "number",
+          "description": "扣非归母净利润（累计）",
+          "unit": "元"
+        },
+        {
+          "name": "eps",
+          "type": "number",
+          "description": "EPS（归母净利润/总股本）",
+          "unit": "元"
+        },
+        {
+          "name": "eps_ttm",
+          "type": "number",
+          "description": "EPSTTM（归母净利润TTM/总股本）",
+          "unit": "元"
+        },
+        {
+          "name": "roe_ttm",
+          "type": "number",
+          "description": "ROETTM（归母净利润TTM/归母权益×100）",
+          "unit": "%"
+        },
+        {
+          "name": "roe_q",
+          "type": "number",
+          "description": "ROE_Q（单季归母净利润/归母权益×100）",
+          "unit": "%"
+        },
+        {
+          "name": "roe_cut",
+          "type": "number",
+          "description": "ROECut（扣非归母净利润/归母权益×100）",
+          "unit": "%"
+        },
+        {
+          "name": "roe_cut_q",
+          "type": "number",
+          "description": "ROECut_Q（单季扣非归母净利润/归母权益×100）",
+          "unit": "%"
+        },
+        {
+          "name": "roa_ttm",
+          "type": "number",
+          "description": "ROATTM（净利润TTM/总资产×100）",
+          "unit": "%"
+        },
+        {
+          "name": "main_income_ps",
+          "type": "number",
+          "description": "MainIncomePS（营业收入/总股本）",
+          "unit": "元"
+        },
+        {
+          "name": "operating_revenue_ps_ttm",
+          "type": "number",
+          "description": "OperatingRevenuePSTTM（营业收入TTM/总股本）",
+          "unit": "元"
+        },
+        {
+          "name": "operating_cashflow_ps_ttm",
+          "type": "number",
+          "description": "OperCashFlowPSTTM（经营现金流TTM/总股本）",
+          "unit": "元"
+        },
+        {
+          "name": "cashflow_ps_ttm",
+          "type": "number",
+          "description": "CashFlowPSTTM（现金净增加额TTM/总股本）",
+          "unit": "元"
+        },
+        {
+          "name": "ebit",
+          "type": "number",
+          "description": "EBIT（利润总额+财务利息费用-财务利息收入）",
+          "unit": "元"
+        },
+        {
+          "name": "roe_yoy_q",
+          "type": "number",
+          "description": "RoeYOY_Q（单季ROE同比变动，%）",
+          "unit": "%"
+        },
+        {
+          "name": "nppcc_grow_rate_3y",
+          "type": "number",
+          "description": "NPPCCGrowRate3Y（归母净利润3年复合增速，%）",
+          "unit": "%"
+        },
+        {
+          "name": "or_com_grow_rate_3y",
+          "type": "number",
+          "description": "ORComGrowRate3Y（营业收入3年复合增速，%）",
+          "unit": "%"
+        },
+        {
+          "name": "interest_bear_debt",
+          "type": "number",
+          "description": "InterestBearDebt（短期借款+长期借款+应付债券+应付短期债券+租赁负债+一年内到期非流动负债+吸收存款及同业存放+拆入/拆出等可用项之和）",
+          "unit": "元"
+        },
+        {
+          "name": "debt_ratio_cut_ad_recp",
+          "type": "number",
+          "description": "DebtARatioCutADRecp（(负债合计-合同负债)/(资产总额-合同负债)×100；同花顺摘要无单独预收款项列）",
+          "unit": "%"
+        },
+        {
+          "name": "oper_cash_in_to_due_debt_q",
+          "type": "number",
+          "description": "OperCashInToDueDebt_Q（单季经营现金流净额/(短期借款+一年内到期非流动负债+应付票据)×100）",
+          "unit": "%"
+        },
+        {
+          "name": "net_oper_cycle",
+          "type": "number",
+          "description": "NetOperCycle（business_cycle−应付账款周转天数；应付天数=季度天数×(期末+上年末AP)/(2×营业成本累计)）",
+          "unit": "天"
+        }
+      ],
+      "key": "code|report_date",
+      "key_description": "股票代码 + 报告期 唯一标识一条财务派生比率记录",
+      "defaultParams": {
+        "code": "sh600519",
+        "limit": 8
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "etfSize",
+      "label": "ETF 规模估算（份额×净值）",
+      "domain": "基金",
+      "description": "按上交所 ETF 份额（AKShare fund_etf_scale_sse，经 etf_shares）与同花顺 ETF 单位净值（AKShare fund_etf_spot_ths，latest_unit_nav / prev_unit_nav）估算 ETF 规模：etf_size = fund_shares × nav；nav_basis=latest（份额日与同花顺最新交易日相同）或 prev（份额日早于最新交易日，使用 prev_unit_nav，日期匹配为近似）；另结合新浪 ETF 快照（etf_spot，price 为 0 时回退 prev_close）与同花顺 latest_unit_nav 估算折溢价率 discount_rate=(price-nav)/nav×100；shares_chg=当前份额−上一交易日份额（向前尝试至多15个自然日找到有数据的交易日）、shares_chg_ratio=shares_chg/当前份额×100；turnover_rate=etfSpot.amount/etf_size×100（盘中成交额快照近似换手率）；仅覆盖上交所 ETF（sh 开头），不支持深交所/场外；实测 sh510300（2026-12-22 份额 67,333,987,700 × prev nav 4.0348=271,679,173,571.96，与 ashareapi etfSize=271,679,173,571.96 一致；shares_chg=3,047,400,000、ratio≈4.526%）；用于 etf.etfSize/etf.size/etf.disc/etf.etfDisc/sharesChg/sharesChgRatio/turnoverRate/etfTurnoverR 字段候选（近似）。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "基金代码（带市场前缀，如 sh510300）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "基金简称（上交所份额表）"
+        },
+        {
+          "name": "trade_date",
+          "type": "string",
+          "description": "份额统计日期（YYYY-MM-DD）"
+        },
+        {
+          "name": "fund_shares",
+          "type": "number",
+          "description": "基金份额（份）",
+          "unit": "份"
+        },
+        {
+          "name": "nav_basis",
+          "type": "string",
+          "description": "净值取值依据：latest（最新交易日）/ prev（上一交易日）"
+        },
+        {
+          "name": "nav",
+          "type": "number",
+          "description": "单位净值（同花顺 latest_unit_nav 或 prev_unit_nav）",
+          "unit": "元"
+        },
+        {
+          "name": "etf_size",
+          "type": "number",
+          "description": "ETF 规模估算（fund_shares×nav）",
+          "unit": "元"
+        },
+        {
+          "name": "etf_size_yi",
+          "type": "number",
+          "description": "ETF 规模估算（亿元；=etf_size/1e8，近似 totalMV 单位）",
+          "unit": "亿元"
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "description": "参考价格（新浪 etfSpot.price；为 0 时回退 prev_close）",
+          "unit": "元"
+        },
+        {
+          "name": "discount_rate",
+          "type": "number",
+          "description": "折溢价率（=(price−同花顺 latest_unit_nav)/nav×100；近似）",
+          "unit": "%"
+        },
+        {
+          "name": "shares_chg",
+          "type": "number",
+          "description": "份额变化（当前 fund_shares − 上一交易日 fund_shares；上一交易日向前最多找15个自然日）",
+          "unit": "份"
+        },
+        {
+          "name": "shares_chg_ratio",
+          "type": "number",
+          "description": "份额变化率（=shares_chg/当前 fund_shares×100；近似）",
+          "unit": "%"
+        },
+        {
+          "name": "turnover_rate",
+          "type": "number",
+          "description": "换手率近似（=etfSpot.amount/etf_size×100；盘中快照时点）",
+          "unit": "%"
+        }
+      ],
+      "key": "code|trade_date",
+      "key_description": "基金代码 + 份额统计日期 唯一标识一条 ETF 规模估算记录",
+      "defaultParams": {
+        "date": "20261222",
+        "limit": 50
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "etfProfile",
+      "label": "ETF 基金档案（同花顺）",
+      "domain": "基金",
+      "description": "同花顺基金基本信息（AKShare fund_info_ths，symbol=6位基金代码，如 510300；非东财 push2）：返回基金代码/简称/全称/类型/投资类型/基金经理/成立日期/成立规模/管理费/托管费/管理人/托管人/最高认购费/最高申购费/最高赎回费/业绩比较基准等；用于补 etf 的 establishDate/manageInstitution/trusteeInstitution/managementFee/custodyFee/subscriptionFee 等档案字段；仅单只基金、按原网页键值对解析；实测 510300 返回 18 行（5 亿+基金）。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "基金代码（带市场前缀，如 sh510300）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "基金简称"
+        },
+        {
+          "name": "full_name",
+          "type": "string",
+          "description": "基金全称"
+        },
+        {
+          "name": "fund_type",
+          "type": "string",
+          "description": "基金类型（如 ETF）"
+        },
+        {
+          "name": "invest_type",
+          "type": "string",
+          "description": "投资类型（如 指数型）"
+        },
+        {
+          "name": "manager",
+          "type": "string",
+          "description": "基金经理"
+        },
+        {
+          "name": "management_company",
+          "type": "string",
+          "description": "基金管理人"
+        },
+        {
+          "name": "trustee_institution",
+          "type": "string",
+          "description": "基金托管人"
+        },
+        {
+          "name": "establish_date",
+          "type": "string",
+          "description": "成立日期（YYYY-MM-DD）"
+        },
+        {
+          "name": "establish_size",
+          "type": "string",
+          "description": "成立规模（源文本，如 329.69亿份）"
+        },
+        {
+          "name": "management_fee",
+          "type": "number",
+          "description": "管理费（源百分比，如 0.15）",
+          "unit": "%"
+        },
+        {
+          "name": "custody_fee",
+          "type": "number",
+          "description": "托管费（源百分比，如 0.05）",
+          "unit": "%"
+        },
+        {
+          "name": "max_subscription_fee",
+          "type": "number",
+          "description": "最高认购费（%）",
+          "unit": "%"
+        },
+        {
+          "name": "max_purchase_fee",
+          "type": "number",
+          "description": "最高申购费（%）",
+          "unit": "%"
+        },
+        {
+          "name": "max_redemption_fee",
+          "type": "number",
+          "description": "最高赎回费（%）",
+          "unit": "%"
+        },
+        {
+          "name": "benchmark",
+          "type": "string",
+          "description": "业绩比较基准"
+        }
+      ],
+      "key": "code",
+      "key_description": "基金代码唯一标识一条 ETF 档案",
+      "defaultParams": {
+        "code": "sh510300"
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "etfHoldingsSummary",
+      "label": "ETF 持仓集中度（腾讯持仓汇总）",
+      "domain": "基金",
+      "description": "基于腾讯 ETF 持仓明细（AKShare fund_etf_holdings_tx，symbol=6位基金代码）按 市值占比 排序汇总：holdings_count=披露持仓条数、top10_ratio=前10大持仓市值占比合计、top20_ratio=前20大持仓市值占比合计、total_weight=全部披露持仓市值占比合计；用于补 etf.prlistTop20Ratio（ashareapi 参考 sh510300=32.15，实网 2026-12-24 腾讯持仓 top20=32.5906，时点/口径近似）；仅支持 A 股 ETF 代码，返回一只基金一行；原接口非实时、约 5s。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "ETF 代码（带市场前缀，如 sh510300）"
+        },
+        {
+          "name": "holdings_count",
+          "type": "number",
+          "description": "披露持仓条数",
+          "unit": "条"
+        },
+        {
+          "name": "top10_ratio",
+          "type": "number",
+          "description": "前10大持仓市值占比合计（%）",
+          "unit": "%"
+        },
+        {
+          "name": "top20_ratio",
+          "type": "number",
+          "description": "前20大持仓市值占比合计（%）",
+          "unit": "%"
+        },
+        {
+          "name": "total_weight",
+          "type": "number",
+          "description": "全部披露持仓市值占比合计（%）",
+          "unit": "%"
+        }
+      ],
+      "key": "code",
+      "key_description": "ETF 代码唯一标识一条持仓汇总",
+      "defaultParams": {
+        "code": "sh510300"
       },
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
     },
@@ -7870,6 +8683,348 @@
         "limit": 300
       },
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "usKline",
+      "label": "美股与指数日K",
+      "domain": "美股行情",
+      "description": "AKShare stock_us_hist_sina 个股历史行情及 index_us_daily_sina 指数日线。指数仅支持 .DJI、.IXIC、.INX、.NDX，不复权。个股支持 daily、weekly、monthly。count 上限 9999。",
+      "fields": [
+        {
+          "name": "symbol",
+          "type": "string",
+          "description": "美股或指数代码（如 AAPL、.DJI）"
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日（YYYY-MM-DD）"
+        },
+        {
+          "name": "open",
+          "type": "number",
+          "description": "开盘价",
+          "unit": "美元或指数点"
+        },
+        {
+          "name": "high",
+          "type": "number",
+          "description": "最高价",
+          "unit": "美元或指数点"
+        },
+        {
+          "name": "low",
+          "type": "number",
+          "description": "最低价",
+          "unit": "美元或指数点"
+        },
+        {
+          "name": "close",
+          "type": "number",
+          "description": "收盘价",
+          "unit": "美元或指数点"
+        },
+        {
+          "name": "volume",
+          "type": "number",
+          "description": "成交量",
+          "unit": "股或指数源单位"
+        }
+      ],
+      "key": "symbol|date",
+      "key_description": "symbol 为美股代码，date 为交易日",
+      "defaultParams": {
+        "symbol": "AAPL",
+        "count": 5
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "futuresKline",
+      "label": "境内外期货日线",
+      "domain": "期货行情",
+      "description": "按 nf_ 或 hf_ 合约代码返回升序日线，保留源交易日和品种计价单位，最多 2000 根。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "期货代码"
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日（YYYY-MM-DD）"
+        },
+        {
+          "name": "open",
+          "type": "number",
+          "description": "开盘价",
+          "unit": "源单位随品种"
+        },
+        {
+          "name": "high",
+          "type": "number",
+          "description": "最高价",
+          "unit": "源单位随品种"
+        },
+        {
+          "name": "low",
+          "type": "number",
+          "description": "最低价",
+          "unit": "源单位随品种"
+        },
+        {
+          "name": "close",
+          "type": "number",
+          "description": "收盘价",
+          "unit": "源单位随品种"
+        },
+        {
+          "name": "volume",
+          "type": "number",
+          "description": "成交量",
+          "unit": "源单位随品种"
+        }
+      ],
+      "key": "code|date",
+      "key_description": "期货代码和交易日唯一标识一根日线",
+      "defaultParams": {
+        "code": "hf_CL",
+        "count": 500
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "futuresSpot",
+      "label": "境内外期货快照",
+      "domain": "期货行情",
+      "description": "AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日、昨结、持仓及成交量，夜盘交易日可为次日。missing 列出未返回的代码。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "期货代码（如 hf_CL 或 nf_RB0）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "品种名称（源中文名，如 NYMEX原油）"
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "description": "最新价",
+          "unit": "源单位随品种"
+        },
+        {
+          "name": "prev_settle",
+          "type": "number",
+          "description": "昨日结算价（新浪 hf_ [7]）",
+          "unit": "源单位随品种"
+        },
+        {
+          "name": "open",
+          "type": "number",
+          "description": "开盘价",
+          "unit": "源单位随品种"
+        },
+        {
+          "name": "high",
+          "type": "number",
+          "description": "最高价",
+          "unit": "源单位随品种"
+        },
+        {
+          "name": "low",
+          "type": "number",
+          "description": "最低价",
+          "unit": "源单位随品种"
+        },
+        {
+          "name": "bid",
+          "type": "number",
+          "description": "买价"
+        },
+        {
+          "name": "ask",
+          "type": "number",
+          "description": "卖价"
+        },
+        {
+          "name": "chg",
+          "type": "number",
+          "description": "涨跌额（最新价-昨日结算价）"
+        },
+        {
+          "name": "pct_chg",
+          "type": "number",
+          "description": "涨跌幅（%）",
+          "unit": "%"
+        },
+        {
+          "name": "hold",
+          "type": "number",
+          "description": "持仓量（源值）"
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "description": "行情时间（HH:MM:SS）"
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "description": "日期（YYYY-MM-DD）"
+        },
+        {
+          "name": "volume",
+          "type": "number",
+          "description": "国内连续合约成交量",
+          "unit": "手"
+        },
+        {
+          "name": "exchange",
+          "type": "string",
+          "description": "国内交易所源代码"
+        }
+      ],
+      "key": "code|date|time",
+      "key_description": "code（含市场前缀）+ date + time 唯一标识一条快照",
+      "defaultParams": {
+        "codes": "hf_CL,hf_GC"
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "fxSpot",
+      "label": "外汇即期报价（USD/CNH、USD/CNY）",
+      "domain": "外汇行情",
+      "description": "新浪财经 hq.sinajs.cn 外汇实时报价（fx_susdcnh/fx_susdcny；用户 2026-12-20 确认仅限本人非商业学术研究、本地缓存）。每行一个货币对（pair=cnh|cny）：time 行情时间 HH:MM:SS、price 最新价、prev 昨收、chg 涨跌额、pct 涨跌幅（%）。",
+      "fields": [
+        {
+          "name": "pair",
+          "type": "string",
+          "description": "货币对代码：cnh=USD/CNH（离岸）、cny=USD/CNY（在岸）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "货币对名称"
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "description": "行情时间（HH:MM:SS）"
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "description": "最新价"
+        },
+        {
+          "name": "prev",
+          "type": "number",
+          "description": "昨收（用于计算 pct）"
+        },
+        {
+          "name": "chg",
+          "type": "number",
+          "description": "涨跌额"
+        },
+        {
+          "name": "pct",
+          "type": "number",
+          "description": "涨跌幅（%）",
+          "unit": "%"
+        }
+      ],
+      "key": "pair|time",
+      "key_description": "pair + time 唯一标识一条快照",
+      "defaultParams": {},
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "usSpot",
+      "label": "美股实时报价（新浪）",
+      "domain": "美股行情",
+      "description": "新浪财经 hq.sinajs.cn 美股与美股指数实时报价（gb_ 前缀；用户 2026-12-23 确认新增 sina_us Provider，仅本人非商业学术研究、本地缓存、不公开不再分发）。按 DSH 风格代码（usAAPL、usDJI 等）批量查询，返回价格/涨跌幅/涨跌额/开高低/昨收/成交量/总市值（亿美元）/行情时间；非官方授权或开放许可，不构成投资建议。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "DSH 风格美股/指数代码（如 usAAPL、usDJI）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "中文名称（新浪 GBK 解码）"
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "description": "最新价",
+          "unit": "美元或指数点"
+        },
+        {
+          "name": "change_pct",
+          "type": "number",
+          "description": "涨跌幅",
+          "unit": "%"
+        },
+        {
+          "name": "change",
+          "type": "number",
+          "description": "涨跌额",
+          "unit": "美元或指数点"
+        },
+        {
+          "name": "prev_close",
+          "type": "number",
+          "description": "昨收",
+          "unit": "美元或指数点"
+        },
+        {
+          "name": "open",
+          "type": "number",
+          "description": "开盘价",
+          "unit": "美元或指数点"
+        },
+        {
+          "name": "high",
+          "type": "number",
+          "description": "最高价",
+          "unit": "美元或指数点"
+        },
+        {
+          "name": "low",
+          "type": "number",
+          "description": "最低价",
+          "unit": "美元或指数点"
+        },
+        {
+          "name": "volume",
+          "type": "number",
+          "description": "成交量",
+          "unit": "股"
+        },
+        {
+          "name": "market_cap",
+          "type": "number",
+          "description": "总市值（新浪 f12 美元 / 1e8；指数无市值为 null）",
+          "unit": "亿美元"
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "description": "行情时间（YYYY-MM-DD HH:MM:SS）"
+        }
+      ],
+      "key": "code|time",
+      "key_description": "code（DSH 风格美股代码）+ time（行情时间）唯一标识一条美股实时报价",
+      "defaultParams": {
+        "codes": "usAAPL,usNVDA"
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
     }
   ],
   "providers": [
@@ -7886,7 +9041,10 @@
         "hot",
         "finance",
         "sector",
+        "sectorFundFlow",
         "fundFlow",
+        "fundFlowMinute",
+        "fundFlowBatch",
         "lhb",
         "news",
         "macro",
@@ -7938,6 +9096,7 @@
         "managementHoldingsThs",
         "institutionalResearch",
         "institutionalResearchDetail",
+        "institutionalResearchObjects",
         "marginTrading",
         "marginSummary",
         "northboundFlow",
@@ -7946,6 +9105,7 @@
         "northboundHoldingsDetail",
         "etfShares",
         "indexWeights",
+        "indexMembership",
         "newIpo",
         "southboundStockStats",
         "marketActivity",
@@ -7956,6 +9116,7 @@
         "indexPb",
         "marketDividendYield",
         "institutionRatings",
+        "institutionRatingSummary",
         "profitForecast",
         "profitForecastNet",
         "esgRating",
@@ -7972,10 +9133,19 @@
         "stockList",
         "industryPe",
         "financeSheet",
+        "financeRatios",
         "etfPcf",
         "financeIndicator",
         "etfThsSpot",
-        "financeKeyIndicator"
+        "etfSize",
+        "etfProfile",
+        "etfHoldingsSummary",
+        "financeKeyIndicator",
+        "usKline",
+        "futuresKline",
+        "futuresSpot",
+        "fxSpot",
+        "usSpot"
       ],
       "blockers": [],
       "terms_url": null
@@ -8061,7 +9231,9 @@
         "finance",
         "suspension",
         "earningsForecast",
-        "earningsExpress"
+        "earningsExpress",
+        "minute",
+        "technical"
       ],
       "blockers": [],
       "terms_url": "https://www.baostock.com/mainContent?file=home.md"
@@ -8098,6 +9270,7 @@
         "macro",
         "news",
         "sector",
+        "sectorFundFlow",
         "hot",
         "tradeCalendar",
         "technical",
@@ -8147,6 +9320,7 @@
         "managementHoldingsThs",
         "institutionalResearch",
         "institutionalResearchDetail",
+        "institutionalResearchObjects",
         "marginTrading",
         "marginSummary",
         "northboundFlow",
@@ -8165,6 +9339,7 @@
         "indexPb",
         "marketDividendYield",
         "institutionRatings",
+        "institutionRatingSummary",
         "profitForecast",
         "profitForecastNet",
         "esgRating",
@@ -8182,10 +9357,17 @@
         "stockList",
         "industryPe",
         "financeSheet",
+        "financeRatios",
         "etfPcf",
         "financeIndicator",
         "etfThsSpot",
-        "financeKeyIndicator"
+        "etfSize",
+        "etfProfile",
+        "etfHoldingsSummary",
+        "financeKeyIndicator",
+        "usKline",
+        "futuresKline",
+        "futuresSpot"
       ],
       "blockers": [],
       "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html"
@@ -8199,7 +9381,8 @@
       "authorization_ref": "licenses/akshare/LICENSE.md",
       "capabilities": [
         "quote",
-        "kline"
+        "kline",
+        "technical"
       ],
       "blockers": [],
       "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html"
@@ -8590,6 +9773,71 @@
       ],
       "blockers": [],
       "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html"
+    },
+    {
+      "id": "sina_fx",
+      "name": "新浪财经外汇实时（sina_fx，用户确认）",
+      "kind": "external",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/sina_fx/USER-AUTHORIZATION.md",
+      "capabilities": [
+        "fxSpot"
+      ],
+      "blockers": [],
+      "terms_url": "https://finance.sina.com.cn/"
+    },
+    {
+      "id": "eastmoney_minute",
+      "name": "东方财富分钟资金流（eastmoney_minute，用户确认）",
+      "kind": "external",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/eastmoney-minute/USER-AUTHORIZATION.md",
+      "capabilities": [
+        "fundFlowMinute"
+      ],
+      "blockers": [],
+      "terms_url": "https://quote.eastmoney.com/"
+    },
+    {
+      "id": "sina_us",
+      "name": "新浪财经美股实时（sina_us，用户确认）",
+      "kind": "external",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/sina_us/USER-AUTHORIZATION.md",
+      "capabilities": [
+        "usSpot"
+      ],
+      "blockers": [],
+      "terms_url": "https://finance.sina.com.cn/"
+    },
+    {
+      "id": "eastmoney_fundflow",
+      "name": "东方财富批量资金流（eastmoney_fundflow，用户确认）",
+      "kind": "external",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/eastmoney-fundflow/USER-AUTHORIZATION.md",
+      "capabilities": [
+        "fundFlowBatch"
+      ],
+      "blockers": [],
+      "terms_url": "https://quote.eastmoney.com/"
+    },
+    {
+      "id": "tencent_fundflow",
+      "name": "腾讯个股资金流备援（tencent_fundflow，用户允许评估公开来源后采用）",
+      "kind": "external",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/tencent-fundflow/USER-AUTHORIZATION.md",
+      "capabilities": [
+        "fundFlowBatch"
+      ],
+      "blockers": [],
+      "terms_url": "https://gu.qq.com/"
     }
   ],
   "coverage": {
@@ -8660,6 +9908,13 @@
         "szse"
       ]
     },
+    "sectorFundFlow": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
     "fundFlow": {
       "enabled_providers": [
         "synthetic",
@@ -8669,6 +9924,21 @@
         "eastmoney",
         "tushare"
       ]
+    },
+    "fundFlowMinute": {
+      "enabled_providers": [
+        "synthetic",
+        "eastmoney_minute"
+      ],
+      "disabled_providers": []
+    },
+    "fundFlowBatch": {
+      "enabled_providers": [
+        "synthetic",
+        "eastmoney_fundflow",
+        "tencent_fundflow"
+      ],
+      "disabled_providers": []
     },
     "lhb": {
       "enabled_providers": [
@@ -8729,7 +9999,9 @@
     "technical": {
       "enabled_providers": [
         "synthetic",
-        "akshare"
+        "baostock",
+        "akshare",
+        "akshare_sina"
       ],
       "disabled_providers": []
     },
@@ -9067,6 +10339,13 @@
       ],
       "disabled_providers": []
     },
+    "institutionalResearchObjects": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
     "marginTrading": {
       "enabled_providers": [
         "synthetic",
@@ -9125,6 +10404,7 @@
     },
     "indexMembership": {
       "enabled_providers": [
+        "synthetic",
         "baostock",
         "akshare"
       ],
@@ -9200,6 +10480,13 @@
       ],
       "disabled_providers": []
     },
+    "institutionRatingSummary": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
     "profitForecast": {
       "enabled_providers": [
         "synthetic",
@@ -9266,6 +10553,7 @@
     "minute": {
       "enabled_providers": [
         "synthetic",
+        "baostock",
         "akshare"
       ],
       "disabled_providers": []
@@ -9312,6 +10600,34 @@
       ],
       "disabled_providers": []
     },
+    "financeRatios": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
+    "etfSize": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
+    "etfProfile": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
+    "etfHoldingsSummary": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
     "etfPcf": {
       "enabled_providers": [
         "synthetic",
@@ -9337,6 +10653,41 @@
       "enabled_providers": [
         "synthetic",
         "akshare"
+      ],
+      "disabled_providers": []
+    },
+    "usKline": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
+    "futuresKline": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
+    "futuresSpot": {
+      "enabled_providers": [
+        "synthetic",
+        "akshare"
+      ],
+      "disabled_providers": []
+    },
+    "fxSpot": {
+      "enabled_providers": [
+        "synthetic",
+        "sina_fx"
+      ],
+      "disabled_providers": []
+    },
+    "usSpot": {
+      "enabled_providers": [
+        "synthetic",
+        "sina_us"
       ],
       "disabled_providers": []
     }

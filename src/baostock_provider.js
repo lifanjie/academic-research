@@ -9,6 +9,9 @@
 
 const { DataProvider, ProviderError } = require("./provider");
 const { runBaostockBridge } = require("./baostock_bridge");
+const {
+  computeTechnicalRows, TECHNICAL_FIELDS, TECHNICAL_UNITS, TECHNICAL_FORMULA,
+} = require("./technical_calc");
 
 const LICENSE_REF = "licenses/baostock/TERMS.md";
 const DISCLAIMER = "BaoStock（证券宝）公开 API 数据：免费、无需注册；官方访问限制为每日 50,000 次且不支持并发；本项目仅用于本人非商业学术研究、本地缓存/归档、不公开不再分发；须注明来源 BaoStock（证券宝），不宣称交易所或 BaoStock 官方背书；不构成投资建议。条款记录：licenses/baostock/TERMS.md";
@@ -18,7 +21,14 @@ const TRADE_CALENDAR_FIELDS = ["date", "is_open", "is_last_of_week", "is_last_of
 const SUSPENSION_FIELDS = ["date", "code", "name", "suspend_date", "suspend_until", "suspend_period", "suspend_reason", "market", "expected_resume_date"];
 const EARNINGS_FORECAST_FIELDS = ["report_date", "code", "name", "indicator", "forecast_change", "forecast_value", "forecast_change_pct", "forecast_reason", "forecast_type", "prior_year_value", "announcement_date"];
 const EARNINGS_EXPRESS_FIELDS = ["report_date", "code", "name", "eps", "revenue", "revenue_last_year", "revenue_yoy", "revenue_qoq", "net_profit", "net_profit_last_year", "net_profit_yoy", "net_profit_qoq", "bvps", "roe", "industry", "announcement_date"];
+const MINUTE_FIELDS = ["code", "time", "price", "volume", "amount"];
 const DAY_MS = 24 * 60 * 60 * 1000;
+// BaoStock 分钟线：仅支持 5/15/30/60；frequency=1 实测返回 10004012「请求数据类型不正确」。
+const MINUTE_PERIODS = ["5", "15", "30", "60"];
+// BaoStock 分钟线历史起点：实测 2020-01-02 起有数据，2016–2019 全年查询均返回 0 行且 error_code=0（静默空）。
+const MINUTE_HISTORY_FLOOR = "2020-01-02";
+// A 股每个交易日 240 分钟：5→48 根、15→16 根、30→8 根、60→4 根。
+const MINUTE_BARS_PER_DAY = { "5": 48, "15": 16, "30": 8, "60": 4 };
 
 function clampInt(value, min, max, fallback) {
   const n = Number(value);
@@ -48,6 +58,20 @@ function normalizeCode(input) {
 
 function toBsCode(code) {
   return `${code.slice(0, 2)}.${code.slice(2)}`;
+}
+
+/**
+ * BaoStock 分钟线 time（17 位 YYYYMMDDHHMMSSmmm，如 20261218093500000）→ 契约格式 YYYY-MM-DD HH:MM:SS。
+ * 非法格式返回 null（由调用方跳过该行），不猜测、不补零。
+ */
+function bsMinuteTime(raw) {
+  const s = String(raw === null || raw === undefined ? "" : raw).trim();
+  const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\d{3}$/.exec(s);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, sec] = m;
+  if (Number(mo) < 1 || Number(mo) > 12 || Number(d) < 1 || Number(d) > 31) return null;
+  if (Number(h) > 23 || Number(mi) > 59 || Number(sec) > 59) return null;
+  return `${y}-${mo}-${d} ${h}:${mi}:${sec}`;
 }
 
 function shanghaiMs(nowMs) {
@@ -134,7 +158,7 @@ class BaostockProvider extends DataProvider {
   }
 
   capabilities() {
-    return ["quote", "kline", "tradeCalendar", "indexConstituent", "indexMembership", "companyProfile", "valuation", "finance", "suspension", "earningsForecast", "earningsExpress"];
+    return ["quote", "kline", "tradeCalendar", "indexConstituent", "indexMembership", "companyProfile", "valuation", "finance", "suspension", "earningsForecast", "earningsExpress", "minute", "technical"];
   }
 
   async fetch(capability, params) {
@@ -150,7 +174,9 @@ class BaostockProvider extends DataProvider {
     if (capability === "suspension") return this._fetchSuspension(p);
     if (capability === "earningsForecast") return this._fetchEarningsForecast(p);
     if (capability === "earningsExpress") return this._fetchEarningsExpress(p);
-    throw new ProviderError("CAPABILITY_NOT_SUPPORTED", `BaoStock Provider 当前仅支持 quote/kline/tradeCalendar/indexConstituent/indexMembership/companyProfile/valuation/finance/suspension/earningsForecast/earningsExpress，不支持能力：${capability}`);
+    if (capability === "minute") return this._fetchMinute(p);
+    if (capability === "technical") return this._fetchTechnical(p);
+    throw new ProviderError("CAPABILITY_NOT_SUPPORTED", `BaoStock Provider 当前仅支持 quote/kline/tradeCalendar/indexConstituent/indexMembership/companyProfile/valuation/finance/suspension/earningsForecast/earningsExpress/minute/technical，不支持能力：${capability}`);
   }
 
   async _call(action, params, what) {
@@ -197,7 +223,7 @@ class BaostockProvider extends DataProvider {
 
   async _fetchQuote(p) {
     const code = normalizeCode(p.code || "sh600519");
-    const limit = clampInt(p.limit, 1, 30, 5);
+    const limit = clampInt(p.limit, 1, 260, 5);
     const endMs = shanghaiMs(this._now());
     const endDate = isoDate(endMs);
     const startDate = isoDate(endMs - Math.max(30, limit * 4) * DAY_MS);
@@ -254,6 +280,41 @@ class BaostockProvider extends DataProvider {
         rows,
       },
       meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },
+    };
+  }
+
+  /**
+   * 技术指标本地派生（与 akshare provider 共用 computeTechnicalRows）。
+   * 输入用 bridge 底层 kline_history 取约 430 天 qfq 日线，不受 kline 能力 count=100 上限约束；
+   * 250 日均线需要至少 250 个交易日，430 自然日约 290 交易日，留出缓冲。
+   */
+  async _fetchTechnical(p) {
+    const code = normalizeCode(p.code || "sh600519");
+    const count = clampInt(p.count, 1, 100, 5);
+    const endMs = shanghaiMs(this._now());
+    const endDate = isoDate(endMs);
+    const days = Math.max(430, (count + 130) * 2);
+    const startDate = isoDate(endMs - days * DAY_MS);
+    // _dailyRows 走 bridge 的 kline_history（前复权 adjustflag=2），底层可取 700+ 行，不受 count 上限截断。
+    const history = (await this._dailyRows(code, startDate, endDate, "2"))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const allRows = computeTechnicalRows(history);
+    const rows = allRows.slice(-count).map((row) => ({ ...row, code }));
+    return {
+      source: this.name,
+      data: {
+        code,
+        count: rows.length,
+        fields: TECHNICAL_FIELDS.slice(),
+        units: { ...TECHNICAL_UNITS },
+        adj: "qfq",
+        formula: TECHNICAL_FORMULA,
+        rows,
+      },
+      meta: {
+        data_status: "open-licensed",
+        disclaimer: `${DISCLAIMER}；技术指标为项目基于 BaoStock 前复权日线按公开公式计算的派生值，与 akshare 通道共用同一计算模块，非数据源直接提供，不保证与第三方终端逐位一致`,
+      },
     };
   }
 
@@ -318,6 +379,76 @@ class BaostockProvider extends DataProvider {
         degraded: true,
         degraded_note: "BaoStock 停牌备用通道（query_history_k_data_plus 日线字段含 tradestatus；按单只股票+日期区间）：仅 date（该交易日，tradestatus=0）与 code 有值；name/suspend_date/suspend_until/suspend_period/suspend_reason/market/expected_resume_date 均为 null（停牌期间无成交，close/volume 为空）；与主通道（东财 stock_tfp_em 按日全市场停牌清单，含停牌时间/期限/原因/预计复牌时间）口径不同，仅 failover、不做交叉校验",
         rows,
+      },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },
+    };
+  }
+
+  async _fetchMinute(p) {
+    const code = normalizeCode(p.code || "sh600519");
+    const period = String(p.period === undefined || p.period === null || p.period === "" ? "5" : p.period).trim();
+    if (period === "1") {
+      // 契约允许 1 分钟，但 BaoStock 不提供（frequency=1 实测 10004012）。
+      // 故意不用 INVALID_PARAM：source_router 的 NON_RETRYABLE 含 INVALID_PARAM，会中断整条 failover 链，
+      // 使其他本可提供 1 分钟的源不再被尝试。
+      throw new ProviderError("UNSUPPORTED_PERIOD", "BaoStock 分钟线不提供 1 分钟（frequency=1 实测返回 10004012「请求数据类型不正确」）；请由其他源提供");
+    }
+    if (!MINUTE_PERIODS.includes(period)) {
+      throw new ProviderError("INVALID_PARAM", `period 只支持 1/5/15/30/60（BaoStock 通道仅支持 ${MINUTE_PERIODS.join("/")}）`);
+    }
+    if (code.startsWith("bj")) {
+      // 北交所实测 10004011「股票代码未标识sh或sz」；同样用非阻塞错误码。
+      throw new ProviderError("UNSUPPORTED_MARKET", "BaoStock 分钟线不支持北交所（bj.*）：实测返回 10004011「股票代码未标识sh或sz」；请由其他源提供");
+    }
+    const limit = clampInt(p.limit, 1, 5000, 50);
+    const barsPerDay = MINUTE_BARS_PER_DAY[period];
+    // 按 limit 反推需要的交易日数，再放大到自然日（覆盖周末与节假日）。
+    const needDays = Math.ceil(limit / barsPerDay);
+    const endMs = shanghaiMs(this._now());
+    const endDate = isoDate(endMs);
+    const startDate = isoDate(endMs - Math.max(15, Math.ceil(needDays * 2.2) + 10) * DAY_MS);
+    const raw = await this._call("kline_minute", {
+      code: toBsCode(code), start_date: startDate, end_date: endDate, period,
+    }, "kline_minute");
+    const rows = [];
+    const seen = new Set();
+    for (const r of raw) {
+      if (!r) continue;
+      const time = bsMinuteTime(r.time);
+      if (!time) continue;
+      if (seen.has(time)) continue;
+      const price = num(r.close);
+      if (price === null) continue; // 无成交 bar 跳过（与主通道只保留有成交 bar 一致）
+      seen.add(time);
+      rows.push({
+        code,
+        time,
+        price,
+        volume: num(r.volume), // BaoStock 分钟线 volume 为股，与 minute 契约单位一致（不做 /100）
+        amount: num(r.amount),
+      });
+    }
+    if (rows.length === 0) {
+      throw new ProviderError(
+        "NO_DATA",
+        `BaoStock 在 ${startDate}..${endDate} 未返回 ${code} 的 ${period} 分钟线数据（该通道历史起点为 ${MINUTE_HISTORY_FLOOR}，更早区间会静默返回 0 行）`,
+      );
+    }
+    rows.sort((a, b) => a.time.localeCompare(b.time));
+    const sliced = rows.slice(-limit);
+    return {
+      source: this.name,
+      data: {
+        code,
+        period,
+        count: sliced.length,
+        fields: MINUTE_FIELDS.slice(),
+        units: { price: "元", volume: "股", amount: "元" },
+        adj: "none",
+        adj_note: "BaoStock query_history_k_data_plus frequency=5/15/30/60、adjustflag=3（不复权）；price 取 bar 收盘价",
+        degraded: true,
+        degraded_note: "BaoStock 分钟线备用通道（failover-only，不做交叉校验）：仅支持 5/15/30/60，不支持 1 分钟与北交所；与主通道新浪分钟线实测逐 bar 存在差异（2026-12-18 sh600519 period=5：OHLC 73 处、close 7 处最大差 1.44 元、volume 21 处 ±100~±1000 股、amount 最大差约 196 万元），全面超出 source_policy 默认容差，故不可用于 crosscheck；time 由 BaoStock 17 位 YYYYMMDDHHMMSSmmm 转为 YYYY-MM-DD HH:MM:SS；历史起点 2020-01-02",
+        rows: sliced,
       },
       meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },
     };
@@ -744,7 +875,7 @@ class BaostockProvider extends DataProvider {
 
   /**
    * companyProfile 的降级备用（failover-only）：BaoStock query_stock_basic 仅返回
-   * code/code_name/ipoDate/outDate/type/status → code/short_name/listed_date；
+   * code/code_name/ipoDate/outDate/type/status → code/short_name/listed_date/listing_status/delisted_date；
    * company_name（全称）、英文名、注册地址等其余字段为 null（不冒充主源口径）。
    */
   async _fetchCompanyProfile(p) {
@@ -811,6 +942,8 @@ class BaostockProvider extends DataProvider {
         main_business: null,
         business_scope: null,
         company_intro: null,
+        listing_status: String(r.status) === "0" ? "delisted" : String(r.status) === "1" ? "listed" : null,
+        delisted_date: dateOrNull(r.outDate),
       });
       break;
     }
@@ -825,11 +958,11 @@ class BaostockProvider extends DataProvider {
           "market", "industry", "legal_representative", "registered_capital_wan",
           "founded_date", "listed_date", "website", "email", "phone", "fax",
           "registered_address", "office_address", "postal_code", "main_business",
-          "business_scope", "company_intro",
+          "business_scope", "company_intro", "listing_status", "delisted_date",
         ],
         units: { registered_capital_wan: "万元" },
         degraded: true,
-        degraded_note: "BaoStock query_stock_basic 仅返回 code/code_name/ipoDate/outDate/type/status → code/short_name/listed_date；industry 来自 query_stock_industry（证监会行业分类，去掉分类代码前缀如 C15/J66，使其与主通道行业名称一致；查询失败时 industry 为 null 不阻塞其余字段）；company_name（公司全称）等其余字段为 null（降级 failover 备份）",
+        degraded_note: "BaoStock query_stock_basic 仅返回 code/code_name/ipoDate/outDate/type/status → code/short_name/listed_date/listing_status/delisted_date；industry 来自 query_stock_industry（证监会行业分类，去掉分类代码前缀如 C15/J66，使其与主通道行业名称一致；查询失败时 industry 为 null 不阻塞其余字段）；company_name（公司全称）等其余字段为 null（降级 failover 备份）",
         rows,
       },
       meta: { data_status: "open-licensed", disclaimer: DISCLAIMER },

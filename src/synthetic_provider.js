@@ -31,7 +31,7 @@ class SyntheticProvider extends DataProvider {
   }
 
   capabilities() {
-    return ["quote", "kline", "hot", "finance", "sector", "fundFlow", "lhb", "news", "macro", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "indexMembership", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "etfPcf", "financeIndicator", "etfThsSpot", "financeKeyIndicator"];
+    return ["quote", "kline", "hot", "finance", "sector", "sectorFundFlow", "fundFlow", "fundFlowMinute", "fundFlowBatch", "lhb", "news", "macro", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "indexMembership", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfSize", "etfProfile", "etfHoldingsSummary", "etfPcf", "financeIndicator", "etfThsSpot", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "fxSpot", "usSpot"];
   }
 
   async fetch(capability, params) {
@@ -58,7 +58,7 @@ class SyntheticProvider extends DataProvider {
       if (!["day", "week", "month"].includes(period)) {
         throw new ProviderError("INVALID_PARAM", "period 只支持 day/week/month");
       }
-      const count = clampInt(p.count, 1, 100, 30);
+      const count = clampInt(p.count, 1, 1000, 30);
       const rows = sampleRows(code).slice(-count);
       return {
         source: this.name,
@@ -112,6 +112,17 @@ class SyntheticProvider extends DataProvider {
       return {
         source: this.name,
         data: { count: rows.length, fields: ["code", "name", "change_pct", "main_flow", "main_flow_pct", "total_amount", "up_count", "down_count", "avg_price", "leader", "leader_price", "leader_pct"], units: { change_pct: "%", main_flow: "元", main_flow_pct: "%", total_amount: "元", up_count: "家", down_count: "家", avg_price: "元", leader_price: "元", leader_pct: "%" }, rows },
+        meta: { data_status: "sample", disclaimer: DISCLAIMER },
+      };
+    }
+    if (capability === "sectorFundFlow") {
+      const rows = [
+        { period: "即时", name: "元件（样例）", industry_index: 18101.3, change_pct: 0.54, inflow: 0, outflow: 0, net_inflow: 0, company_count: 63, leader: "ST惠伦", leader_pct: -0.59, leader_price: 8.4 },
+        { period: "即时", name: "软件开发（样例）", industry_index: 1713.62, change_pct: 0.47, inflow: 0, outflow: 0, net_inflow: 0, company_count: 139, leader: "新晨科技", leader_pct: 6.43, leader_price: 11.58 },
+      ];
+      return {
+        source: this.name,
+        data: { period: "即时", count: rows.length, fields: ["period", "name", "industry_index", "change_pct", "inflow", "outflow", "net_inflow", "company_count", "leader", "leader_pct", "leader_price"], units: { change_pct: "%", inflow: "元", outflow: "元", net_inflow: "元", company_count: "家", leader_pct: "%", leader_price: "元" }, rows },
         meta: { data_status: "sample", disclaimer: DISCLAIMER },
       };
     }
@@ -317,20 +328,20 @@ class SyntheticProvider extends DataProvider {
           report_period: "2026-09-30", earnings_disclosure_date: "2026-10-25",
           bonus_total_ratio: 0, bonus_share_ratio: 0, transfer_share_ratio: 0,
           cash_dividend_ratio: 2.0, cash_dividend_desc: "10派2.00元(含税)",
-          total_cash_dividend: 250000000,
+          total_cash_dividend: 250000000, dividend_ttm: 67034663290.79,
           dividend_yield: 1.2, eps: 3.5, bvps: 20.1, capital_reserve_per_share: 2.5,
           undistributed_profit_per_share: 12.3, net_profit_yoy: 5.1, total_shares: 1250000000,
-          plan_notice_date: "2026-10-25", record_date: "2026-11-20", ex_dividend_date: "2026-11-21",
+          plan_notice_date: "2026-10-25", record_date: "2026-11-20", ex_dividend_date: "2026-11-21", payment_date: null, shares_arrival_date: null,
           progress: "实施分配", latest_notice_date: "2026-11-15",
         },
         {
           report_period: "2025-12-31", earnings_disclosure_date: "2026-03-28",
           bonus_total_ratio: 2.0, bonus_share_ratio: 0, transfer_share_ratio: 2.0,
           cash_dividend_ratio: 5.0, cash_dividend_desc: "10转2.00派5.00元(含税)",
-          total_cash_dividend: 625000000,
+          total_cash_dividend: 625000000, dividend_ttm: 67034663290.79,
           dividend_yield: 0.9, eps: 3.1, bvps: 18.9, capital_reserve_per_share: 2.5,
           undistributed_profit_per_share: 10.4, net_profit_yoy: 3.2, total_shares: 1250000000,
-          plan_notice_date: "2026-03-28", record_date: "2026-06-18", ex_dividend_date: "2026-06-19",
+          plan_notice_date: "2026-03-28", record_date: "2026-06-18", ex_dividend_date: "2026-06-19", payment_date: null, shares_arrival_date: null,
           progress: "实施分配", latest_notice_date: "2026-06-12",
         },
       ];
@@ -341,10 +352,10 @@ class SyntheticProvider extends DataProvider {
           count: rows.length,
           fields: [
             "report_period", "earnings_disclosure_date", "bonus_total_ratio", "bonus_share_ratio",
-            "transfer_share_ratio", "cash_dividend_ratio", "total_cash_dividend", "cash_dividend_desc", "dividend_yield",
+            "transfer_share_ratio", "cash_dividend_ratio", "total_cash_dividend", "dividend_ttm", "cash_dividend_desc", "dividend_yield",
             "eps", "bvps", "capital_reserve_per_share", "undistributed_profit_per_share",
             "net_profit_yoy", "total_shares", "plan_notice_date", "record_date",
-            "ex_dividend_date", "progress", "latest_notice_date",
+            "ex_dividend_date", "payment_date", "shares_arrival_date", "progress", "latest_notice_date",
           ],
           rows,
         },
@@ -1122,6 +1133,7 @@ class SyntheticProvider extends DataProvider {
           main_business: "贵州茅台酒系列产品的产品研制、酿造生产、包装和销售。",
           business_scope: "茅台酒系列产品的生产与销售；饮料、食品、包装材料的生产、销售。",
           company_intro: "公司于1999年11月20日由中国贵州茅台酒厂（集团）有限责任公司等发起设立。",
+          listing_status: "listed", delisted_date: null,
         },
       ];
       return {
@@ -1134,7 +1146,7 @@ class SyntheticProvider extends DataProvider {
             "market", "industry", "legal_representative", "registered_capital_wan",
             "founded_date", "listed_date", "website", "email", "phone", "fax",
             "registered_address", "office_address", "postal_code", "main_business",
-            "business_scope", "company_intro",
+            "business_scope", "company_intro", "listing_status", "delisted_date",
           ],
           units: { registered_capital_wan: "万元" },
           rows,
@@ -1408,10 +1420,10 @@ class SyntheticProvider extends DataProvider {
       };
     }
     if (capability === "financeSheet") {
-      const rows = [{ report_date: "2026-09-30", report_name: "2026三季报", report_period: "2026-3", quarter_name: "2026三季度", metric_name: "operating_profit", value: 61411291686.27, single: 27579242794.34, yoy: -0.00431507, mom: 0.15417649, single_yoy: 0.03582284 }];
+      const rows = [{ report_date: "2026-09-30", statement: p.statement || "profit", report_name: "2026三季报", report_period: "2026-3", quarter_name: "2026三季度", metric_name: "operating_profit", value: 61411291686.27, single: 27579242794.34, yoy: -0.00431507, mom: 0.15417649, single_yoy: 0.03582284 }];
       return {
         source: this.name,
-        data: { code: String(p.code || "sh600519"), statement: p.statement || "profit", indicator: p.indicator || "按报告期", count: rows.length, fields: ["report_date", "report_name", "report_period", "quarter_name", "metric_name", "value", "single", "yoy", "mom", "single_yoy"], units: {}, rows },
+        data: { code: String(p.code || "sh600519"), statement: p.statement || "profit", indicator: p.indicator || "按报告期", count: rows.length, fields: ["report_date", "statement", "report_name", "report_period", "quarter_name", "metric_name", "value", "single", "yoy", "mom", "single_yoy"], units: {}, rows },
         meta: { data_status: "sample", disclaimer: DISCLAIMER + "；同花顺利润表样例，单位随 metric 不同，未统一" },
       };
     }
@@ -1444,6 +1456,7 @@ class SyntheticProvider extends DataProvider {
           bid1_volume: null, bid2_volume: null, bid3_volume: null, bid4_volume: null, bid5_volume: null,
           ask1_volume: null, ask2_volume: null, ask3_volume: null, ask4_volume: null, ask5_volume: null,
           pe_dynamic: null, float_market_cap: null, limit_up: null, limit_down: null, volume_ratio: null, bid_ask_diff: null,
+        turnover_rate: null, pe_ttm: null, total_market_cap: null, main_net: null, main_pct: null, super_large_net: null, flow_source: null,
         },
         {
           code: "sz000001", name: "平安银行", price: 12.0, change: 0.1,
@@ -1454,6 +1467,7 @@ class SyntheticProvider extends DataProvider {
           bid1_volume: null, bid2_volume: null, bid3_volume: null, bid4_volume: null, bid5_volume: null,
           ask1_volume: null, ask2_volume: null, ask3_volume: null, ask4_volume: null, ask5_volume: null,
           pe_dynamic: null, float_market_cap: null, limit_up: null, limit_down: null, volume_ratio: null, bid_ask_diff: null,
+        turnover_rate: null, pe_ttm: null, total_market_cap: null, main_net: null, main_pct: null, super_large_net: null, flow_source: null,
         },
       ];
       return {
@@ -1467,7 +1481,7 @@ class SyntheticProvider extends DataProvider {
             "bid2", "bid3", "bid4", "bid5", "ask2", "ask3", "ask4", "ask5",
             "bid1_volume", "bid2_volume", "bid3_volume", "bid4_volume", "bid5_volume",
             "ask1_volume", "ask2_volume", "ask3_volume", "ask4_volume", "ask5_volume",
-            "pe_dynamic", "float_market_cap", "limit_up", "limit_down", "volume_ratio", "bid_ask_diff",
+            "pe_dynamic", "float_market_cap", "limit_up", "limit_down", "volume_ratio", "bid_ask_diff", "turnover_rate", "pe_ttm", "total_market_cap", "main_net", "main_pct", "super_large_net", "flow_source",
           ],
           units: {
             price: "元", change: "元", change_pct: "%", bid: "元", ask: "元",
@@ -1915,6 +1929,36 @@ class SyntheticProvider extends DataProvider {
             "announcement_date",
           ],
           units: { latest_price: "元", change_pct: "%" },
+          rows,
+        },
+        meta: { data_status: "sample", disclaimer: DISCLAIMER },
+      };
+    }
+    if (capability === "institutionalResearchObjects") {
+      const rows = [
+        {
+          code: "sz000088", name: "盐田港", reception_object: "财信证券、天辰元信、殷实基金",
+          institution_count: 3, institution_types: "证券公司、投资公司",
+          reception_mode: "线下交流会", reception_place: "海港大厦18楼会议室",
+          research_date: "2026-12-23", announcement_date: "2026-12-24",
+        },
+        {
+          code: "sz000813", name: "德展健康", reception_object: "中泰证券",
+          institution_count: 1, institution_types: "证券公司",
+          reception_mode: "特定对象调研,现场交流", reception_place: "北京市朝阳区亮马桥路39号第一上海中心C座7层公司会议室",
+          research_date: "2026-12-16", announcement_date: "2026-12-17",
+        },
+      ];
+      return {
+        source: this.name,
+        data: {
+          count: rows.length,
+          fields: [
+            "code", "name", "reception_object", "institution_count",
+            "institution_types", "reception_mode", "reception_place",
+            "research_date", "announcement_date",
+          ],
+          units: { institution_count: "家" },
           rows,
         },
         meta: { data_status: "sample", disclaimer: DISCLAIMER },
@@ -2640,6 +2684,50 @@ class SyntheticProvider extends DataProvider {
         meta: { data_status: "sample", disclaimer: DISCLAIMER },
       };
     }
+    if (capability === "etfSize") {
+      const rows = [{ code: "sh510300", name: "300ETF", trade_date: "2026-12-22", fund_shares: 67333987700, nav_basis: "prev", nav: 4.0348, etf_size: 271679173571.96, etf_size_yi: 2716.79, price: 4.003, discount_rate: -0.1048, shares_chg: 3047400000, shares_chg_ratio: 4.526, turnover_rate: 0.2606 }];
+      return { source: this.name, data: { date: "20261222", count: rows.length, fields: ["code", "name", "trade_date", "fund_shares", "nav_basis", "nav", "etf_size", "etf_size_yi", "price", "discount_rate", "shares_chg", "shares_chg_ratio", "turnover_rate"], units: { fund_shares: "份", nav: "元", etf_size: "元", etf_size_yi: "亿元", price: "元", discount_rate: "%", shares_chg: "份", shares_chg_ratio: "%", turnover_rate: "%" }, rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "etfProfile") {
+      const rows = [{ code: "sh510300", name: "300ETF（样例）", full_name: "华泰柏瑞沪深300ETF（样例）", fund_type: "ETF", invest_type: "指数型", manager: "柳军", management_company: "华泰柏瑞基金管理有限公司", trustee_institution: "中国工商银行股份有限公司", establish_date: "2012-05-04", establish_size: "329.69亿份", management_fee: 0.15, custody_fee: 0.05, max_subscription_fee: 1, max_purchase_fee: 0.5, max_redemption_fee: 0.5, benchmark: "沪深300指数" }];
+      return { source: this.name, data: { code: "sh510300", count: 1, fields: ["code", "name", "full_name", "fund_type", "invest_type", "manager", "management_company", "trustee_institution", "establish_date", "establish_size", "management_fee", "custody_fee", "max_subscription_fee", "max_purchase_fee", "max_redemption_fee", "benchmark"], units: { management_fee: "%", custody_fee: "%", max_subscription_fee: "%", max_purchase_fee: "%", max_redemption_fee: "%" }, rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "etfHoldingsSummary") {
+      const rows = [{ code: "sh510300", holdings_count: 300, top10_ratio: 21.7196, top20_ratio: 32.5906, total_weight: 100 }];
+      return { source: this.name, data: { code: "sh510300", count: 1, fields: ["code", "holdings_count", "top10_ratio", "top20_ratio", "total_weight"], units: { holdings_count: "条", top10_ratio: "%", top20_ratio: "%", total_weight: "%" }, rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "financeRatios") {
+      const rows = [
+        { code: "sh600519", report_date: "2026-09-30", paid_in_capital: 1250081601, parent_holder_equity: 271204740541.63, total_assets: 318304891882.72, parent_net_profit: 64467425981.95, parent_net_profit_ttm: 82160746371.45, deduct_net_profit: 64324824599.18, eps: 51.570574, eps_ttm: 65.724307, roe_ttm: 30.294731, roe_q: 7.356267, roe_cut: 23.718179, roe_cut_q: 7.323108, roa_ttm: 26.744378, main_income_ps: 104.769754, operating_revenue_ps_ttm: 137.075162, operating_cashflow_ps_ttm: 85.901898, cashflow_ps_ttm: 29.189008, ebit: 88647472603.24, roe_yoy_q: -1.6283, nppcc_grow_rate_3y: 6.83, or_com_grow_rate_3y: 8.2436, interest_bear_debt: 17534425628.66, debt_ratio_cut_ad_recp: 11.320835, oper_cash_in_to_due_debt_q: 20307.8225, net_oper_cycle: 1145.9037 },
+        { code: "sh600519", report_date: "2026-06-30", paid_in_capital: 1250081601, parent_holder_equity: 251254075000, total_assets: 309050784569.31, parent_net_profit: 44467300000, parent_net_profit_ttm: 80000000000, deduct_net_profit: 44358000000, eps: 35.57, eps_ttm: 63.99, roe_ttm: 31.84, roe_q: 7.2, roe_cut: 23.5, roe_cut_q: 7.1, roa_ttm: 25.8, main_income_ps: 72.56, operating_revenue_ps_ttm: 130.5, operating_cashflow_ps_ttm: 80.2, cashflow_ps_ttm: 30.1, ebit: 62000000000, roe_yoy_q: -7.4, nppcc_grow_rate_3y: 6.5, or_com_grow_rate_3y: 8.0, interest_bear_debt: 16500000000, debt_ratio_cut_ad_recp: 12.5, oper_cash_in_to_due_debt_q: 15000, net_oper_cycle: 1100 },
+      ];
+      return {
+        source: this.name,
+        data: {
+          count: rows.length,
+          fields: ["code", "report_date", "paid_in_capital", "parent_holder_equity", "total_assets", "parent_net_profit", "parent_net_profit_ttm", "deduct_net_profit", "eps", "eps_ttm", "roe_ttm", "roe_q", "roe_cut", "roe_cut_q", "roa_ttm", "main_income_ps", "operating_revenue_ps_ttm", "operating_cashflow_ps_ttm", "cashflow_ps_ttm", "ebit", "roe_yoy_q", "nppcc_grow_rate_3y", "or_com_grow_rate_3y", "interest_bear_debt", "debt_ratio_cut_ad_recp", "oper_cash_in_to_due_debt_q", "net_oper_cycle"],
+          units: { paid_in_capital: "股", parent_holder_equity: "元", total_assets: "元", parent_net_profit: "元", parent_net_profit_ttm: "元", deduct_net_profit: "元", eps: "元", eps_ttm: "元", roe_ttm: "%", roe_q: "%", roe_cut: "%", roe_cut_q: "%", roa_ttm: "%", main_income_ps: "元", operating_revenue_ps_ttm: "元", operating_cashflow_ps_ttm: "元", cashflow_ps_ttm: "元", ebit: "元", roe_yoy_q: "%", nppcc_grow_rate_3y: "%", or_com_grow_rate_3y: "%", interest_bear_debt: "元", debt_ratio_cut_ad_recp: "%", oper_cash_in_to_due_debt_q: "%", net_oper_cycle: "天" },
+          rows,
+        },
+        meta: { data_status: "sample", disclaimer: DISCLAIMER },
+      };
+    }
+    if (capability === "institutionRatingSummary") {
+      const rows = [
+        { code: "sh600519", name: "贵州茅台（样例）", rating: "买入", industry: "白酒", rating_buy_cnt: 30, rating_inc_cnt: 5, rating_hold_cnt: 1, rating_dec_cnt: 0, rating_sell_cnt: 0, rating_cnt: 36, forecast_institution_count: 34, avg_target_price: 1700, max_target_price: 1900, min_target_price: 1500, avg_target_upside: 12.5 },
+        { code: "sz000001", name: "平安银行（样例）", rating: "增持", industry: "银行", rating_buy_cnt: 2, rating_inc_cnt: 3, rating_hold_cnt: 4, rating_dec_cnt: 1, rating_sell_cnt: 0, rating_cnt: 10, forecast_institution_count: 9, avg_target_price: 13.5, max_target_price: 15, min_target_price: 12, avg_target_upside: 10.2 },
+      ];
+      return {
+        source: this.name,
+        data: {
+          count: rows.length,
+          fields: ["code", "name", "rating", "industry", "rating_buy_cnt", "rating_inc_cnt", "rating_hold_cnt", "rating_dec_cnt", "rating_sell_cnt", "rating_cnt", "forecast_institution_count", "avg_target_price", "max_target_price", "min_target_price", "avg_target_upside"],
+          units: { rating_buy_cnt: "家", rating_inc_cnt: "家", rating_hold_cnt: "家", rating_dec_cnt: "家", rating_sell_cnt: "家", rating_cnt: "家", forecast_institution_count: "家", avg_target_price: "元", max_target_price: "元", min_target_price: "元", avg_target_upside: "%" },
+          rows,
+        },
+        meta: { data_status: "sample", disclaimer: DISCLAIMER },
+      };
+    }
     if (capability === "profitForecast") {
       const rows = [
         { code: "sh600519", year: "2026", analyst_count: 44, min_eps: 64.62, avg_eps: 66.89, max_eps: 70.79, industry_avg_eps: 7.51 },
@@ -2818,6 +2906,55 @@ class SyntheticProvider extends DataProvider {
         },
         meta: { data_status: "sample", disclaimer: DISCLAIMER },
       };
+    }
+    if (capability === "fxSpot") {
+      const rows = [
+        { pair: "cnh", name: "美元/离岸人民币 USD/CNH（样例）", time: "23:59:59", price: 7.1234, prev: 7.12, chg: 0.0034, pct: 0.0478 },
+        { pair: "cny", name: "美元/在岸人民币 USD/CNY（样例）", time: "23:59:59", price: 7.115, prev: 7.112, chg: 0.003, pct: 0.0422 },
+      ];
+      return { source: this.name, data: { count: rows.length, fields: ["pair", "name", "time", "price", "prev", "chg", "pct"], units: { pct: "%" }, rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "futuresKline") {
+      const rows = [{ code: params?.code || "hf_CL", date: "2026-12-18", open: 81, high: 83, low: 79, close: 82, volume: 152 }];
+      return { source: this.name, data: { count: 1, fields: Object.keys(rows[0]), rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "futuresSpot") {
+      const rows = [
+        { code: "hf_CL", name: "NYMEX原油（样例）", price: 81.103, prev_settle: 80.91, open: 80.65, high: 81.53, low: 79.85, bid: 81.04, ask: 81.06, chg: 0.193, pct_chg: 0.2385, hold: 0, time: "05:59:53", date: "2026-12-19" },
+        { code: "hf_GC", name: "COMEX黄金（样例）", price: 3672.319, prev_settle: 3734.6, open: 3717.5, high: 3731.8, low: 3644.2, bid: 3675.2, ask: 3675.6, chg: -62.281, pct_chg: -1.6677, hold: 0, time: "05:59:56", date: "2026-12-19" },
+      ];
+      return { source: this.name, data: { count: rows.length, fields: ["code", "name", "price", "prev_settle", "open", "high", "low", "bid", "ask", "chg", "pct_chg", "hold", "time", "date", "volume", "exchange"], units: { pct_chg: "%", volume: "手" }, rows: rows.map(r=>({...r,volume:null,exchange:null})) }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "usKline") {
+      const symbol = String(p.symbol || "AAPL").trim().toUpperCase();
+      if (!/^[A-Z][A-Z0-9.\-]{0,11}$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "symbol 须为美股代码（如 AAPL）");
+      const count = clampInt(p.count, 1, 1000, 5);
+      const rows = sampleRows("us" + symbol).slice(-count).map((r) => ({ symbol, date: r.date, open: r.open, high: r.high, low: r.low, close: r.close, volume: r.volume }));
+      return { source: this.name, data: { symbol, count: rows.length, fields: ["symbol", "date", "open", "high", "low", "close", "volume"], rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "fundFlowMinute") {
+      const code = normalizeCode(p.code || "sh600519");
+      const rows = [
+        { time: "2026-12-23 09:31", main_net: 1200000, small_net: -200000, medium_net: -1000000, large_net: 900000, super_large_net: 300000 },
+        { time: "2026-12-23 09:32", main_net: 2500000, small_net: -500000, medium_net: -2000000, large_net: 1400000, super_large_net: 1100000 },
+      ];
+      return { source: this.name, data: { code, date: "2026-12-23", count: rows.length, fields: ["time", "main_net", "small_net", "medium_net", "large_net", "super_large_net"], units: { main_net: "元", small_net: "元", medium_net: "元", large_net: "元", super_large_net: "元" }, rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "usSpot") {
+      const rows = [
+        { code: "usAAPL", name: "苹果（样例）", price: 341.5, change_pct: -0.01, change: -0.04, prev_close: 341.54, open: 342.47, high: 342.96, low: 340.38, volume: 3090562, market_cap: 49627.4015, time: "2026-12-23 23:17:17" },
+        { code: "usNVDA", name: "英伟达（样例）", price: 135.9, change_pct: 0.72, change: 0.97, prev_close: 134.93, open: 133.905, high: 136.58, low: 133.6065, volume: 45389296, market_cap: 32616, time: "2026-12-23 23:17:17" },
+      ];
+      const wanted = String(p.codes || "usAAPL,usNVDA").split(",").map((s) => s.trim()).filter(Boolean);
+      const out = rows.filter((r) => wanted.includes(r.code));
+      return { source: this.name, data: { count: out.length || rows.length, fields: ["code", "name", "price", "change_pct", "change", "prev_close", "open", "high", "low", "volume", "market_cap", "time"], units: { change_pct: "%", market_cap: "亿美元" }, rows: out.length ? out : rows, missing: [] }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "fundFlowBatch") {
+      const rows = [
+        { code: "sh600519", name: "贵州茅台（样例）", main_net: 263015744, main_pct: 5.64, super_large_net: -2191728, flow_source: "eastmoney" },
+        { code: "sz000001", name: "平安银行（样例）", main_net: -33281264, main_pct: -1.8, super_large_net: -57822768, flow_source: "eastmoney" },
+      ];
+      return { source: this.name, data: { count: rows.length, fields: ["code", "name", "main_net", "main_pct", "super_large_net", "flow_source"], units: { main_net: "元", main_pct: "%", super_large_net: "元" }, rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
     }
     throw new ProviderError("CAPABILITY_NOT_SUPPORTED", `synthetic provider 不支持能力：${capability}`);
   }

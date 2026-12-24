@@ -40,16 +40,17 @@ test("akshare_dividend_cninfo metadata and mapping (report period parsing, nulls
   assert.equal(res.meta.data_status, "open-licensed");
   assert.equal(res.data.degraded, true);
   assert.equal(res.data.count, 2);
-  assert.equal(res.data.fields.length, 20);
+  assert.equal(res.data.fields.length, 23);
   assert.deepEqual(res.data.rows.map((r) => r.report_period), ["2025-12-31", "2025-09-30"]);
   assert.deepEqual(res.data.rows[0], {
     report_period: "2025-12-31", earnings_disclosure_date: null, bonus_total_ratio: null,
     bonus_share_ratio: null, transfer_share_ratio: null, cash_dividend_ratio: 280.2423,
-    total_cash_dividend: null,
+    total_cash_dividend: null, dividend_ttm: null,
     cash_dividend_desc: "10派280.2423元(含税)", dividend_yield: null, eps: null, bvps: null,
     capital_reserve_per_share: null, undistributed_profit_per_share: null, net_profit_yoy: null,
     total_shares: null, plan_notice_date: null, record_date: "2026-06-25",
-    ex_dividend_date: "2026-06-26", progress: null, latest_notice_date: "2026-06-22",
+    ex_dividend_date: "2026-06-26", payment_date: "2026-06-26", shares_arrival_date: null,
+    progress: null, latest_notice_date: "2026-06-22",
   });
   assert.equal(res.data.rows[1].bonus_share_ratio, null, "nan -> null");
   assert.equal(calls.length, 1);

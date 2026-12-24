@@ -46,7 +46,7 @@ npm run mcp
 
 #### `list_capabilities`
 
-返回数据目录（与 HTTP `GET /api/v1/catalog` 同结构）：79 个能力的字段/单位/主键/默认参数/归档计数、记录结构 v2、当前 provider 与授权信息、免责声明。无参数。
+与 HTTP `GET /api/v1/catalog` 同结构。可选 `category` 和 `view`，默认返回完整目录。传入 `{"category":"market","view":"summary"}` 获取行情简表和候选源。详见[多源部署](multi-source-deployment.md)。
 
 #### `query_archive`
 
@@ -77,6 +77,17 @@ npm run mcp
 | `count` | integer | kline 条数（1–100） |
 | `category` | string | hot：`stock` / `article` / `sector` |
 | `date` | string | lhb 日期 |
+
+#### `fetch_realtime_data`（实时查询）
+
+调用实时网关（`src/realtime_gateway.js`）查询开放许可上游的最新快照；只读、不写归档、**不使用 synthetic 样例**。可用能力以 `config/realtime_policy.json` 与本实例来源的交集为准。
+
+| 参数 | 类型 | 说明 |
+|---|---|---|
+| `capability` | string（必填） | 实时能力 id（枚举来自 `config/realtime_policy.json`） |
+| `params` | object（可选） | 能力参数对象（字符串/数字/布尔标量），如 `{"code":"sh600519","limit":50}`、`{"period":"5"}`；省略时使用实时策略默认参数 |
+
+并发策略与 HTTP `GET /api/v1/realtime/{capability}` 完全一致（同一 `RealtimeGateway`）：短 TTL 内存缓存、同 `(capability, params)` 在途合并（`meta.cache="coalesced"`）、上游并发信号量/有界队列（满/超时返回 `REALTIME_BUSY`）、上游失败时在 `stale_ms` 内返回最近一次成功快照（`meta.cache="stale"`、`meta.stale=true`、`meta.upstream_error`）。成功响应 `structuredContent` 含 `ok=true, mode="realtime", capability, params, source, provider, data, meta`；错误转为 `isError=true` 的 tool error（`structuredContent.error.code` 如 `REALTIME_NOT_SUPPORTED`、`REALTIME_UPSTREAM_FAILED`、`REALTIME_BUSY`、`INVALID_PARAM`）。该工具注解 `openWorldHint=true`（会访问开放许可上游），其余工具仍为 `openWorldHint=false`。HTTP 导出下载不通过 MCP 提供（大文本请用 `GET /api/v1/archive/export`）。
 
 #### `get_archive_status`
 
@@ -150,7 +161,7 @@ npm run mcp
 - **无状态**：不返回/校验 `Mcp-Session-Id`；每个 POST 独立处理；`initialize` 可重复调用。
 - 请求体上限 1 MiB。
 - 需先启动 `node api/server.js`；仅回环地址。
-- 启用 Bearer token 时，`/mcp` 同样要求 `Authorization: Bearer <token>`（health、openapi.json 不需要）。
+- 8787 默认启用统一 API Key 强制校验（仅 `--no-require-key` / `ACADEMIC_DATA_REQUIRE_KEY=0` 可关闭，供本地开发）或配置静态 token 时，`POST /mcp` 同样需要 `X-API-Key: <key>` 或 `Authorization: Bearer <key|token>`（`/api/v1/health`、`/api/v1/openapi.json` 不需要）；key 与 8766 后台共用 `logs/api_keys.json`。stdio 模式由 MCP 客户端本地拉起，不做 HTTP 鉴权。
 - 会校验 `Origin`：非回环来源返回 403（防 DNS rebinding）。
 - 客户端应发送 `Accept: application/json, text/event-stream`；服务端固定以 `application/json` 响应。
 
@@ -181,5 +192,6 @@ HTTP MCP 客户端配置示意（字段名因客户端而异）：
 
 - 工具全部只读；没有写入、聚合、修复、删除工具。
 - `fetch_provider_data` 当前使用合成样例 provider，不访问外部网络；AKShare 数据经聚合写入归档后由归档查询工具读取。
+- `fetch_realtime_data` 通过开放许可上游读取实时/最新快照（不写归档、不使用 synthetic、不访问未授权源），受 `config/realtime_policy.json` 的 TTL/并发/排队/stale 策略约束；上游失败/限流不重试绕过。历史归档查询 `query_archive` 仍走本地只读视图缓存。
 - MCP HTTP 传输为无状态 JSON 响应模式，不实现服务端推送/SSE 流、会话恢复或采样等可选能力。
 - 工具返回的数据语义、字段与 HTTP API 一致；字段定义见 [`capabilities.md`](capabilities.md)，数据架构见 [`../data-architecture.md`](../data-architecture.md)。

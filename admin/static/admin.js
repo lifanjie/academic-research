@@ -38,7 +38,7 @@
   var AUTHORIZATION_LABELS = { "open-licensed": "开放许可", "synthetic": "合成样例" };
   var DATA_STATUS_LABELS = { "open-licensed": "开放许可", "licensed": "开放许可", "sample": "合成样例", "synthetic": "合成样例" };
   var TRANSFORM_LABELS = { as_is: "原样", monthly_average: "月均值", month_end: "月末值", reciprocal: "取倒数", none: "原样" };
-  var ACTION_LABELS = { aggregate: "聚合", login: "登录", logout: "登出", healthcheck: "健康巡检" };
+  var ACTION_LABELS = { aggregate: "聚合", login: "登录", logout: "登出", healthcheck: "健康巡检", apikey_create: "生成密钥", apikey_revoke: "撤销密钥", user_create: "新建用户", user_revoke: "撤销用户" };
   var KIND_LABELS = { aggregation: "聚合", admin: "管理端", api_call: "调用" };
   var COUNT_KEY_LABELS = { "synthetic": "合成样例", "synthetic_b": "合成样例B", "open-licensed": "开放许可", "licensed": "开放许可", "sample": "合成样例", "v2": "结构 v2", "legacy": "历史结构" };
   function authLabel(v) { return v ? (AUTHORIZATION_LABELS[v] || String(v)) : "-"; }
@@ -199,7 +199,7 @@
     else if (name === "catalog") fetchCatalog(true).catch(toastError);
     else if (name === "archive") fetchCatalog(false).then(loadArchive).catch(toastError);
     else if (name === "quality") fetchCatalog(false).then(loadQuality).catch(toastError);
-    else if (name === "docs") loadDocumentation(false);
+    else if (name === "docs") { loadDocumentation(false); loadKeys(); }
     else if (name === "sources") fetchCatalog(false).then(loadSources).catch(toastError);
     else if (name === "logs") loadLogs();
   }
@@ -386,12 +386,16 @@
 
   function loadArchive() {
     var params = new URLSearchParams();
+    params.set("latest", "false");
     params.set("limit", String(archiveState.limit));
     params.set("offset", String(archiveState.offset));
     if (archiveState.capability) params.set("capability", archiveState.capability);
     if (archiveState.source) params.set("source", archiveState.source);
     if (archiveState.status) params.set("data_status", archiveState.status);
     if (archiveState.q) params.set("q", archiveState.q);
+    var exportParams = new URLSearchParams(params.toString());
+    exportParams.set("format", "jsonl");
+    $("archive-download").setAttribute("href", "/api/archive/export?" + exportParams.toString());
     api("/api/archive?" + params.toString()).then(function (data) {
       var facets = data.facets || { sources: {}, data_statuses: {} };
       fillOptions($("archive-source"),
@@ -1105,6 +1109,155 @@
     btn.addEventListener("click", function () { setDocTab(btn.dataset.docTab); });
   });
   $("refresh-docs").addEventListener("click", function () { docsCache = null; loadDocumentation(true); });
+
+  // ---------------- 统一 API Key 与多用户管理（8766 只读接口 + 8787 数据 API） ----------------
+
+  var keyUsers = [];
+
+  function loadKeys() {
+    return Promise.all([api("/api/keys"), api("/api/users")]).then(function (res) {
+      renderUsers(res[1].items || []);
+      renderKeys(res[0].items || []);
+      return res;
+    }).catch(function (err) { toastError(err); });
+  }
+
+  function renderUsers(users) {
+    keyUsers = users || [];
+    var tbody = $("users-body");
+    tbody.replaceChildren();
+    if (!keyUsers.length) {
+      tbody.appendChild(h("tr", null, h("td", { colspan: "8", text: "尚未创建用户" })));
+    } else {
+      keyUsers.forEach(function (u) {
+        var revoked = Boolean(u.revoked_at);
+        var action = revoked
+          ? h("span", { class: "muted", text: "-" })
+          : h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "撤销用户" });
+        if (!revoked) action.addEventListener("click", function () { revokeUser(u.id, u.name, action); });
+        tbody.appendChild(h("tr", null,
+          h("td", { text: u.name || "-" }),
+          h("td", { text: u.note || "-" }),
+          h("td", { text: u.created_at || "-" }),
+          h("td", { text: String(u.active_key_count || 0) + " / " + String(u.key_count || 0) }),
+          h("td", { text: String(u.use_count || 0) }),
+          h("td", { text: u.last_used_at || "从未" }),
+          h("td", null, badge(revoked ? "已撤销" : "有效", revoked ? "warn" : "ok")),
+          h("td", null, action)
+        ));
+      });
+    }
+    var sel = $("key-user");
+    var current = sel.value;
+    sel.replaceChildren();
+    keyUsers.filter(function (u) { return !u.revoked_at; }).forEach(function (u) {
+      sel.appendChild(h("option", { value: u.id, text: u.name + "（有效 key " + (u.active_key_count || 0) + " 把）" }));
+    });
+    if (current && Array.prototype.some.call(sel.options, function (o) { return o.value === current; })) sel.value = current;
+    var activeUsers = keyUsers.filter(function (u) { return !u.revoked_at; }).length;
+    var totalActiveKeys = keyUsers.reduce(function (a, u) { return a + (u.active_key_count || 0); }, 0);
+    $("users-summary").textContent = "共 " + keyUsers.length + " 个用户（有效 " + activeUsers + " 个），有效 key " + totalActiveKeys + " 把。每个用户可分配多把 key；撤销用户会同时撤销其名下全部有效 key（不可恢复）。";
+  }
+
+  function renderKeys(items) {
+    var tbody = $("keys-body");
+    tbody.replaceChildren();
+    if (!items.length) {
+      tbody.appendChild(h("tr", null, h("td", { colspan: "8", text: "尚未生成访问密钥" })));
+    } else {
+      items.forEach(function (k) {
+        var revoked = Boolean(k.revoked_at);
+        var action = revoked
+          ? h("span", { class: "muted", text: "-" })
+          : h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "撤销" });
+        if (!revoked) action.addEventListener("click", function () { revokeKey(k.id, k.label, action); });
+        tbody.appendChild(h("tr", null,
+          h("td", { text: k.user_name || "默认用户" }),
+          h("td", { text: k.label || "-" }),
+          h("td", null, h("code", { text: (k.prefix || "-") + "…" })),
+          h("td", { text: k.created_at || "-" }),
+          h("td", { text: k.last_used_at || "从未" }),
+          h("td", { text: String(k.use_count || 0) }),
+          h("td", null, badge(revoked ? "已撤销" : "有效", revoked ? "warn" : "ok")),
+          h("td", null, action)
+        ));
+      });
+    }
+    var active = items.filter(function (k) { return !k.revoked_at; }).length;
+    $("keys-summary").textContent = "共 " + items.length + " 个密钥（有效 " + active + " 个）。服务端仅保存哈希；明文只在生成时显示一次。";
+  }
+
+  function createUser() {
+    var name = $("user-name").value.trim();
+    var note = $("user-note").value.trim();
+    if (!name) { toast("请填写用户名称", true); return; }
+    var btn = $("create-user");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    $("user-status").textContent = "创建中…";
+    api("/api/users", { method: "POST", body: { name: name, note: note } }).then(function (data) {
+      $("user-name").value = "";
+      $("user-note").value = "";
+      $("user-status").textContent = "已创建用户：" + data.user.name;
+      toast("已创建用户：" + data.user.name);
+      return loadKeys();
+    }).catch(function (err) {
+      $("user-status").textContent = "";
+      toastError(err);
+    }).then(function () { btn.disabled = false; });
+  }
+
+  function revokeUser(id, name, btn) {
+    if (btn) btn.disabled = true;
+    api("/api/users/revoke", { method: "POST", body: { id: id } }).then(function (data) {
+      toast("已撤销用户：" + (name || id) + "（同时撤销 " + (data.revoked_keys || 0) + " 把 key）");
+      return loadKeys();
+    }).catch(function (err) {
+      if (btn) btn.disabled = false;
+      toastError(err);
+    });
+  }
+
+  function generateKey() {
+    var label = $("key-label").value.trim();
+    var userId = $("key-user").value;
+    if (!userId) { toast("请先创建并选择一个有效用户", true); return; }
+    var btn = $("generate-key");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    $("key-status").textContent = "生成中…";
+    api("/api/keys", { method: "POST", body: { label: label, user_id: userId } }).then(function (data) {
+      $("key-label").value = "";
+      $("key-status").textContent = "已生成，请立即复制保存";
+      var box = $("key-new");
+      box.hidden = false;
+      box.replaceChildren(
+        h("strong", { text: "新 API Key（归属用户：" + (data.item.user_name || "-") + "；仅显示这一次）：" }),
+        h("pre", { class: "doc-raw", text: data.key }),
+        h("div", { class: "muted", text: "外部服务调用 8787 数据 API（/api/v1/* 与 POST /mcp；8787 默认要求 key）或 8766 只读接口时，在请求头携带：X-API-Key: <key> 或 Authorization: Bearer <key>" })
+      );
+      return loadKeys();
+    }).catch(function (err) {
+      $("key-status").textContent = "";
+      toastError(err);
+    }).then(function () { btn.disabled = false; });
+  }
+
+  function revokeKey(id, label, btn) {
+    if (btn) btn.disabled = true;
+    api("/api/keys/revoke", { method: "POST", body: { id: id } }).then(function () {
+      toast("已撤销：" + (label || id));
+      return loadKeys();
+    }).catch(function (err) {
+      if (btn) btn.disabled = false;
+      toastError(err);
+    });
+  }
+
+  $("create-user").addEventListener("click", createUser);
+  $("user-note").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); createUser(); } });
+  $("generate-key").addEventListener("click", generateKey);
+  $("key-label").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); generateKey(); } });
 
   // ---------------- 启动 ----------------
 

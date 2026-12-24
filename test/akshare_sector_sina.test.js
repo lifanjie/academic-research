@@ -59,7 +59,7 @@ test("akshare_sector_sina rejects unsupported capability and maps bridge failure
 
 test("sector is failover-only in policy (no crosscheck); SourceRouter switches from akshare (THS) to akshare_sector_sina", async () => {
   const policy = loadSourcePolicy(path.resolve(__dirname, ".."));
-  assert.deepEqual(policy.order.sector, ["akshare", "akshare_sector_sina", "adata", "qstock"]);
+  assert.deepEqual(policy.order.sector, ["akshare", "akshare_sector_sina"]);
   assert.equal(policy.crosscheck.sector, undefined, "different sector taxonomy (THS vs Sina); no crosscheck policy");
   const failingThs = new AKShareProvider({ bridge: async () => ({ ok: false, error: { code: "AKSHARE_CALL_FAILED", message: "upstream timeout" } }), now: NOW });
   const sina = new AKShareSectorSinaProvider({ bridge: async () => ({ ok: true, rows: ROWS }), now: NOW });

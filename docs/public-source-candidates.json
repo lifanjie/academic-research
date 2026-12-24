@@ -132,16 +132,29 @@
       "repo_url": "https://github.com/mootdx/mootdx",
       "pypi_url": "https://pypi.org/project/mootdx/",
       "last_activity": "GitHub pushed_at 2024-07-16；stars 2472",
-      "capabilities_candidate_mapping": [
-        "kline",
-        "quote",
-        "finance"
-      ],
-      "access": "通达信行情/财务文件读取（非官方协议）；README 声明只作学习交流、不得用于任何商业目的",
-      "data_terms_status": "unverified_needs_confirmation",
-      "data_terms_notes": "通达信服务器数据条款不明；第三方/非官方协议访问稳定性与许可均需确认。",
-      "backup_fit": "low_candidate",
-      "notes": "可作为 K 线（日/分钟）备用通道评估，但维护停滞（2024-07 最后 push）、依赖第三方服务器，风险高。"
+   "capabilities_candidate_mapping": [
+    "finance"
+   ],
+   "capabilities_withdrawn_20261221": [
+    "kline",
+    "quote"
+   ],
+   "access": "通达信行情/财务文件读取（非官方协议）；README 声明只作学习交流、不得用于任何商业目的",
+   "data_terms_status": "unverified_needs_confirmation",
+   "data_terms_notes": "通达信服务器数据条款不明；第三方/非官方协议访问稳定性与许可均需确认。",
+   "backup_fit": "rejected_for_kline_quote",
+   "notes": "可作为 K 线（日/分钟）备用通道评估，但维护停滞（2024-07 最后 push）、依赖第三方服务器，风险高。",
+   "capability_withdrawal_20261221": {
+    "verified_at": "2026-12-21",
+    "fact": "公开通达信服务器的 K 线 / 五档盘口 / 逐笔成交命令自 2026-09 起失效，返回 0 行；财务、除权除息仍正常，F10 仅剩「最新提示」一类。",
+    "evidence": [
+     "simonlin1212/a-stock-data README（Apache-2.0，12630★，push 2026-12-18）FAQ：2026-09-20 逐台实测内置 10 台服务器，TCP 均可连上，但 K 线、五档盘口、逐笔成交均返回 0 行；明确「这是服务器端的变化，换 mootdx 版本解决不了」",
+     "chstockdata 0.4.4 PyPI 描述（上传 2026-10-26）同样将 mootdx 列为可选 extras，且其 K 线主源改走 HTTP/腾讯链路"
+    ],
+    "consequence": "不得将 mootdx 选为 kline / quote 的备份源；其 capabilities_candidate_mapping 已收敛为仅 finance（财务快照）。",
+    "alternatives_for_kline": "腾讯 K 线（前后复权、1~60 分钟）、通达信官网盘后包（某交易日沪深北全市场日线，含成交额）、同花顺行情站（带成交额，含北交所/指数/ETF/可转债）——均需另行核对许可。",
+    "project_action": "仅修正登记事实，未启用该源；config/data_sources.json 未改动。"
+   }
     },
     {
       "id": "pytdx",
@@ -178,7 +191,23 @@
       "data_terms_status": "pending_confirmation",
       "data_terms_notes": "底层为新浪/腾讯等公开行情接口；数据许可待确认。",
       "backup_fit": "medium_candidate_for_realtime_quote_only",
-      "notes": "只覆盖实时快照类 quote，不能替代历史 K 线/财务；可做 quote 的轻量第二通道。"
+      "capabilities_withdrawn_20261221": [
+        "minute"
+      ],
+      "notes": "只覆盖实时快照类 quote，不能替代历史 K 线/财务；可做 quote 的轻量第二通道。",
+      "capability_withdrawal_20261221": {
+        "verified_at": "2026-12-21",
+        "fact": "包内 timekline（腾讯 data.gtimg.cn/flashdata/hushen/minute/ 分时端点）已停更，返回数据冻结在 2021-10-08；不可作为 minute 备份源。",
+        "evidence": [
+          "本机实测（easyquotation 0.7.7，2026-12-21）：use('timekline').stocks() 对 4 只不同市场/板块股票返回的 date 全部为 20211008——sh600519 rows=205（末根 bar 14:23）、sz000001 rows=208（14:26）、sh601398 rows=206（14:24）、sz300750 rows=208（14:26）；末根 bar 均停在 14:2x、未到 15:00 收盘，说明是历史静态文件而非实时端点",
+          "直接只读请求端点 http://data.gtimg.cn/flashdata/hushen/minute/sh600519.js?maxage=110 返回 302 Found（stgw）",
+          "字段不满足 minute 契约：timekline 仅返回 time/price/volume 三列，无 amount；且第三列数值单调递增（如 2098→2644→3174），疑为累计成交量而非 per-bar 成交量，与契约「volume（股）」的 per-bar 语义不符",
+          "许可未覆盖：licenses/easyquotation/LICENSE.md 第 5–7 行仅记录 aShareSpot 快照、orderbook 五档、snapshot 字段的确认范围，从未授权 timekline"
+        ],
+        "consequence": "不得将 easyquotation 选为 minute 的备份源。minute 的第二源已改用 baostock（failover-only，order.minute=[\"akshare\",\"baostock\"]，不配 crosscheck）。",
+        "alternatives_for_minute": "baostock query_history_k_data_plus frequency=5/15/30/60（已接入；不支持 1 分钟与北交所，与主通道新浪分钟线实测逐 bar 差异超出默认容差，故仅 failover、不做交叉校验）。",
+        "project_action": "仅补充失效事实登记，未改动该源在 config/data_sources.json 中的启用状态（其 aShareSpot 能力不受影响）。"
+      }
     },
     {
       "id": "ashare",

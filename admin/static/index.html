@@ -121,7 +121,9 @@
           </label>
           <button class="btn btn-primary btn-sm" type="button" id="filter-archive">筛选</button>
           <button class="btn btn-ghost btn-sm" type="button" id="reset-archive">重置</button>
+          <a class="btn btn-ghost btn-sm" id="archive-download" href="/api/archive/export?format=jsonl&amp;latest=false" download>下载当前筛选（JSONL）</a>
         </div>
+        <p class="notice">下载按钮导出当前筛选条件下的全部匹配记录（不受分页限制，默认最多 200000 行；JSONL 每行一条归档记录）。外部服务也可用 API Key 调用 <code>GET /api/archive/export?capability=...&amp;format=jsonl|csv</code> 保存到本地。</p>
         <div class="table-wrap">
           <table>
           <thead><tr><th>归档时间</th><th>能力</th><th>主键</th><th>来源</th><th>授权</th><th>批次</th><th>数据状态</th><th>值（原始 JSON）</th></tr></thead>
@@ -204,6 +206,48 @@
           <h2>MCP 原始文档（mcp.md）</h2>
           <pre id="docs-mcp-raw" class="doc-raw">加载中…</pre>
         </div>
+
+        <h2>统一 API Key（多用户 · 8766 只读接口 + 8787 数据 API）</h2>
+        <p class="notice">同一把 API Key 同时用于：① 8766 后台只读数据接口（<code>/api/archive</code>、<code>/api/archive/export</code>、<code>/api/catalog</code>、<code>/api/documentation</code>、<code>/api/docs/{name}</code>、<code>/api/healthcheck</code>）；② 8787 数据 API 的 REST（<code>/api/v1/*</code>）与 MCP Streamable HTTP（<code>POST /mcp</code>）——8787 启动时默认要求提供有效 key（<code>/api/v1/health</code>、<code>/api/v1/openapi.json</code> 公开；仅 <code>--no-require-key</code> 可关闭，供本地开发）。请求头二选一：<code>X-API-Key: &lt;key&gt;</code> 或 <code>Authorization: Bearer &lt;key&gt;</code>。聚合、巡检、密钥管理等管理/写入接口仍只允许管理员会话 + CSRF，不接受 API Key（API Key 在 8766 仅可访问只读数据面，8787 本身为只读数据 API）。明文 key 只在生成时显示一次，服务端仅保存 SHA-256 哈希；撤销后 8766 与 8787 均立即失效。</p>
+        <p class="notice">多用户分配：先新建「用户」（调用方/团队主体），再为该用户生成任意多把 API Key（每把可单独备注与撤销）；撤销用户会同时撤销其名下全部有效 key。旧版未归属的 key 自动归入「默认用户」。</p>
+        <h3>用户（调用方）</h3>
+        <div class="toolbar">
+          <label>用户名称
+            <input id="user-name" type="text" maxlength="40" placeholder="例如：研究平台 A / 张三">
+          </label>
+          <label>备注（可选）
+            <input id="user-note" type="text" maxlength="120" placeholder="团队、用途等">
+          </label>
+          <button class="btn btn-primary btn-sm" type="button" id="create-user">新建用户</button>
+          <span id="user-status" class="muted"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>用户</th><th>备注</th><th>创建时间</th><th>密钥（有效/总数）</th><th>调用次数</th><th>最近使用</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="users-body"></tbody>
+          </table>
+        </div>
+        <p class="notice" id="users-summary"></p>
+
+        <h3>为指定用户生成 API Key</h3>
+        <div class="toolbar">
+          <label>归属用户
+            <select id="key-user"></select>
+          </label>
+          <label>密钥用途备注
+            <input id="key-label" type="text" maxlength="60" placeholder="例如：研究平台数据同步">
+          </label>
+          <button class="btn btn-primary btn-sm" type="button" id="generate-key">生成 API Key</button>
+          <span id="key-status" class="muted"></span>
+        </div>
+        <div id="key-new" class="alert ok" hidden></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>用户</th><th>备注</th><th>前缀</th><th>创建时间</th><th>最近使用</th><th>调用次数</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="keys-body"></tbody>
+          </table>
+        </div>
+        <p class="notice" id="keys-summary"></p>
 
         <h2>更多文档</h2>
         <div id="docs-files" class="toolbar"></div>

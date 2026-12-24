@@ -142,6 +142,63 @@ function dedupeLatest(rows) {
 }
 
 /**
+ * 归档只读视图缓存（数据 API / MCP / 后台共用）。
+ *
+ * 以 manifest.json 的 stat 指纹（mtimeNs:size:ino）作为失效依据：任何一次 LocalArchive.append
+ * 都会原子替换 manifest.json，指纹随之变化，下一次查询自动重建缓存。
+ * 缓存仅保存解析后的记录数组，查询时仍按请求参数过滤/去重/排序，不改变查询语义。
+ */
+const ARCHIVE_VIEW_CACHE_MAX = 16;
+const archiveViewCache = new Map();
+
+function manifestFingerprint(dir) {
+  const manifestPath = path.join(dir, "manifest.json");
+  try {
+    const st = fs.statSync(manifestPath, { bigint: true });
+    return { exists: true, stamp: `${st.mtimeNs}:${st.size}:${st.ino}` };
+  } catch (err) {
+    return { exists: false, stamp: "missing" };
+  }
+}
+
+function getArchiveView(dataDir) {
+  const dir = path.resolve(dataDir);
+  const fp = manifestFingerprint(dir);
+  const cached = archiveViewCache.get(dir);
+  if (cached && cached.stamp === fp.stamp) return cached;
+  let view;
+  if (fp.exists) {
+    const archive = new LocalArchive(dir, { readOnly: true });
+    view = { stamp: fp.stamp, exists: true, archive, manifest: archive.manifest, caps: new Map() };
+  } else {
+    view = {
+      stamp: fp.stamp, exists: false, archive: null,
+      manifest: { version: null, record_schema: null, created_at: null, updated_at: null, capabilities: {} },
+      caps: new Map(),
+    };
+  }
+  archiveViewCache.delete(dir);
+  archiveViewCache.set(dir, view);
+  while (archiveViewCache.size > ARCHIVE_VIEW_CACHE_MAX) {
+    archiveViewCache.delete(archiveViewCache.keys().next().value);
+  }
+  return view;
+}
+
+function readCachedCapability(view, capability) {
+  if (!view.archive) return [];
+  if (view.caps.has(capability)) return view.caps.get(capability);
+  const rows = view.archive.read(capability);
+  view.caps.set(capability, rows);
+  return rows;
+}
+
+/** 清空进程内归档只读缓存（测试/运维用；正常运行时由 manifest 指纹自动失效）。 */
+function clearArchiveCache() {
+  archiveViewCache.clear();
+}
+
+/**
  * 查询本地归档（只读）。
  * @param {string} dataDir
  * @param {{capability?: string, source?: string, data_status?: string, authorization?: string,
@@ -168,13 +225,18 @@ function queryArchive(dataDir, query) {
   const limit = toInteger(q.limit, 100, 1, 500, "limit");
   const offset = toInteger(q.offset, 0, 0, 1000000000, "offset");
 
-  const archive = new LocalArchive(dataDir, { readOnly: true });
-  const stats = archive.stats();
+  const view = getArchiveView(dataDir);
+  const stats = {
+    dir: path.resolve(dataDir),
+    exists: view.exists,
+    updated_at: view.manifest.updated_at || null,
+    capabilities: view.manifest.capabilities || {},
+  };
   const manifestCaps = Object.keys(stats.capabilities || {});
   const capsToRead = capability ? [capability] : Array.from(new Set([...CAPABILITY_IDS, ...manifestCaps]));
   const all = [];
   for (const c of capsToRead) {
-    for (const rec of archive.read(c)) all.push({ rec, seq: all.length });
+    for (const rec of readCachedCapability(view, c)) all.push({ rec, seq: all.length });
   }
 
   const facets = { sources: {}, data_statuses: {}, authorizations: {} };
@@ -237,8 +299,91 @@ function queryArchive(dataDir, query) {
   };
 }
 
-function catalogPayload(dataDir) {
-  const meta = readArchiveMeta(dataDir);
+const EXPORT_COLUMNS = [
+  "archived_at", "capability", "key", "source", "authorization", "authorization_ref",
+  "data_status", "schema_version", "batch_id", "params", "value",
+];
+
+function csvEscape(value) {
+  if (value === null || value === undefined) return "";
+  const s = typeof value === "string" ? value : JSON.stringify(value);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * 导出归档查询结果为可下载文本（JSONL 或 CSV），用于「历史数据下载到本地」。
+ * 复用 queryArchive 的过滤 / latest 去重 / 排序语义与只读视图缓存；分页 500 条循环取样。
+ * 只返回文本，不写文件、不写归档；默认最多导出 200000 行（超出时 truncated=true）。
+ * @param {string} dataDir
+ * @param {object} query 与 queryArchive 相同（limit/offset 被忽略，由本函数分页）
+ * @param {{format?: "jsonl"|"csv", maxRows?: number}} [options]
+ */
+function exportArchive(dataDir, query, options) {
+  const opts = options || {};
+  const format = opts.format === undefined ? "jsonl" : opts.format;
+  if (format !== "jsonl" && format !== "csv") {
+    throw new DataAccessError("INVALID_PARAM", "format 只支持 jsonl / csv", 400);
+  }
+  const maxRows = Number.isInteger(opts.maxRows) && opts.maxRows > 0 ? opts.maxRows : 200000;
+  const baseQuery = Object.assign({}, query || {});
+  const rows = [];
+  let total = 0;
+  let offset = 0;
+  let truncated = false;
+  for (;;) {
+    const page = queryArchive(dataDir, Object.assign({}, baseQuery, { limit: 500, offset }));
+    if (offset === 0) total = page.total;
+    if (!page.items.length) break;
+    for (const item of page.items) {
+      if (rows.length >= maxRows) { truncated = true; break; }
+      rows.push(item);
+    }
+    offset += page.items.length;
+    if (offset >= page.total) break;
+    if (rows.length >= maxRows) { truncated = true; break; }
+  }
+  let body;
+  let contentType;
+  if (format === "csv") {
+    contentType = "text/csv; charset=utf-8";
+    const lines = [EXPORT_COLUMNS.join(",")];
+    for (const r of rows) lines.push(EXPORT_COLUMNS.map((c) => csvEscape(r[c])).join(","));
+    body = lines.join("\n") + "\n";
+  } else {
+    contentType = "application/x-ndjson; charset=utf-8";
+    body = rows.map((r) => JSON.stringify(r)).join("\n") + (rows.length ? "\n" : "");
+  }
+  return { format, count: rows.length, total, truncated, body, contentType };
+}
+
+// 保留原 domain，按查询主题合并历史目录中的同义分类。
+const TOPICS = {
+  market: ["市场行情", "行情", "技术面", "美股行情", "期货行情", "外汇行情"],
+  boards: ["板块题材", "板块", "指数", "市场参考"],
+  sentiment: ["市场关注", "市场情绪"],
+  finance: ["基本面", "财务事件", "公司财务", "估值", "市场估值", "ESG"],
+  flows: ["资金面", "资金动向", "机构动向", "机构持仓", "交易参考"],
+  reports: ["资讯", "研报观点", "公告"],
+  company: ["公司资料", "股本股东", "股东股本", "股东风险", "新股发行", "新股"],
+  funds: ["基金", "ETF", "可转债"],
+  macro: ["宏观"],
+  reference: ["参考数据", "市场日历"],
+};
+function topicOf(c) {
+  if (c.id.startsWith("lhb")) return "lhb";
+  if (c.id === "sector") return "boards";
+  return Object.keys(TOPICS).find(key => TOPICS[key].includes(c.domain));
+}
+const CATEGORIES = [...new Set(CAPABILITY_CATALOG.map(topicOf))];
+
+function catalogPayload(dataDir, options = {}, gateway) {
+  const { category, view = "full" } = options;
+  if ((category != null && !CATEGORIES.includes(category)) || !["summary", "full"].includes(view)) {
+    throw new DataAccessError("INVALID_PARAM", "目录分类或视图无效", 400, { categories: CATEGORIES });
+  }
+  const coverage = gateway?.coverage?.() || {};
+  const selected = CAPABILITY_CATALOG.filter(c => !category || topicOf(c) === category);
+  const meta = view === "summary" ? null : readArchiveMeta(dataDir);
   const provider = new SyntheticProvider();
   return {
     ok: true,
@@ -249,10 +394,16 @@ function catalogPayload(dataDir) {
       authorization: provider.authorization,
       authorization_ref: provider.authorizationRef || null,
     },
-    capabilities: CAPABILITY_CATALOG.map((c) => {
+    categories: CATEGORIES,
+    capabilities: selected.map((c) => {
+      const routes = coverage[c.id] || [];
+      const realtime = { sources: routes, backup_count: Math.max(0, routes.length - 1) };
+      const summary = { id: c.id, label: c.label, domain: c.domain, category: topicOf(c), realtime };
+      if (view === "summary") return summary;
       const info = meta.capabilities[c.id];
       return {
         ...c,
+        ...summary,
         archive: {
           total_records: info ? Number(info.total_records) || 0 : 0,
           files: info && info.files ? Object.keys(info.files).length : 0,
@@ -442,12 +593,12 @@ function dataDictionaryPayload(opts) {
  * records 为全部历史快照数；latest_records 为按 source+key 去重后的最新快照数。
  */
 function sourceBreakdown(dataDir) {
-  const archive = new LocalArchive(dataDir, { readOnly: true });
-  const stats = archive.stats();
-  const ids = Array.from(new Set([...CAPABILITY_IDS, ...Object.keys(stats.capabilities || {})]));
+  const view = getArchiveView(dataDir);
+  const manifestCaps = view.manifest.capabilities || {};
+  const ids = Array.from(new Set([...CAPABILITY_IDS, ...Object.keys(manifestCaps)]));
   return ids.map((cap) => {
     const spec = getCapability(cap);
-    const records = archive.read(cap);
+    const records = readCachedCapability(view, cap);
     const bySource = new Map();
     for (const rec of records) {
       if (!rec || typeof rec !== "object") continue;
@@ -478,7 +629,7 @@ function sourceBreakdown(dataDir) {
     return {
       capability: cap,
       label: spec ? spec.label : cap,
-      exists: Boolean(stats.capabilities && stats.capabilities[cap]),
+      exists: Boolean(manifestCaps[cap]),
       total_records: records.length,
       sources: Array.from(bySource.values()).map((item) => ({
         source: item.source,
@@ -502,7 +653,9 @@ module.exports = {
   DataAccessError,
   readArchiveMeta,
   queryArchive,
-  catalogPayload,
+  exportArchive,
+  clearArchiveCache,
+  catalogPayload, CATEGORIES,
   fetchProviderData,
   statusPayload,
   sourcesPayload,

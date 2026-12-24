@@ -22,7 +22,7 @@ test("baostock metadata and enabled registry entry (license record, capability l
   assert.equal(provider.name, "baostock");
   assert.equal(provider.authorization, "open-licensed");
   assert.equal(provider.authorizationRef, "licenses/baostock/TERMS.md");
-  assert.deepEqual(provider.capabilities(), ["quote", "kline", "tradeCalendar", "indexConstituent", "indexMembership", "companyProfile", "valuation", "finance", "suspension", "earningsForecast", "earningsExpress"]);
+  assert.deepEqual(provider.capabilities(), ["quote", "kline", "tradeCalendar", "indexConstituent", "indexMembership", "companyProfile", "valuation", "finance", "suspension", "earningsForecast", "earningsExpress", "minute", "technical"]);
   const source = inspectSources().sources.find((s) => s.id === "baostock");
   assert.equal(source.status, "enabled");
   assert.equal(source.authorization_ref, "licenses/baostock/TERMS.md");
@@ -327,12 +327,14 @@ test("baostock companyProfile: degraded failover backup exposes short_name/liste
   assert.equal(res.meta.data_status, "open-licensed");
   assert.equal(res.data.degraded, true);
   assert.equal(res.data.count, 1);
-  assert.equal(res.data.fields.length, 26);
+  assert.equal(res.data.fields.length, 28);
   assert.deepEqual(res.data.fields, require("../src/catalog.js").getCapability("companyProfile").fields.map((f) => f.name));
   const row = res.data.rows[0];
   assert.equal(row.code, "sh600519");
   assert.equal(row.short_name, "贵州茅台");
   assert.equal(row.listed_date, "2001-08-27");
+  assert.equal(row.listing_status, "listed");
+  assert.equal(row.delisted_date, null);
   assert.equal(row.company_name, null);
   assert.equal(row.english_name, null);
   assert.equal(row.market, null);

@@ -14,6 +14,8 @@ HIST_SINA_ACTION = "hist_sina"
 FINANCE_ACTION = "financial_abstract"
 FINANCE_ANALYSIS_EM_ACTION = "financial_analysis_em"
 FUNDFLOW_ACTION = "fund_flow_individual"
+FUND_FLOW_MINUTE_ACTION = "fund_flow_minute"
+FUND_FLOW_BATCH_ACTION = "fund_flow_batch"
 LHB_ACTION = "lhb_detail"
 LHB_SINA_ACTION = "lhb_detail_sina"
 MACRO_ACTION = "macro_basic"
@@ -21,6 +23,9 @@ NEWS_ACTION = "global_news"
 NEWS_THS_ACTION = "global_news_ths"
 SECTOR_ACTION = "sector_summary"
 SECTOR_SINA_ACTION = "sector_spot_sina"
+SECTOR_FUND_FLOW_ACTION = "sector_fund_flow"
+FUND_INFO_THS_ACTION = "fund_info_ths"
+ETF_HOLDINGS_TX_ACTION = "etf_holdings_tx"
 HOT_ACTION = "hot_rank"
 TRADE_CALENDAR_ACTION = "trade_calendar"
 SHAREHOLDER_COUNT_ACTION = "shareholder_count"
@@ -61,6 +66,8 @@ SHARE_CAPITAL_ACTION = "share_capital"
 VALUATION_BAIDU_ACTION = "valuation_baidu"
 CONTROLLER_HOLDINGS_ACTION = "controller_holdings"
 A_SHARE_SPOT_ACTION = "a_share_spot"
+FLOW_RANK_ACTION = "fund_flow_rank"
+A_SHARE_TX_ACTION = "a_share_spot_tx"
 CONCEPT_SUMMARY_ACTION = "concept_summary"
 BOARD_INDEX_ACTION = "board_index"
 EARNINGS_FORECAST_ACTION = "earnings_forecast"
@@ -92,6 +99,7 @@ INDEX_PE_ACTION = "index_pe"
 INDEX_PB_ACTION = "index_pb"
 DIVIDEND_YIELD_ACTION = "dividend_yield"
 INSTITUTION_RATINGS_ACTION = "institution_ratings"
+RATING_SUMMARY_ACTION = "rating_summary"
 PROFIT_FORECAST_ACTION = "profit_forecast"
 PROFIT_FORECAST_NET_ACTION = "profit_forecast_net"
 ESG_RATING_ACTION = "esg_rating"
@@ -113,7 +121,20 @@ ETF_PCF_ACTION = "etf_pcf"
 FINANCE_INDICATOR_ACTION = "finance_indicator"
 ETF_SPOT_THS_ACTION = "etf_spot_ths"
 FINANCE_KEY_INDICATOR_THS_ACTION = "finance_key_indicator_ths"
-ALLOWED_ACTIONS = {HIST_ACTION, HIST_SINA_ACTION, FINANCE_ACTION, FINANCE_ANALYSIS_EM_ACTION, FUNDFLOW_ACTION, LHB_ACTION, MACRO_ACTION, NEWS_ACTION, NEWS_THS_ACTION, SECTOR_ACTION, SECTOR_SINA_ACTION, HOT_ACTION, TRADE_CALENDAR_ACTION, SHAREHOLDER_COUNT_ACTION, SHAREHOLDER_COUNT_CNINFO_ACTION, TOP_SHAREHOLDERS_ACTION, TOP_SHAREHOLDERS_SINA_ACTION, DIVIDEND_DETAIL_ACTION, DIVIDEND_CNINFO_ACTION, SUSPENSION_LIST_ACTION, INDEX_CONSTITUENT_ACTION, INDEX_CONSTITUENT_CSINDEX_ACTION, REPURCHASE_LIST_ACTION, BLOCK_TRADE_ACTION, LIMIT_UP_POOL_ACTION, BROKEN_BOARD_ACTION, RESTRICTED_RELEASE_ACTION, IPO_REVIEW_LIST_ACTION, LHB_AGENCY_LIST_ACTION, LHB_ACTIVE_SEATS_ACTION, LHB_STOCK_SEATS_ACTION, LHB_SEAT_RANK_ACTION, RESEARCH_REPORT_ACTION, CHINA_BOND_YIELD_ACTION, CHINA_US_YIELD_ACTION, LHB_STOCK_STATS_ACTION, LHB_TRADER_STATS_ACTION, NOTICE_REPORT_ACTION, ANNOUNCEMENT_CNINFO_ACTION, LIMIT_DOWN_POOL_ACTION, STRONG_POOL_ACTION, PREVIOUS_LIMIT_UP_POOL_ACTION, COMPANY_PROFILE_ACTION, BUSINESS_COMPOSITION_ACTION, ETF_SPOT_ACTION, CONVERTIBLE_BOND_SPOT_ACTION, CONVERTIBLE_BOND_LIST_ACTION, SHARE_CAPITAL_ACTION, VALUATION_BAIDU_ACTION, CONTROLLER_HOLDINGS_ACTION, A_SHARE_SPOT_ACTION, CONCEPT_SUMMARY_ACTION, BOARD_INDEX_ACTION, EARNINGS_FORECAST_ACTION, DISCLOSURE_SCHEDULE_ACTION, EARNINGS_EXPRESS_ACTION, EARNINGS_REPORT_ACTION, EQUITY_PLEDGE_ACTION, EQUITY_PLEDGE_DETAIL_ACTION, MANAGEMENT_HOLDINGS_ACTION, MANAGEMENT_HOLDINGS_BSE_ACTION, MANAGEMENT_HOLDINGS_THS_ACTION, INSTITUTIONAL_RESEARCH_ACTION, INSTITUTIONAL_RESEARCH_DETAIL_ACTION, MARGIN_TRADING_ACTION, MARGIN_SUMMARY_ACTION, NORTHBOUND_FLOW_ACTION, SOUTHBOUND_FLOW_ACTION, NORTHBOUND_HOLDINGS_ACTION, NORTHBOUND_HOLDINGS_DETAIL_ACTION, ETF_SHARES_ACTION, INDEX_WEIGHTS_ACTION, NEW_IPO_ACTION, SOUTHBOUND_STOCK_STATS_ACTION, MARKET_ACTIVITY_ACTION, HIGH_LOW_STATS_ACTION, MARKET_VALUATION_ACTION, MARKET_PB_ACTION, INDEX_PE_ACTION, INDEX_PB_ACTION, DIVIDEND_YIELD_ACTION, INSTITUTION_RATINGS_ACTION, PROFIT_FORECAST_ACTION, PROFIT_FORECAST_NET_ACTION, ESG_RATING_ACTION, FUND_HOLDINGS_ACTION, FUND_HOLDINGS_DETAIL_ACTION, BUFFETT_INDEX_ACTION, EQUITY_BOND_SPREAD_ACTION, ANNOUNCEMENT_CNINFO_ACTION, TOP_SHAREHOLDERS_SINA_ACTION, LHB_SINA_ACTION, INDEX_LIST_ACTION, ETF_HIST_SINA_ACTION, HIST_MIN_SINA_ACTION, SECTOR_LIST_THS_ACTION, SEARCH_UNIVERSE_ACTION, STOCK_LIST_SOURCES_ACTION, INDUSTRY_PE_ACTION, PROFIT_SHEET_THS_ACTION, BALANCE_SHEET_THS_ACTION, CASH_FLOW_SHEET_THS_ACTION, ETF_PCF_ACTION, FINANCE_INDICATOR_ACTION, ETF_SPOT_THS_ACTION, FINANCE_KEY_INDICATOR_THS_ACTION}
+US_HIST_SINA_ACTION = "us_hist_sina"
+FUTURES_FOREIGN_SINA_ACTION = "futures_foreign_sina"
+ALLOWED_ACTIONS = {HIST_ACTION, HIST_SINA_ACTION, FINANCE_ACTION, FINANCE_ANALYSIS_EM_ACTION, FUNDFLOW_ACTION, LHB_ACTION, MACRO_ACTION, NEWS_ACTION, NEWS_THS_ACTION, SECTOR_ACTION, SECTOR_SINA_ACTION, HOT_ACTION, TRADE_CALENDAR_ACTION, SHAREHOLDER_COUNT_ACTION, SHAREHOLDER_COUNT_CNINFO_ACTION, TOP_SHAREHOLDERS_ACTION, TOP_SHAREHOLDERS_SINA_ACTION, DIVIDEND_DETAIL_ACTION, DIVIDEND_CNINFO_ACTION, SUSPENSION_LIST_ACTION, INDEX_CONSTITUENT_ACTION, INDEX_CONSTITUENT_CSINDEX_ACTION, REPURCHASE_LIST_ACTION, BLOCK_TRADE_ACTION, LIMIT_UP_POOL_ACTION, BROKEN_BOARD_ACTION, RESTRICTED_RELEASE_ACTION, IPO_REVIEW_LIST_ACTION, LHB_AGENCY_LIST_ACTION, LHB_ACTIVE_SEATS_ACTION, LHB_STOCK_SEATS_ACTION, LHB_SEAT_RANK_ACTION, RESEARCH_REPORT_ACTION, CHINA_BOND_YIELD_ACTION, CHINA_US_YIELD_ACTION, LHB_STOCK_STATS_ACTION, LHB_TRADER_STATS_ACTION, NOTICE_REPORT_ACTION, ANNOUNCEMENT_CNINFO_ACTION, LIMIT_DOWN_POOL_ACTION, STRONG_POOL_ACTION, PREVIOUS_LIMIT_UP_POOL_ACTION, COMPANY_PROFILE_ACTION, BUSINESS_COMPOSITION_ACTION, ETF_SPOT_ACTION, CONVERTIBLE_BOND_SPOT_ACTION, CONVERTIBLE_BOND_LIST_ACTION, SHARE_CAPITAL_ACTION, VALUATION_BAIDU_ACTION, CONTROLLER_HOLDINGS_ACTION, A_SHARE_SPOT_ACTION, A_SHARE_TX_ACTION, FLOW_RANK_ACTION, CONCEPT_SUMMARY_ACTION, BOARD_INDEX_ACTION, EARNINGS_FORECAST_ACTION, DISCLOSURE_SCHEDULE_ACTION, EARNINGS_EXPRESS_ACTION, EARNINGS_REPORT_ACTION, EQUITY_PLEDGE_ACTION, EQUITY_PLEDGE_DETAIL_ACTION, MANAGEMENT_HOLDINGS_ACTION, MANAGEMENT_HOLDINGS_BSE_ACTION, MANAGEMENT_HOLDINGS_THS_ACTION, INSTITUTIONAL_RESEARCH_ACTION, INSTITUTIONAL_RESEARCH_DETAIL_ACTION, MARGIN_TRADING_ACTION, MARGIN_SUMMARY_ACTION, NORTHBOUND_FLOW_ACTION, SOUTHBOUND_FLOW_ACTION, NORTHBOUND_HOLDINGS_ACTION, NORTHBOUND_HOLDINGS_DETAIL_ACTION, ETF_SHARES_ACTION, INDEX_WEIGHTS_ACTION, NEW_IPO_ACTION, SOUTHBOUND_STOCK_STATS_ACTION, MARKET_ACTIVITY_ACTION, HIGH_LOW_STATS_ACTION, MARKET_VALUATION_ACTION, MARKET_PB_ACTION, INDEX_PE_ACTION, INDEX_PB_ACTION, DIVIDEND_YIELD_ACTION, INSTITUTION_RATINGS_ACTION, PROFIT_FORECAST_ACTION, PROFIT_FORECAST_NET_ACTION, ESG_RATING_ACTION, FUND_HOLDINGS_ACTION, FUND_HOLDINGS_DETAIL_ACTION, BUFFETT_INDEX_ACTION, EQUITY_BOND_SPREAD_ACTION, ANNOUNCEMENT_CNINFO_ACTION, TOP_SHAREHOLDERS_SINA_ACTION, LHB_SINA_ACTION, INDEX_LIST_ACTION, ETF_HIST_SINA_ACTION, HIST_MIN_SINA_ACTION, SECTOR_LIST_THS_ACTION, SEARCH_UNIVERSE_ACTION, STOCK_LIST_SOURCES_ACTION, INDUSTRY_PE_ACTION, PROFIT_SHEET_THS_ACTION, BALANCE_SHEET_THS_ACTION, CASH_FLOW_SHEET_THS_ACTION, ETF_PCF_ACTION, FINANCE_INDICATOR_ACTION, ETF_SPOT_THS_ACTION, FINANCE_KEY_INDICATOR_THS_ACTION}
+ALLOWED_ACTIONS.add(US_HIST_SINA_ACTION)  # R68 usKline
+ALLOWED_ACTIONS.add("futures_zh_listing")
+ALLOWED_ACTIONS.add("futures_zh_treasury")
+ALLOWED_ACTIONS.add("futures_daily")
+ALLOWED_ACTIONS.add(FUTURES_FOREIGN_SINA_ACTION)  # R69 futuresSpot
+ALLOWED_ACTIONS.add(FUND_FLOW_MINUTE_ACTION)  # 用户 2026-12-23 确认的东财分钟资金流桥接
+ALLOWED_ACTIONS.add(FUND_FLOW_BATCH_ACTION)  # 用户 2026-12-23 允许评估的东财批量资金流补齐
+ALLOWED_ACTIONS.add(RATING_SUMMARY_ACTION)  # 2026-12-24：Sina 综合评级 + 目标涨幅排名聚合
+ALLOWED_ACTIONS.add(SECTOR_FUND_FLOW_ACTION)  # 2026-12-24：同花顺行业资金流（即时/5日/20日排行）
+ALLOWED_ACTIONS.add(FUND_INFO_THS_ACTION)  # 2026-12-24：同花顺基金基本信息（ETF 档案）
+ALLOWED_ACTIONS.add(ETF_HOLDINGS_TX_ACTION)  # 2026-12-24：腾讯 ETF 持仓明细
 DEFAULT_FINANCE_PERIODS = 4
 
 
@@ -280,6 +301,106 @@ def call_fund_flow_individual(ak, pd, params):
     return {"rows": rows, "columns": columns}
 
 
+def call_fund_flow_minute(ak, pd, params):
+    """东方财富个股分钟资金流（用户 2026-12-23 确认的受控桥接；klt=1）。"""
+    import requests
+    code = str(params.get("code") or "").strip().lower()
+    if len(code) != 8 or code[:2] not in ("sh", "sz", "bj") or not code[2:].isdigit():
+        raise ValueError("fund_flow_minute 需要带市场前缀的 A 股代码（如 sh600519）")
+    market = {"sh": 1, "sz": 0, "bj": 0}[code[:2]]
+    url = "https://push2.eastmoney.com/api/qt/stock/fflow/kline/get"
+    query = {
+        "lmt": "0", "klt": "1", "secid": f"{market}.{code[2:]}",
+        "fields1": "f1,f2,f3,f7", "fields2": "f51,f52,f53,f54,f55,f56,f57",
+    }
+    try:
+        response = requests.get(url, params=query, headers={
+            "User-Agent": "Mozilla/5.0",
+            "Referer": "https://quote.eastmoney.com/",
+            "Origin": "https://quote.eastmoney.com",
+        }, timeout=15)
+    except Exception as exc:
+        raise RuntimeError(f"Push2RateLimitError: 东方财富分钟资金流请求失败：{type(exc).__name__}: {exc}")
+    if response.status_code != 200:
+        raise RuntimeError(f"Push2RateLimitError: 东方财富分钟资金流 HTTP {response.status_code}")
+    try:
+        payload = response.json()
+    except Exception:
+        raise RuntimeError("Push2RateLimitError: 东方财富分钟资金流响应不是合法 JSON")
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, dict):
+        raise RuntimeError("Push2RateLimitError: 东方财富分钟资金流 data 为空或受到限流")
+    rows = []
+    for line in data.get("klines") or []:
+        fields = str(line).split(",")
+        if len(fields) < 6:
+            continue
+        try:
+            rows.append({
+                "time": fields[0].strip(),
+                "main_net": float(fields[1]), "small_net": float(fields[2]),
+                "medium_net": float(fields[3]), "large_net": float(fields[4]),
+                "super_large_net": float(fields[5]),
+            })
+        except (TypeError, ValueError):
+            continue
+    return {"rows": rows, "columns": ["time", "main_net", "small_net", "medium_net", "large_net", "super_large_net"], "name": data.get("name"), "code": data.get("code")}
+
+
+def call_fund_flow_batch(ak, pd, params):
+    """东方财富 push2 ulist.np 批量资金流（f62/f66/f184）；供 aShareSpot enrich=dsh 补齐超大单。"""
+    import time
+    import requests
+    raw_codes = params.get("codes")
+    if not isinstance(raw_codes, list) or not raw_codes or len(raw_codes) > 6000:
+        raise ValueError("fund_flow_batch 需要 1-6000 个带市场前缀的 A 股代码")
+    codes = []
+    seen = set()
+    for raw in raw_codes:
+        code = str(raw or "").strip().lower()
+        if len(code) != 8 or code[:2] not in ("sh", "sz", "bj") or not code[2:].isdigit():
+            raise ValueError("fund_flow_batch 代码须形如 sh600519")
+        if code in seen:
+            continue
+        seen.add(code)
+        codes.append(code)
+    rows = []
+    url = "https://push2.eastmoney.com/api/qt/ulist.np/get"
+    headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://quote.eastmoney.com/", "Origin": "https://quote.eastmoney.com"}
+    for start in range(0, len(codes), 600):
+        chunk = codes[start:start + 600]
+        secids = ",".join(f"{1 if code[:2] == 'sh' else 0}.{code[2:]}" for code in chunk)
+        try:
+            response = requests.get(url, params={"fltt": 2, "invt": 2, "secids": secids, "fields": "f12,f14,f62,f184,f66"}, headers=headers, timeout=15)
+        except Exception as exc:
+            raise RuntimeError(f"Push2RateLimitError: 东方财富批量资金流请求失败：{type(exc).__name__}: {exc}")
+        if response.status_code != 200:
+            raise RuntimeError(f"Push2RateLimitError: 东方财富批量资金流 HTTP {response.status_code}")
+        try:
+            payload = response.json()
+        except Exception:
+            raise RuntimeError("Push2RateLimitError: 东方财富批量资金流响应不是合法 JSON")
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, dict):
+            raise RuntimeError("Push2RateLimitError: 东方财富批量资金流 data 为空或受到限流")
+        diff = data.get("diff") or []
+        items = list(diff.values()) if isinstance(diff, dict) else diff
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            code6 = str(item.get("f12") or "")
+            if len(code6) != 6 or not code6.isdigit():
+                continue
+            rows.append({
+                "code6": code6, "name": item.get("f14"),
+                "main_net": item.get("f62"), "main_pct": item.get("f184"),
+                "super_large_net": item.get("f66"),
+            })
+        if start + 600 < len(codes):
+            time.sleep(0.2)
+    return {"rows": rows, "columns": ["code6", "name", "main_net", "main_pct", "super_large_net"]}
+
+
 def call_lhb_detail(ak, pd, params):
     start_date = str(params.get("start_date") or "")
     end_date = str(params.get("end_date") or "")
@@ -362,8 +483,14 @@ def call_sector_spot_sina(ak, pd, params):
 
 def call_sector_summary(ak, pd, params):
     with contextlib.redirect_stdout(sys.stderr):
-        summary = ak.stock_board_industry_summary_ths()
-        names = ak.stock_board_industry_name_ths()
+        if params.get("board_type") == "concept":
+            summary = ak.stock_fund_flow_concept_ths(symbol="即时").rename(columns={
+                "行业": "板块", "行业-涨跌幅": "涨跌幅", "净额": "净流入", "当前价": "领涨股-最新价"
+            })
+            names = ak.stock_board_concept_name_ths()
+        else:
+            summary = ak.stock_board_industry_summary_ths()
+            names = ak.stock_board_industry_name_ths()
     def frame_payload(df):
         if df is None:
             return {"rows": [], "columns": []}
@@ -371,6 +498,45 @@ def call_sector_summary(ak, pd, params):
         rows = json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
         return {"rows": rows, "columns": columns}
     return {"summary": frame_payload(summary), "names": frame_payload(names)}
+
+
+def call_sector_fund_flow(ak, pd, params):
+    symbol = str(params.get("symbol") or "即时")
+    if symbol not in ("即时", "3日排行", "5日排行", "10日排行", "20日排行"):
+        raise ValueError("sector_fund_flow symbol 须为 即时/3日排行/5日排行/10日排行/20日排行")
+    with contextlib.redirect_stdout(sys.stderr):
+        df = ak.stock_fund_flow_industry_ths(symbol=symbol)
+    if df is None:
+        return {"rows": [], "columns": []}
+    columns = [str(c) for c in df.columns]
+    rows = json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
+    return {"rows": rows, "columns": columns}
+
+
+def call_fund_info_ths(ak, pd, params):
+    symbol = str(params.get("symbol") or "510300")
+    if len(symbol) != 6 or not symbol.isdigit():
+        raise ValueError("fund_info_ths 需要 6 位基金代码")
+    with contextlib.redirect_stdout(sys.stderr):
+        df = ak.fund_info_ths(symbol=symbol)
+    if df is None:
+        return {"rows": [], "columns": []}
+    columns = [str(c) for c in df.columns]
+    rows = json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
+    return {"rows": rows, "columns": columns}
+
+
+def call_etf_holdings_tx(ak, pd, params):
+    symbol = str(params.get("symbol") or "510300")
+    if len(symbol) != 6 or not symbol.isdigit():
+        raise ValueError("etf_holdings_tx 需要 6 位基金代码")
+    with contextlib.redirect_stdout(sys.stderr):
+        df = ak.fund_etf_holdings_tx(symbol=symbol)
+    if df is None:
+        return {"rows": [], "columns": []}
+    columns = [str(c) for c in df.columns]
+    rows = json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
+    return {"rows": rows, "columns": columns}
 
 
 def call_hot_rank(ak, pd, params):
@@ -570,9 +736,19 @@ def call_repurchase_list(ak, pd, params):
 
 
 def call_block_trade_detail(ak, pd, params):
-    symbol = require_symbol(params)
-    with contextlib.redirect_stdout(sys.stderr):
-        df = ak.stock_dzjy_detail_em(symbol=symbol)
+    if params.get("scope") == "market":
+        from datetime import datetime
+        start, end = (str(params[k]) for k in ("start_date", "end_date"))
+        if not all(len(d) == 8 and d.isdigit() for d in (start, end)):
+            raise ValueError("需要 YYYYMMDD 日期")
+        if not 0 <= (datetime.strptime(end, "%Y%m%d") - datetime.strptime(start, "%Y%m%d")).days <= 6:
+            raise ValueError("每段最多 7 天")
+        with contextlib.redirect_stdout(sys.stderr):
+            df = ak.stock_dzjy_mrmx(symbol="A股", start_date=start, end_date=end)
+    else:
+        symbol = require_symbol(params)
+        with contextlib.redirect_stdout(sys.stderr):
+            df = ak.stock_dzjy_detail_em(symbol=symbol)
     if df is None:
         return {"rows": [], "columns": []}
     columns = [str(c) for c in df.columns]
@@ -610,9 +786,19 @@ def call_broken_board_pool(ak, pd, params):
 
 
 def call_restricted_release_queue(ak, pd, params):
-    symbol = require_symbol(params)
-    with contextlib.redirect_stdout(sys.stderr):
-        df = ak.stock_restricted_release_queue_em(symbol=symbol)
+    if params.get("scope") == "market":
+        from datetime import datetime
+        start, end = (str(params[k]) for k in ("start_date", "end_date"))
+        if not all(len(d) == 8 and d.isdigit() for d in (start, end)):
+            raise ValueError("需要 YYYYMMDD 日期")
+        if not 0 <= (datetime.strptime(end, "%Y%m%d") - datetime.strptime(start, "%Y%m%d")).days <= 180:
+            raise ValueError("解禁日期跨度不得超过 180 天")
+        with contextlib.redirect_stdout(sys.stderr):
+            df = ak.stock_restricted_release_detail_em(start_date=start, end_date=end)
+    else:
+        symbol = require_symbol(params)
+        with contextlib.redirect_stdout(sys.stderr):
+            df = ak.stock_restricted_release_queue_em(symbol=symbol)
     if df is None:
         return {"rows": [], "columns": []}
     columns = [str(c) for c in df.columns]
@@ -1427,6 +1613,180 @@ def call_finance_indicator(ak, pd, params):
     return {"rows": rows, "columns": columns}
 
 
+# 仅选择源自带的连续合约。月份合约即使成交量最大也不能代填。
+ZH_PRODUCTS = {
+    "IF0": "沪深300指数期货", "IH0": "上证50指数期货", "IC0": "中证500指数期货",
+    "IM0": "中证1000股指期货", "TF0": "5年期国债期货",
+    "TS0": "2年期国债期货", "SC0": "原油", "FU0": "燃油",
+    "BU0": "沥青", "PG0": "液化石油气", "CU0": "沪铜", "AL0": "沪铝", "AU0": "黄金",
+    "AG0": "白银", "RB0": "螺纹钢", "I0": "铁矿石", "JM0": "焦煤", "J0": "焦炭",
+    "SA0": "纯碱", "FG0": "玻璃", "TA0": "PTA", "MA0": "郑醇", "PP0": "PP",
+    "EG0": "乙二醇", "UR0": "尿素", "LC0": "碳酸锂", "SI0": "工业硅", "M0": "豆粕",
+    "P0": "棕榈", "SR0": "白糖", "LH0": "生猪", "JD0": "鸡蛋",
+}
+
+
+def call_futures_zh_treasury(ak, params):
+    import os
+    import time
+    from datetime import datetime, timezone, timedelta
+    symbols = params.get("symbols")
+    if not isinstance(symbols, list) or not 1 <= len(symbols) <= 2 or any(s not in ("T0", "TL0") for s in symbols):
+        raise ValueError("invalid treasury symbols")
+    # FF 快照没有日期和昨结。只在收盘后以中金所当日 OHLC、持仓量、成交量全部相同的唯一记录核实。
+    now = datetime.now(timezone(timedelta(hours=8)))
+    if now.weekday() >= 5 or now.strftime("%H%M") < "1530":
+        return {"rows": []}
+    date = now.strftime("%Y%m%d")
+    delay = max(250, int(os.getenv("AKSHARE_MIN_INTERVAL_MS") or 250)) / 1000
+    rows = []
+    with contextlib.redirect_stdout(sys.stderr):
+        daily = ak.futures_hist_daily_cffex(date=date)
+        if daily is None or daily.empty:
+            return {"rows": []}
+        contracts = json.loads(daily.to_json(orient="records"))
+        pairs = (("open", "open"), ("high", "high"), ("low", "low"),
+                 ("close", "current_price"), ("volume", "volume"), ("open_interest", "hold"))
+        for symbol in sorted(set(symbols)):
+            time.sleep(delay)
+            spot = ak.futures_zh_contract_realtime_sina(symbol=symbol, market="FF", adjust="0")
+            if spot is None or len(spot) != 1:
+                continue
+            r = json.loads(spot.to_json(orient="records"))[0]
+            if not r.get("volume") or not r.get("hold") or r.get("time") != "15:15:00":
+                continue
+            matched = [c for c in contracts if c.get("variety") == symbol[:-1] and str(c.get("date")) == date
+                       and all(c.get(k) is not None and r.get(v) is not None and float(c[k]) == float(r[v]) for k, v in pairs)]
+            if len(matched) == 1 and float(matched[0].get("pre_settle") or 0) > 0:
+                rows.append({"code": "nf_" + symbol, "name": r["symbol"], "price": r["current_price"],
+                             "exchange": "cffex", "date": now.date().isoformat(), "time": r["time"],
+                             "prev_settle": matched[0]["pre_settle"], "hold": r["hold"], "volume": r["volume"],
+                             "open": r["open"], "high": r["high"], "low": r["low"]})
+    return {"rows": rows}
+
+
+def call_futures_zh_listing(ak, params):
+    import os
+    import time
+    raw = params.get("symbols")
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 60 or not all(isinstance(s, str) for s in raw):
+        raise ValueError("invalid futures symbols")
+    wanted = {s for s in raw if s in ZH_PRODUCTS}
+    if not wanted:
+        return {"rows": []}
+    delay = max(250, int(os.getenv("AKSHARE_MIN_INTERVAL_MS") or 250)) / 1000
+    rows = {}
+    with contextlib.redirect_stdout(sys.stderr):
+        available = set(ak.futures_symbol_mark()["symbol"])
+        for symbol in sorted(wanted):
+            product = ZH_PRODUCTS[symbol]
+            if product not in available or symbol in rows:
+                continue
+            time.sleep(delay)
+            df = ak.futures_zh_realtime_sina(symbol=product)
+            if df is None or df.empty:
+                continue
+            for rec in json.loads(df.to_json(orient="records", date_format="iso")):
+                code = rec.get("symbol")
+                if code not in wanted:
+                    continue
+                rows[code] = {
+                    "code": "nf_" + code, "name": rec.get("name"), "exchange": rec.get("exchange"),
+                    "price": rec.get("trade"), "prev_settle": rec.get("presettlement"),
+                    "open": rec.get("open"), "high": rec.get("high"), "low": rec.get("low"),
+                    "bid": rec.get("bidprice1"), "ask": rec.get("askprice1"),
+                    "hold": rec.get("position"), "volume": rec.get("volume"),
+                    "time": rec.get("ticktime"), "date": rec.get("tradedate"),
+                }
+    return {"rows": list(rows.values())}
+
+
+def call_futures_foreign_sina(ak, pd, params):
+    """外盘期货实时快照（AKShare futures_foreign_realtime_sina，新浪外盘 hf_；R69 futuresSpot / dsh /api/futures 数据源；仅外盘）。"""
+    raw = params.get("symbols")
+    if isinstance(raw, str):
+        raw = raw.split(",")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("futures_foreign_sina 需要 symbols 列表（如 [\"CL\",\"GC\"]）")
+    symbols = []
+    for item in raw:
+        s = str(item or "").strip().upper()
+        if s.startswith("HF_"):
+            s = s[3:]
+        if not s or len(s) > 14 or not all(ch.isalnum() for ch in s) or s in symbols:
+            continue
+        symbols.append(s)
+        if len(symbols) > 60:
+            break
+    if not symbols:
+        raise ValueError("futures_foreign_sina 无有效 symbols（字母数字，≤14 字符，≤60 个）")
+    with contextlib.redirect_stdout(sys.stderr):
+        mp = ak.futures_hq_subscribe_exchange_symbol()
+        # AKShare 按这个表替换名称，传入表外代码会让整批 KeyError。
+        known = set(mp["code"].astype(str))
+        symbols = [s for s in symbols if s in known]
+        if not symbols:
+            return {"rows": []}
+        df = ak.futures_foreign_realtime_sina(symbol=symbols)
+    name_to_code = {}
+    try:
+        for rec in mp.to_dict("records"):
+            nm = str(rec.get("symbol") or "").strip()
+            cd = str(rec.get("code") or "").strip().upper()
+            if nm and cd:
+                name_to_code[nm] = cd
+    except Exception:
+        name_to_code = {}
+    out = []
+    if df is not None and len(df):
+        recs = json.loads(df.to_json(orient="records", force_ascii=False))
+        for i, r in enumerate(recs):
+            nm = str(r.get("名称") or "").strip()
+            code = name_to_code.get(nm)
+            if not code and len(recs) == len(symbols):
+                code = symbols[i]
+            if not code:
+                continue
+            out.append({
+                "code": "hf_" + code, "name": nm,
+                "price": r.get("最新价"), "prev_settle": r.get("昨日结算价"),
+                "open": r.get("开盘价"), "high": r.get("最高价"), "low": r.get("最低价"),
+                "bid": r.get("买价"), "ask": r.get("卖价"), "hold": r.get("持仓量"),
+                "time": r.get("行情时间"), "date": r.get("日期"),
+            })
+    return {"rows": out, "columns": ["code", "name", "price", "prev_settle", "open", "high", "low", "bid", "ask", "hold", "time", "date"]}
+
+
+def call_us_hist_sina(ak, pd, params):
+    """美股历史日K（AKShare stock_us_hist_sina，新浪美股历史数据；R68 usKline 能力 / dsh /api/uskline 数据源）。"""
+    symbol = str(params.get("symbol") or "AAPL").strip().upper()
+    if not symbol or len(symbol) > 12 or not all(ch.isalnum() or ch in ".-" for ch in symbol):
+        raise ValueError("us_hist_sina 需要美股代码（如 AAPL）")
+    period = str(params.get("period") or "daily").strip().lower()
+    if period not in ("daily", "weekly", "monthly"):
+        raise ValueError("us_hist_sina period 须为 daily/weekly/monthly")
+    adjust = str(params.get("adjust") or "").strip()
+    if adjust not in ("", "qfq", "hfq", "qfq-factor", "hfq-factor"):
+        raise ValueError("us_hist_sina adjust 须为空/qfq/hfq/qfq-factor/hfq-factor")
+    with contextlib.redirect_stdout(sys.stderr):
+        if symbol.startswith("."):
+            if symbol not in (".DJI", ".INX", ".IXIC", ".NDX") or period != "daily" or adjust:
+                raise ValueError("invalid index or period")
+            df = ak.index_us_daily_sina(symbol=symbol)
+        else:
+            df = ak.stock_us_hist_sina(symbol=symbol, period=period, adjust=adjust)
+        if df is not None and "date" in df.columns and "count" in params:
+            df = df.sort_values("date").tail(max(1, min(9999, int(params["count"]))))
+    if df is None:
+        return {"rows": [], "columns": []}
+    columns = [str(c) for c in df.columns]
+    df = df.copy()
+    if "date" in df.columns:
+        df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.strftime("%Y-%m-%d")
+    rows = json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
+    return {"rows": rows, "columns": columns}
+
+
 def call_finance_key_indicator_ths(ak, pd, params):
     symbol = str(params.get("symbol") or "600519")
     if len(symbol) != 6 or not symbol.isdigit():
@@ -1652,6 +2012,30 @@ def call_institution_ratings(ak, pd, params):
         df["评级日期"] = pd.to_datetime(df["评级日期"], errors="coerce").dt.strftime("%Y-%m-%d")
     rows = json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
     return {"rows": rows, "columns": columns}
+
+
+def call_rating_summary(ak, pd, params):
+    """Sina 综合评级（买入/增持/中性/减持/卖出家数）+ 目标涨幅排名（目标价/评级机构数）按代码合并。"""
+    with contextlib.redirect_stdout(sys.stderr):
+        ratings = ak.stock_institute_recommend(symbol="股票综合评级")
+        targets = ak.stock_institute_recommend(symbol="目标涨幅排名")
+    if ratings is None or ratings.empty:
+        return {"rows": [], "columns": []}
+    def normalize_code_column(df):
+        df = df.copy()
+        if "股票代码" in df.columns:
+            df["股票代码"] = df["股票代码"].astype(str).str.replace(r"\.0$", "", regex=True).str.zfill(6)
+        return df
+    ratings = normalize_code_column(ratings)
+    if targets is not None and not targets.empty:
+        targets = normalize_code_column(targets).drop_duplicates(subset=["股票代码"])
+        merged = ratings.merge(targets, on="股票代码", how="left", suffixes=("", "_目标"))
+        if "股票名称_目标" in merged.columns:
+            merged = merged.drop(columns=["股票名称_目标"])
+    else:
+        merged = ratings
+    rows = json.loads(merged.to_json(orient="records", date_format="iso", force_ascii=False))
+    return {"rows": rows, "columns": [str(c) for c in merged.columns]}
 
 
 def call_profit_forecast(ak, pd, params):
@@ -1986,6 +2370,14 @@ def main():
             result = call_fund_flow_individual(ak, pd, params)
             source = "akshare.stock_fund_flow_individual_hist_em"
             symbol = params.get("symbol")
+        elif action == FUND_FLOW_MINUTE_ACTION:
+            result = call_fund_flow_minute(ak, pd, params)
+            source = "eastmoney.push2.fflow.kline.klt1"
+            symbol = params.get("code")
+        elif action == FUND_FLOW_BATCH_ACTION:
+            result = call_fund_flow_batch(ak, pd, params)
+            source = "eastmoney.push2.ulist.fundflow"
+            symbol = None
         elif action == LHB_ACTION:
             result = call_lhb_detail(ak, pd, params)
             source = "akshare.stock_lhb_detail_em"
@@ -2015,6 +2407,18 @@ def main():
         elif action == SECTOR_ACTION:
             result = call_sector_summary(ak, pd, params)
             source = "akshare.stock_board_industry_summary_ths+name_ths"
+            symbol = None
+        elif action == SECTOR_FUND_FLOW_ACTION:
+            result = call_sector_fund_flow(ak, pd, params)
+            source = "akshare.stock_fund_flow_industry_ths"
+            symbol = None
+        elif action == FUND_INFO_THS_ACTION:
+            result = call_fund_info_ths(ak, pd, params)
+            source = "akshare.fund_info_ths"
+            symbol = None
+        elif action == ETF_HOLDINGS_TX_ACTION:
+            result = call_etf_holdings_tx(ak, pd, params)
+            source = "akshare.fund_etf_holdings_tx"
             symbol = None
         elif action == SECTOR_SINA_ACTION:
             result = call_sector_spot_sina(ak, pd, params)
@@ -2172,6 +2576,18 @@ def main():
             result = call_controller_holdings(ak, pd, params)
             source = "akshare.stock_hold_control_cninfo"
             symbol = None
+        elif action == FLOW_RANK_ACTION:
+            with contextlib.redirect_stdout(sys.stderr):
+                df = ak.stock_fund_flow_individual_rank_em(indicator="今日")
+            result = {"rows": json.loads(df.to_json(orient="records", force_ascii=False))}
+            source = "akshare.stock_fund_flow_individual_rank_em"
+            symbol = None
+        elif action == A_SHARE_TX_ACTION:
+            with contextlib.redirect_stdout(sys.stderr):
+                df = ak.stock_zh_a_spot_tx()
+            result = {"rows": json.loads(df.to_json(orient="records", force_ascii=False))}
+            source = "akshare.stock_zh_a_spot_tx"
+            symbol = None
         elif action == A_SHARE_SPOT_ACTION:
             result = call_a_share_spot(ak, pd, params)
             source = "akshare.stock_zh_a_spot_sina"
@@ -2288,6 +2704,35 @@ def main():
             result = call_finance_key_indicator_ths(ak, pd, params)
             source = "akshare.stock_financial_key_indicator_ths"
             symbol = str(params.get("symbol") or "600519")
+        elif action == US_HIST_SINA_ACTION:
+            result = call_us_hist_sina(ak, pd, params)
+            source = "akshare.index_us_daily_sina" if str(params.get("symbol", "")).startswith(".") else "akshare.stock_us_hist_sina"
+            symbol = str(params.get("symbol") or "AAPL")
+        elif action == "futures_zh_treasury":
+            result = call_futures_zh_treasury(ak, params)
+            source = "akshare.futures_zh_contract_realtime_sina+futures_hist_daily_cffex"
+            symbol = None
+        elif action == "futures_zh_listing":
+            result = call_futures_zh_listing(ak, params)
+            source = "akshare.futures_zh_realtime_sina"
+            symbol = None
+        elif action == "futures_daily":
+            import re
+            code = str(params.get("code", ""))
+            count = int(params.get("count", 500))
+            if not re.fullmatch(r"(hf|nf)_[A-Z0-9]{1,14}", code) or not 1 <= count <= 2000:
+                raise ValueError("invalid futures code or count")
+            symbol = code[3:]
+            fn = ak.futures_foreign_hist_sina if code.startswith("hf_") else ak.futures_zh_daily_sina
+            source = "akshare." + fn.__name__
+            df = fn(symbol=symbol).rename(columns=dict(d="date", o="open", h="high", l="low", c="close", v="volume"))
+            df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.strftime("%Y-%m-%d")
+            df = df.dropna(subset=["date"]).drop_duplicates("date", keep="last").sort_values("date").tail(count)
+            result = {"columns": list(df.columns), "rows": json.loads(df.to_json(orient="records"))}
+        elif action == FUTURES_FOREIGN_SINA_ACTION:
+            result = call_futures_foreign_sina(ak, pd, params)
+            source = "akshare.futures_foreign_realtime_sina"
+            symbol = None
         elif action == INDEX_WEIGHTS_ACTION:
             result = call_index_weights(ak, pd, params)
             source = "akshare.index_stock_cons_weight_csindex"
@@ -2332,6 +2777,10 @@ def main():
             result = call_institution_ratings(ak, pd, params)
             source = "akshare.stock_institute_recommend_detail"
             symbol = require_symbol(params)
+        elif action == RATING_SUMMARY_ACTION:
+            result = call_rating_summary(ak, pd, params)
+            source = "akshare.stock_institute_recommend"
+            symbol = None
         elif action == PROFIT_FORECAST_ACTION:
             result = call_profit_forecast(ak, pd, params)
             source = "akshare.stock_profit_forecast_ths"

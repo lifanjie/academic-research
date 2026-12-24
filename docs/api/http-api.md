@@ -5,8 +5,11 @@
 ## 启动与认证
 
 ```powershell
-# 默认：127.0.0.1:8787，数据目录 <project>/data，不校验 token
+# 默认：127.0.0.1:8787，数据目录 <project>/data；CLI 默认要求统一 API Key（先在 8766 后台生成）
 node api/server.js
+
+# 仅本地开发：关闭强制校验（不推荐对其它服务开放）
+node api/server.js --no-require-key
 
 # 指定数据目录与端口
 node api/server.js --host 127.0.0.1 --port 8787 --data-dir D:\academic-research\data
@@ -14,6 +17,9 @@ node api/server.js --host 127.0.0.1 --port 8787 --data-dir D:\academic-research\
 # 可选 Bearer token（推荐用环境变量，避免进入命令历史）
 $env:ACADEMIC_DATA_API_TOKEN = "<强随机 token>"
 node api/server.js
+
+# 统一 API Key（与 8766 后台共用 logs/api_keys.json；默认已强制，可显式写 --require-key）
+node api/server.js --workers 4 --require-key --keys-file D:\academic-research\logs\api_keys.json
 ```
 
 | 参数 | 默认 | 说明 |
@@ -21,15 +27,23 @@ node api/server.js
 | `--host` | `127.0.0.1` | 仅允许回环地址（`127.0.0.1` / `localhost` / `::1`），其他地址直接拒绝启动 |
 | `--port` | `8787` | 监听端口 |
 | `--data-dir` | `<project>/data` | 归档数据目录 |
-| `--token` | 读 `ACADEMIC_DATA_API_TOKEN` | 可选；设置后除 health / openapi.json 外都要求 `Authorization: Bearer <token>` |
+| `--token` | 读 `ACADEMIC_DATA_API_TOKEN` | 可选（兼容旧接入的静态 token）；设置后除 health / openapi.json 外的 REST 与 `/mcp` 需 `Authorization: Bearer <token>`，同时接受统一 API Key |
+| `--require-key` | CLI 默认开启（`ACADEMIC_DATA_REQUIRE_KEY=0`/`false` 或 `--no-require-key` 可关闭；编程调用 `createDataApiServer()` 默认关闭） | 开启后所有非 health/openapi 接口与 `POST /mcp` 需要有效 API Key（`X-API-Key` 或 `Authorization: Bearer <key>`）或静态 token；缺凭据 401 `UNAUTHORIZED`、无效/撤销 401 `INVALID_API_KEY` |
+| `--no-require-key` | 未设置 | 关闭强制校验（仅本地开发/兼容旧接入；生产接入不要使用） |
+| `--realtime-cache-dir` | 读 `ACADEMIC_REALTIME_CACHE_DIR` 或 `<project>/.cache/realtime` | 跨 worker（多进程）共享的实时快照缓存目录：每个缓存键一个 JSON（按 SHA-256 命名），同 key 由目录锁选出唯一 leader 回源，其它 worker 等待并复用共享快照（`meta.shared=true`）；`.cache/` 已在 `.gitignore` |
+| `--no-realtime-cache` | 未设置 | 关闭跨 worker 共享实时缓存（仅每 worker 内存缓存；本地开发/测试用） |
+| `--keys-file` | 读 `ACADEMIC_API_KEYS_FILE` / `ACADEMIC_ADMIN_KEYS_FILE` 或 `<project>/logs/api_keys.json` | 统一 API Key 存储文件（与 8766 后台共用；只存 SHA-256 哈希与前缀；多进程锁 + stamp 刷新） |
 | `--call-log` | 读 `ACADEMIC_API_CALL_LOG` 或 `<project>/logs/api_calls.jsonl` | 调用日志（JSONL，append-only；不记录 token/Cookie） |
 | `--no-call-log` | 未设置 | 关闭调用日志 |
+| `--workers` | 读 `ACADEMIC_API_WORKERS`，默认 `1` | 多进程 worker 数（1–64）；`>1` 时用 Node `cluster`  fork 多个 worker 共享同一监听端口（仅回环），用于把 CPU 密集的归档过滤/排序分摊到多核；每个 worker 各自持有按 manifest 指纹失效的归档缓存 |
 
 所有响应 `Cache-Control: no-store`；错误统一为：
 
 ```json
 { "ok": false, "error": { "code": "INVALID_PARAM", "message": "参数 limit 必须是 1–500 的整数" } }
 ```
+
+**性能说明（2026-12-19 起）**：归档查询不再每次请求都重新读取并解析 JSONL——`src/data_access.js` 以 `manifest.json` 的 stat 指纹（mtimeNs:size:ino）缓存解析后的只读视图，manifest 被聚合原子替换后下一次查询自动失效重建；查询语义（过滤、`latest` 去重、排序、分页）不变。单能力查询与全量查询均可受益。需要更高吞吐时用 `--workers 4`（或按 CPU 核数调整）启动；`/api/v1/status` 与 `/mcp` 的 `get_archive_status` 仍会执行完整完整性检查，较慢，建议低频调用。
 
 ## 端点
 
@@ -49,6 +63,8 @@ node api/server.js
     "catalog": "/api/v1/catalog",
     "archive": "/api/v1/archive",
     "archive_by_capability": "/api/v1/archive/{capability}",
+    "archive_export": "/api/v1/archive/export",
+    "realtime": "/api/v1/realtime/{capability}",
     "provider": "/api/v1/provider/{capability}",
     "status": "/api/v1/status",
     "sources": "/api/v1/sources",
@@ -65,7 +81,7 @@ node api/server.js
 
 ### GET /api/v1/catalog
 
-数据目录：83 个能力的 `id / label / domain / description / fields / variants / key / defaultParams / archive 计数`、当前 provider 与授权信息、归档记录结构 v2 字段。
+可按 `category` 筛选。使用 `GET /api/v1/catalog?view=summary&category=market` 查看行情简表、候选源、最近尝试和备份数。详见[分类与部署](multi-source-deployment.md)。默认 `view=full` 返回 `id / label / domain / description / fields / variants / key / defaultParams / archive 计数`、当前 provider 与授权信息、归档记录结构 v2 字段。
 
 - 与 `node tools/academic_data_ops.js catalog --json` 同源（`src/catalog.js`）。
 - 字段含义、单位、默认参数见 [`capabilities.md`](capabilities.md)。
@@ -80,7 +96,7 @@ node api/server.js
 
 ### GET /api/v1/data-dictionary
 
-返回机器可读数据字典（`docs/data-dictionary.json` 的包装结果）：`dictionary` 含记录结构、83 个能力字段、Provider 清单与能力覆盖矩阵；只读，不访问网络。需要 Bearer token。
+返回机器可读数据字典（`docs/data-dictionary.json` 的包装结果）：`dictionary` 含记录结构、能力字段、Provider 清单与能力覆盖矩阵；只读，不访问网络。接受统一 API Key 或 Bearer 凭据。
 
 ### GET /api/v1/archive 与 GET /api/v1/archive/{capability}
 
@@ -148,6 +164,51 @@ node api/server.js
 - **历史 legacy 记录**可能没有 `schema_version / batch_id / params / authorization_ref`；API 不补造这些字段。
 - 示例中的数值均为合成样例。
 
+### GET /api/v1/archive/export（历史数据下载到本地）
+
+与 `/api/v1/archive` 相同的过滤参数（`capability`、`source`、`data_status`、`authorization`、`q`、`latest` 默认 `true`、`order` 默认 `desc`），另加：
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `format` | `jsonl` | `jsonl`（`application/x-ndjson`，每行一条归档记录，原样保留 v2 字段）或 `csv`（`text/csv; charset=utf-8`，表头 `archived_at,capability,key,source,authorization,authorization_ref,data_status,schema_version,batch_id,params,value`，`params`/`value` 为 JSON 字符串） |
+
+- 分页参数 `limit` / `offset` 不适用于导出：导出的是当前筛选条件下的**全部匹配记录**（上限 200000 行，超出时截断）。
+- 响应头：`Content-Disposition: attachment; filename="academic-<capability|archive>-<UTC时间>.jsonl|csv"`、`X-Export-Rows: <行数>`、`X-Export-Truncated: true|false`。
+- 需要有效 API Key（`--require-key` 或配置静态 token 时；`X-API-Key` 或 `Authorization: Bearer <key>`）；复用归档只读视图缓存；只返回文本，不写归档、不在服务端写文件。客户端示例：`curl.exe -H "X-API-Key: <key>" -OJ "http://127.0.0.1:8787/api/v1/archive/export?capability=quote&latest=true&format=jsonl"`。
+
+### GET /api/v1/realtime/{capability}（实时查询）
+
+可用能力以 `config/realtime_policy.json` 与本实例来源的交集为准。可通过 `/api/v1/catalog?view=summary` 查看。
+
+- **来源与合规**：只使用已启用且 `authorization=open-licensed` 的 provider（不使用 `synthetic` 样例），按 `config/source_policy.json` 的 `order` 自动切换；无 `order` 时使用已加载的非 synthetic 候选源。**不写归档**。
+- **参数**：`config/realtime_policy.json` 的 `params` 为能力默认参数，可被查询参数覆盖；查询参数按能力传递（如 `aShareSpot?code=sh600519&limit=50`、`sector` 无参数、`minute?code=sh600519&period=5&limit=50`）。`limit`/`count` 须为整数；数组/对象非法（400）。
+- **并发策略**（与历史查询分离）：按能力短 TTL 内存缓存（`ttl_ms`）→ 同 `(capability, 合并默认后的 params)` 在途合并（singleflight）→ 上游并发信号量（`upstream.max_concurrency`）+ 有界等待队列（`queue_limit`、`queue_timeout_ms`）→ 失败降级（详见 `concurrency-strategy.md`）。
+- **跨 worker 共享缓存（CLI 默认开启）**：`--workers > 1` 时各 worker 通过 `--realtime-cache-dir`（默认 `<project>/.cache/realtime`）共享快照；同一 key 用目录锁（`<hash>.json.lock`）选出唯一 leader 执行上游刷新（最多等待 `cache.shared_wait_ms`，默认 30s），其它 worker 等待并复用磁盘快照（`meta.shared=true`、`meta.shared_waited=true`）——冷启动 N 个 worker 不再触发 N 次相同上游请求；成功快照写入磁盘缓存，`stale` 降级也会读取共享快照。实测 `aShareSpot` 全市场 24 并发冷启动仅 1 次上游调用，热缓存 3.6MB 响应 32 并发约 47 rps。
+- `aShareSpot` 默认 `params` 为 `{ "limit": 6000 }`（全市场约 5582 行，`ttl_ms=15000`）；需要单只时传 `?code=sh600519`。`limit` 允许上限已从 500 提升到 6000（用于 `D:\dsh` 批量行情的数据源替换）。
+- **响应**（成功示例结构）：
+
+```json
+{
+  "ok": true,
+  "api_version": "v1",
+  "mode": "realtime",
+  "capability": "aShareSpot",
+  "params": { "code": "sh600519", "limit": 50 },
+  "source": "akshare",
+  "provider": { "name": "akshare", "authorization": "open-licensed" },
+  "data": { "count": 1, "rows": [] },
+  "meta": {
+    "cached": false, "cache": "miss", "coalesced": false,
+    "data_status": "open-licensed", "authorization": "open-licensed",
+    "disclaimer": "...", "fetched_at": "...", "stored_at": "...", "expires_at": "...",
+    "ttl_ms": 3000, "stale_ms": 300000, "fallback_used": false, "attempts": [], "upstream_cached": false
+  }
+}
+```
+
+- `meta.cache`：`miss`（新取数）/ `hit`（TTL 内缓存）/ `coalesced`（合并到在途同参数请求）/ `stale`（上游失败，返回 stale_ms 窗口内最近一次成功快照，`meta.stale=true` 且 `meta.upstream_error` 给出失败原因与上游尝试）。
+- 错误：未知能力 404 `CAPABILITY_NOT_FOUND`；未开放实时的能力 400 `REALTIME_NOT_SUPPORTED`；参数非法 400 `INVALID_PARAM`；上游候选源全部失败且无可用 stale 快照 502 `REALTIME_UPSTREAM_FAILED`；并发队列满或排队超时 503 `REALTIME_BUSY`（`Retry-After` 建议 1 秒）；数据源不可用 503 `REALTIME_SOURCE_UNAVAILABLE`。
+
 ### GET /api/v1/provider/{capability}
 
 直接调用当前合规 provider（当前仅 `synthetic`），不读归档、不访问网络。查询参数按能力传递：
@@ -182,12 +243,14 @@ node api/server.js
 |---|---|---|
 | 200 | 成功 | — |
 | 400 | 参数非法（如 `limit` 越界、`latest=maybe`、`authorization` 非法、查询参数中的未知 capability、provider 参数非法） | `INVALID_PARAM`（或 provider 的 `PARAM_MISSING`） |
-| 401 | 启用 token 但未提供/错误 | `UNAUTHORIZED` |
+| 401 | 启用 `--require-key` 或静态 token 时：未提供凭据 | `UNAUTHORIZED` |
+| 401 | 提供了无效或已撤销的 API Key / 错误 token | `INVALID_API_KEY` |
 | 403 | 非回环 `Origin` | `FORBIDDEN_ORIGIN` |
 | 404 | 未知路由，或路径中的未知 capability | `NOT_FOUND` / `CAPABILITY_NOT_FOUND` |
 | 405 | 非 GET（`/mcp` 仅 POST） | `METHOD_NOT_ALLOWED` |
 | 500 | 服务内部错误 / 归档不可用 / manifest 损坏 | `INTERNAL_ERROR` |
 | 502 | provider 调用失败且非参数错误 | provider 错误码（如 `PROVIDER_ERROR`） |
+| 503 | 实时查询上游并发已满/排队超时（`REALTIME_BUSY`），或实时数据源不可用（`REALTIME_SOURCE_UNAVAILABLE`） | 见左 |
 
 ## 示例
 

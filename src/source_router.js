@@ -15,9 +15,22 @@ const fs = require("fs");
 const path = require("path");
 const { ProviderService } = require("./service");
 const { keyFor } = require("./aggregator");
+const { AccumulationStore, isAccumulable } = require("./accumulation");
 
 const NON_RETRYABLE = new Set(["INVALID_PARAM"]);
 const DEFAULT_TOLERANCE = { abs_tol: 1e-6, rel_tol: 1e-6, max_discrepancies: 200 };
+
+// —— 源健康度记忆（降权，不剔除）——
+// 连续失败达到阈值后，该源在冷却窗口内被排到候选顺序末尾：仍保留被尝试的机会，
+// 但健康的源先上，避免每次都先撞同一个正在限流/故障的上游。
+// 这些错误不算「源不健康」：请求本身写错（INVALID_PARAM）、源未加载、源未声明该能力。
+const HEALTH_NEUTRAL_ERRORS = new Set(["INVALID_PARAM", "SOURCE_NOT_AVAILABLE", "CAPABILITY_NOT_SUPPORTED"]);
+const DEFAULT_HEALTH = {
+  enabled: true,
+  failure_threshold: 2,      // 连续失败多少次后降权
+  cooldown_ms: 60 * 1000,    // 降权持续多久
+  max_cooldown_ms: 30 * 60 * 1000, // 反复失败时冷却上限（指数退避）
+};
 // 交叉校验字段归一化（只影响比较，不改写归档/Provider 原始行）：
 // - fullwidth_to_halfwidth：全角 ASCII 等价字符（U+FF01–U+FF5E）与全角空格转半角；
 // - strip_name_colon_prefix：字符串以「同行的 name 字段 + ":"/"："」开头时去掉该前缀（如主通道公告标题 "贵州茅台:贵州茅台2026年…" → "贵州茅台2026年…"）。
@@ -401,10 +414,98 @@ class SourceRouter {
     }));
     this.policy = opts.policy || {};
     this.now = opts.now || (() => Date.now());
+    // 健康度配置：opts.health 优先，其次策略文件 health 段，最后默认值。
+    const policyHealth = (this.policy && this.policy.health) || {};
+    this.health = { ...DEFAULT_HEALTH, ...policyHealth, ...(opts.health || {}) };
+    // 空结果切换：主源返回 0 行时继续尝试下一个候选（静默故障/降级常见于返回空列表）。
+    // 默认开启；若全部候选均为空，返回第一个源的空结果（保持原语义，不报错、不降权）。
+    // 空结果不记入健康度失败——"市场真没数据"与"接口故障"分开判断。
+    this.emptyFallback = opts.emptyFallback !== false;
+    // 失败记忆只存在进程内：不落盘，避免把一次网络抖动永久记成「坏源」。
+    this._healthState = new Map();
+    // 窗口型能力的本地累积缓存（旁路，可选）。opts.accumulation 支持两种形态：
+    //   1) 直接的 AccumulationStore 实例（测试/受控注入）；
+    //   2) { dir, capabilities?, nowIso? } 配置，由本类构造实例。
+    // 未配置时 accumulation=null，取数与累积行为完全退化为原样。
+    this.accumulation = null;
+    if (opts.accumulation) {
+      if (typeof opts.accumulation.merge === "function") this.accumulation = opts.accumulation;
+      else if (opts.accumulation.dir) {
+        this.accumulation = new AccumulationStore({
+          dir: opts.accumulation.dir,
+          now: opts.now,
+          nowIso: opts.accumulation.nowIso,
+          capabilities: opts.accumulation.capabilities,
+          pruning: opts.accumulation.pruning,
+        });
+      }
+    }
   }
 
   names() {
     return this.services.map((s) => s.provider.name);
+  }
+
+  /** 读取某源的健康状态（只读快照，供观测/测试）。 */
+  healthOf(name) {
+    const st = this._healthState.get(name);
+    if (!st) return { failures: 0, demoted: false, cooldown_until: null };
+    const now = this.now();
+    return {
+      failures: st.failures,
+      demoted: st.demotedUntil > now,
+      cooldown_until: st.demotedUntil > now ? new Date(st.demotedUntil).toISOString() : null,
+      last_error_code: st.lastErrorCode || null,
+      last_failure_at: st.lastFailureAt ? new Date(st.lastFailureAt).toISOString() : null,
+    };
+  }
+
+  /** 全部源的健康快照（按候选顺序无关的字典）。 */
+  healthSnapshot() {
+    const out = {};
+    for (const name of this.names()) out[name] = this.healthOf(name);
+    return out;
+  }
+
+  _recordSuccess(name) {
+    // 成功即清零：一次成功说明该源已恢复，不该继续背着历史失败。
+    this._healthState.delete(name);
+  }
+
+  _recordFailure(name, errorCode) {
+    if (!this.health.enabled) return;
+    if (HEALTH_NEUTRAL_ERRORS.has(errorCode)) return;
+    const now = this.now();
+    const st = this._healthState.get(name) || { failures: 0, demotedUntil: 0, demotions: 0 };
+    st.failures += 1;
+    st.lastErrorCode = errorCode;
+    st.lastFailureAt = now;
+    if (st.failures >= this.health.failure_threshold) {
+      // 指数退避：每多降权一次，冷却时间翻倍，封顶 max_cooldown_ms。
+      const factor = Math.pow(2, Math.max(0, st.demotions));
+      const cooldown = Math.min(this.health.cooldown_ms * factor, this.health.max_cooldown_ms);
+      st.demotedUntil = now + cooldown;
+      st.demotions += 1;
+    }
+    this._healthState.set(name, st);
+  }
+
+  /**
+   * 按健康度重排候选顺序：健康的源保持原相对顺序在前，被降权的源排到末尾。
+   * 只降权、绝不剔除——被降权的源仍会被尝试（如果前面的源都失败）。
+   * 显式传入 sources 时不重排：调用方明确指定顺序时尊重其意图。
+   */
+  _applyHealth(order, explicit) {
+    if (!this.health.enabled || explicit) return order.slice();
+    const now = this.now();
+    const healthy = [];
+    const demoted = [];
+    for (const name of order) {
+      const st = this._healthState.get(name);
+      if (st && st.demotedUntil > now) demoted.push(name);
+      else healthy.push(name);
+    }
+    return healthy.concat(demoted);
   }
 
   _service(name) {
@@ -428,11 +529,16 @@ class SourceRouter {
   /**
    * 自动切换取数：按顺序尝试候选源，第一个成功即返回；记录全部尝试。
    * INVALID_PARAM 视为请求本身错误，不在其他源上重复尝试。
+   *
+   * 候选顺序会按健康度重排（显式传 sources 时不重排）：连续失败达阈值的源被排到末尾，
+   * 但不会被剔除——前面的源都失败时它仍会被尝试。attempts 里记录 demoted / demoted_reason 便于观测。
    */
   async fetchWithFailover(capability, params, options) {
     const opts = options || {};
     const p = params || {};
-    const order = this._order(capability, opts.sources, "order");
+    const configuredOrder = this._order(capability, opts.sources, "order");
+    const explicitSources = Array.isArray(opts.sources) && opts.sources.length > 0;
+    const order = this._applyHealth(configuredOrder, explicitSources && !opts.applyHealth);
     const attempts = [];
     if (order.length === 0) {
       return {
@@ -444,6 +550,13 @@ class SourceRouter {
         meta: { fallback_used: false, attempts },
       };
     }
+    // 容灾取数语义是「第一个成功源即采用」，因此默认用跨源共享缓存域：
+    // 主源失败切到备用源时可直接命中同参数结果，不必重新回源。
+    // 调用方显式传 cacheScope 可覆盖；crossCheck 路径不受影响（它强制 provider 隔离）。
+    const fetchOpts = opts.cacheScope ? opts : { ...opts, cacheScope: "shared" };
+    const orderChanged = order.join(",") !== configuredOrder.join(",");
+    // 空结果兜底：记住第一个成功但 0 行的结果，若后续候选也全空则返回它（保持原语义）。
+    let firstEmpty = null;
     for (const name of order) {
       const svc = this._service(name);
       if (!svc) {
@@ -455,25 +568,108 @@ class SourceRouter {
         continue;
       }
       const started = this.now();
-      const res = await svc.get(capability, p, opts);
+      const res = await svc.get(capability, p, fetchOpts);
       const attempt = {
         source: name, stage: "fetched", ok: Boolean(res.ok),
         duration_ms: Math.max(0, this.now() - started),
         cached: Boolean(res.meta && res.meta.cached),
         authorization: svc.provider.authorization,
       };
+      // 记录降权信息：便于观测「为什么这个源排在后面」。
+      const health = this.healthOf(name);
+      if (health.demoted) {
+        attempt.demoted = true;
+        attempt.demoted_reason = `连续失败 ${health.failures} 次（最近错误 ${health.last_error_code}），冷却至 ${health.cooldown_until}`;
+      }
       if (res.ok) {
-        attempt.rows = Array.isArray(res.data && res.data.rows) ? res.data.rows.length : null;
+        const rows = Array.isArray(res.data && res.data.rows) ? res.data.rows : null;
+        attempt.rows = rows ? rows.length : null;
         attempts.push(attempt);
+        this._recordSuccess(name);
+        // 空结果不算故障：不降权、不中断；若开启空结果切换且有后续候选，继续尝试。
+        if (this.emptyFallback && rows && rows.length === 0) {
+          attempt.empty_result = true;
+          if (!firstEmpty) {
+            firstEmpty = {
+              ok: true, capability, params: p, source: name, data: res.data, error: null,
+              meta: {
+                ...(res.meta || {}),
+                fallback_used: false,
+                health_reordered: orderChanged,
+                empty_result: true,
+                attempts,
+              },
+            };
+          }
+          continue;
+        }
+        // 旁路累积：仅对白名单窗口型能力，且仅在配置了 accumulation 时写入。
+        // 该写入不影响返回信封（data/meta 与从前完全一致），失败也不改变取数结果。
+        let accumulation = null;
+        if (this.accumulation && isAccumulable(capability)) {
+          try {
+            accumulation = this.accumulation.merge(capability, p, res.data, {
+              source: name,
+              authorization: svc.provider.authorization,
+            });
+          } catch (err) {
+            accumulation = { ok: false, reason: "MERGE_FAILED", message: String(err && err.message ? err.message : err) };
+          }
+        }
         return {
           ok: true, capability, params: p, source: name, data: res.data, error: null,
-          meta: { ...(res.meta || {}), fallback_used: attempts.length > 1, attempts },
+          meta: {
+            ...(res.meta || {}),
+            fallback_used: attempts.length > 1,
+            health_reordered: orderChanged,
+            ...(attempts.some((a) => a.empty_result)
+              ? { empty_fallback_used: true, empty_sources: attempts.filter((a) => a.empty_result).map((a) => a.source) }
+              : {}),
+            ...(accumulation ? { accumulation } : {}),
+            attempts,
+          },
         };
       }
       attempt.error_code = (res.error && res.error.code) || "PROVIDER_ERROR";
       attempt.error_message = (res.error && res.error.message) || "provider 取数失败";
       attempts.push(attempt);
+      this._recordFailure(name, attempt.error_code);
       if (NON_RETRYABLE.has(attempt.error_code)) break;
+    }
+    // 共享缓存兜底：全部候选源都失败后，才尝试同 authorization 内任一源此前成功写入的结果。
+    // 放在最后是为了不颠倒容灾优先级——健康的主源永远先用自己的数据。
+    // 请求本身错误（INVALID_PARAM 等）不做兜底：那不是「取不到数」，而是请求写错了。
+    const nonRetryable = attempts.some((a) => NON_RETRYABLE.has(a.error_code));
+    if (!nonRetryable && fetchOpts.cacheScope === "shared") {
+      for (const name of order) {
+        const svc = this._service(name);
+        if (!svc || !this._declares(svc, capability)) continue;
+        const rescued = svc.readShared(capability, p);
+        if (!rescued) continue;
+        const origin = (rescued.meta && rescued.meta.cache_origin_provider) || name;
+        attempts.push({
+          source: name, stage: "cache_rescue", ok: true,
+          cached: true, cache_origin_provider: origin,
+          authorization: svc.provider.authorization,
+          rows: Array.isArray(rescued.data && rescued.data.rows) ? rescued.data.rows.length : null,
+        });
+        return {
+          ok: true, capability, params: p, source: origin, data: rescued.data, error: null,
+          meta: {
+            ...(rescued.meta || {}),
+            fallback_used: true, cache_rescue: true, degraded: true,
+            upstream_error: "所有候选源均取数失败，返回共享缓存中最近一次成功结果",
+            attempts,
+          },
+        };
+      }
+    }
+    // 全部候选均为空结果：返回第一个源的空结果（保持原语义——"市场真没数据"不是错误）。
+    // 放在共享缓存兜底之后：若缓存里有此前成功写入的非空数据，优先返回缓存更有价值。
+    if (firstEmpty) {
+      firstEmpty.meta.attempts = attempts;
+      firstEmpty.meta.fallback_used = attempts.length > 1;
+      return firstEmpty;
     }
     return {
       ok: false, capability, params: p, source: null, data: null,
@@ -483,6 +679,57 @@ class SourceRouter {
         attempts,
       },
       meta: { fallback_used: attempts.length > 1, attempts },
+    };
+  }
+
+  /**
+   * 显式取「累积历史」：先走正常容灾取数（成功即旁路 merge 进累积缓存），
+   * 再把本地累积的全部历史作为 data.rows 返回，使超出上游窗口的日期仍可回溯。
+   *
+   * 这是 opt-in 方法：普通 fetch/fetchWithFailover 的返回语义完全不变。
+   * 未配置累积、能力不在白名单、或取数失败时，退化为普通取数结果并标注原因。
+   * data 保留本次取数的 fields/units 骨架，仅 rows/count 替换为按主键去重后的累积历史。
+   */
+  async fetchAccumulated(capability, params, options) {
+    const opts = options || {};
+    const p = params || {};
+    const fresh = await this.fetchWithFailover(capability, p, opts);
+    if (!fresh.ok || !this.accumulation || !isAccumulable(capability)) {
+      return {
+        ...fresh,
+        meta: {
+          ...(fresh.meta || {}),
+          accumulated: false,
+          accumulation_reason: !fresh.ok ? "FETCH_FAILED" : (!this.accumulation ? "NO_STORE" : "NOT_ACCUMULABLE"),
+        },
+      };
+    }
+    const authorization = fresh.meta && fresh.meta.authorization ? fresh.meta.authorization : null;
+    const history = this.accumulation.historyEnvelope(capability, { authorization });
+    const base = fresh.data && typeof fresh.data === "object" && !Array.isArray(fresh.data) ? fresh.data : {};
+    const data = { ...base, rows: history.rows, count: history.rows.length };
+    return {
+      ...fresh,
+      data,
+      meta: {
+        ...(fresh.meta || {}),
+        accumulated: true,
+        accumulation: {
+          upstream_rows: Array.isArray(base.rows) ? base.rows.length : 0,
+          accumulated_rows: history.rows.length,
+          accumulated_at: history.accumulated_at,
+          // 透传本次旁路 merge 的裁剪统计（fetchWithFailover 已写入 fresh.meta.accumulation）
+          ...(fresh.meta && fresh.meta.accumulation && typeof fresh.meta.accumulation.pruned === "number"
+            ? { pruned: fresh.meta.accumulation.pruned } : {}),
+          ...(fresh.meta && fresh.meta.accumulation && typeof fresh.meta.accumulation.expired === "number"
+            ? { expired: fresh.meta.accumulation.expired } : {}),
+          ...(fresh.meta && fresh.meta.accumulation && typeof fresh.meta.accumulation.expired_by_data === "number"
+            ? { expired_by_data: fresh.meta.accumulation.expired_by_data } : {}),
+          ...(history.date_injected
+            ? { date_injected: true, note: "data.rows 为本地累积历史（按参数 date|主键去重，并为主键仅 code 的行注入 date 字段），含超出上游窗口的日期" }
+            : { note: "data.rows 为本地累积历史（按 catalog 主键去重，含超出上游窗口的日期），非本次上游原样返回" }),
+        },
+      },
     };
   }
 
@@ -523,7 +770,9 @@ class SourceRouter {
         sourceResults.push({ source: name, ok: false, rows: 0, error_code: "CAPABILITY_NOT_SUPPORTED", error_message: `provider ${name} 未声明能力 ${capability}` });
         continue;
       }
-      const res = await svc.get(capability, p, opts);
+      // 交叉校验必须按源隔离取数：若允许跨源共享缓存，多个源会命中同一份结果，
+      // 一致性校验退化为自我比较，discrepancies 永远为 0 —— 那是假的一致。
+      const res = await svc.get(capability, p, { ...opts, cacheScope: "provider" });
       if (!res.ok) {
         sourceResults.push({
           source: name, ok: false, rows: 0,

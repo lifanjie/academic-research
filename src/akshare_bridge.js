@@ -25,7 +25,7 @@ const cooldowns = new Map();
 // 东方财富（含 push2 行情与东方财富数据中心）的 action 集合；限流时按来源域冷却，
 // 避免东财限流波及其它来源（新浪/同花顺/腾讯/交易所/巨潮/中证/乐咕等）。
 const EASTMONEY_ACTIONS = new Set([
-  "fund_flow_individual", "lhb_detail", "macro_basic", "global_news",
+  "fund_flow_rank", "fund_flow_individual", "fund_flow_minute", "fund_flow_batch", "lhb_detail", "macro_basic", "global_news",
   "shareholder_count", "top_shareholders", "dividend_detail", "suspension_list",
   "repurchase_list", "block_trade_detail", "limit_up_pool", "broken_board_pool",
   "restricted_release_queue", "ipo_review_list", "lhb_agency_list",

@@ -19,7 +19,7 @@ test("akshare provider maps Tencent history rows to quote units/fields and calls
     };
   };
   const provider = new AKShareProvider({ bridge, now: () => Date.UTC(2026, 11, 16) });
-  assert.deepEqual(provider.capabilities(), ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "etfPcf", "financeIndicator", "etfThsSpot", "financeKeyIndicator"]);
+  assert.deepEqual(provider.capabilities(), ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "sectorFundFlow", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot"]);
   assert.equal(provider.authorization, "open-licensed");
   assert.equal(provider.authorizationRef, "licenses/akshare/LICENSE.md");
   const source = inspectSources().sources.find((s) => s.id === "akshare");
@@ -790,10 +790,10 @@ test("akshare provider maps dividend rows to normalized fields and percent yield
   assert.equal(requests[0].params.symbol, "600519");
   assert.deepEqual(result.data.fields, [
     "report_period", "earnings_disclosure_date", "bonus_total_ratio", "bonus_share_ratio",
-    "transfer_share_ratio", "cash_dividend_ratio", "total_cash_dividend", "cash_dividend_desc", "dividend_yield",
+    "transfer_share_ratio", "cash_dividend_ratio", "total_cash_dividend", "dividend_ttm", "cash_dividend_desc", "dividend_yield",
     "eps", "bvps", "capital_reserve_per_share", "undistributed_profit_per_share",
     "net_profit_yoy", "total_shares", "plan_notice_date", "record_date",
-    "ex_dividend_date", "progress", "latest_notice_date",
+    "ex_dividend_date", "payment_date", "shares_arrival_date", "progress", "latest_notice_date",
   ]);
   assert.equal(result.data.count, 2);
   assert.equal(result.data.rows[0].report_period, "2026-09-30");
@@ -2100,7 +2100,7 @@ test("akshare provider maps CNINFO company profile with dates and 26 fields", as
   assert.equal(requests[0].action, "company_profile");
   assert.equal(requests[0].params.symbol, "600519");
   assert.equal(result.data.count, 1);
-  assert.equal(result.data.fields.length, 26);
+  assert.equal(result.data.fields.length, 28);
   assert.equal(result.data.fields[0], "code");
   assert.equal(result.data.fields[25], "company_intro");
   assert.equal(result.data.rows[0].code, "sh600519");
@@ -2558,7 +2558,7 @@ test("akshare provider maps Sina A-share spot rows sorted by amount with code fi
   const result = await provider.fetch("aShareSpot", { limit: 2 });
   assert.equal(requests[0].action, "a_share_spot");
   assert.equal(result.data.count, 2);
-  assert.equal(result.data.fields.length, 41);
+  assert.equal(result.data.fields.length, 48);
   assert.equal(result.data.fields[0], "code");
   assert.equal(result.data.fields[13], "ticktime");
   assert.equal(result.data.rows[0].code, "sh600519");
@@ -4435,9 +4435,10 @@ test("akshare provider maps THS profit sheet long rows for financeSheet capabili
   const result = await provider.fetch("financeSheet", { code: "sh600519", indicator: "按报告期", limit: 2 });
   assert.equal(requests[0].action, "profit_sheet_ths");
   assert.deepEqual(requests[0].params, { symbol: "600519", indicator: "按报告期" });
-  assert.equal(result.data.fields.length, 10);
+  assert.equal(result.data.fields.length, 11);
   assert.equal(result.data.count, 2);
   assert.equal(result.data.rows[0].metric_name, "operating_profit");
+  assert.equal(result.data.rows[0].statement, "profit");
   assert.equal(result.data.rows[0].value, 61411291686.27);
   assert.equal(result.data.rows[0].single, 27579242794.34);
   assert.equal(result.data.rows[1].metric_name, "research_and_development_expenses");

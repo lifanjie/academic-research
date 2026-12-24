@@ -1,6 +1,6 @@
 # 国家统计局（`nbs`）接入就绪评估（设计稿，未授权 → 未实现、未启用）
 
-> **状态：待用户确认 / 待授权**。`config/data_sources.json` 中 `nbs` 保持 `enabled=false`、`authorization=null`；**尚未实现 Provider、尚未调用任何 NBS 数据接口、未写归档**。本文件是「7 个待授权源继续推进」第 2 轮的就绪评估：把用户确认后要做的事、边界与验收提前定清，**不构成法律意见，也不构成许可**。条款原文摘录与评估见 `licenses/nbs/TERMS.md`。
+> **状态（2026-12-21 更新）：已排除，不再申请或启用。** 用户决定排除所有需要申请/另行授权的外部数据源；`config/data_sources.json` 中 `nbs` 现为 `excluded=true`、`enabled=false`、`authorization=null`，保留本设计稿作历史记录。以下“待用户确认 / 待授权”“尚未实现 Provider、尚未调用任何 NBS 数据接口”的描述均为 2026-12-17 历史状态。
 
 ## 1. 为什么优先推进 `nbs`（vs 其余 6 源）
 
