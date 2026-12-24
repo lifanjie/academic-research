@@ -9,7 +9,7 @@ const path = require("path");
 const { createDataApiServer } = require("../api/server.js");
 const { createAdminServer } = require("../admin/server.js");
 const { RealtimeGateway } = require("../src/realtime_gateway.js");
-const { exportArchive, DataAccessError } = require("../src/data_access.js");
+const { exportArchive, DataAccessError, DISCLAIMER } = require("../src/data_access.js");
 const { runAggregate } = require("../tools/academic_data_ops.js");
 
 function listen(server) {
@@ -144,13 +144,15 @@ test("data API: /archive/export download and /realtime/{capability} with injecte
     assert.equal(r.data.meta.authorization, "open-licensed");
     assert.equal(r.data.meta.data_status, "open-licensed");
     assert.equal(r.data.meta.ttl_ms, 5000);
-    assert.equal(r.data.meta.disclaimer, "测试实时声明");
+    assert.equal(r.data.meta.disclaimer, DISCLAIMER, "upstream provider disclaimer must not be forwarded to external API responses");
+    assert.ok(!r.data.meta.disclaimer.includes("测试实时声明"));
     assert.deepEqual(received, { cap: "aShareSpot", params: { code: "sz000001", limit: 5 }, opts: {} });
     assert.equal(upstreamCalls, 1);
 
     r = await req(base, "GET", "/api/v1/realtime/aShareSpot?code=sz000001&limit=5");
     assert.equal(r.status, 200);
     assert.equal(r.data.meta.cache, "hit");
+    assert.equal(r.data.meta.disclaimer, DISCLAIMER, "cached responses keep the generic academic-research disclaimer");
     assert.equal(upstreamCalls, 1, "second request served from short-TTL cache");
 
     // Policy default params apply when the query string has none of them.

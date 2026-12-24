@@ -22,10 +22,12 @@ const crypto = require("crypto");
 const { loadConfiguredProviders } = require("./provider_loader");
 const { SourceRouter, loadSourcePolicy } = require("./source_router");
 const { DEFAULT_PARAMS, CAPABILITY_IDS } = require("./catalog");
-const { DataAccessError } = require("./data_access");
+const { DataAccessError, DISCLAIMER } = require("./data_access");
 const { sweepRealtimeCache, DEFAULT_GC_GRACE_MS, DEFAULT_GC_INTERVAL_MS, DEFAULT_REALTIME_MAX_BYTES } = require("./cache_gc");
 
-const REALTIME_DISCLAIMER = "实时/最新快照来自开放许可上游数据源，经短 TTL 缓存与并发限制返回（非逐笔、非交易所官方授权）；数据可能延迟或为最近交易日快照，请以返回的 fetched_at/source 为准；仅供学术研究，不构成投资建议。";
+// 对外接口统一返回 academic-research 的通用声明；上游 Provider 的专属声明/许可路径不进入接口响应
+// （它们仍保留在 Provider 内部响应、归档记录 attribution/license 字段与 licenses/ 许可文件中）。
+const REALTIME_DISCLAIMER = DISCLAIMER;
 const DEFAULT_MAX_CACHE_BYTES = 128 * 1024 * 1024; // 实时内存缓存字节预算默认 128 MiB（0 = 仅按条数限制）
 
 function isPlainObject(v) {
@@ -383,6 +385,7 @@ class RealtimeGateway {
         cached: true, cache: "hit",
         age_ms: Math.max(0, now - entry.storedAt),
         expires_in_ms: Math.max(0, entry.expiresAt - now),
+        disclaimer: REALTIME_DISCLAIMER,
       },
     };
   }
@@ -497,6 +500,7 @@ class RealtimeGateway {
         meta: {
           ...entry.response.meta,
           cached: true, cache: "stale", stale: true,
+          disclaimer: REALTIME_DISCLAIMER,
           age_ms: Math.max(0, now - entry.storedAt),
           stale_expires_in_ms: Math.max(0, entry.staleUntil - now),
           upstream_error: err instanceof DataAccessError
@@ -595,7 +599,7 @@ class RealtimeGateway {
               cached: false, cache: "miss", coalesced: false,
               data_status: (res.meta && res.meta.data_status) || "unknown",
               authorization,
-              disclaimer: (res.meta && res.meta.disclaimer) || REALTIME_DISCLAIMER,
+              disclaimer: REALTIME_DISCLAIMER,
               fetched_at: new Date(now).toISOString(),
               stored_at: new Date(now).toISOString(),
               expires_at: new Date(now + ttl).toISOString(),
@@ -737,7 +741,7 @@ class RealtimeGateway {
       this.stats.coalesced += 1;
       const res = await pending;
       if (!res.meta.stale || this.now() <= this.cache.get(key)?.staleUntil) {
-        return { ...res, meta: { ...res.meta, coalesced: true,
+        return { ...res, meta: { ...res.meta, coalesced: true, disclaimer: REALTIME_DISCLAIMER,
           ...(res.meta.stale ? {} : { cached: false, cache: "coalesced" }) } };
       }
       throw new DataAccessError("REALTIME_UPSTREAM_FAILED", "共享的降级快照已过期", 502);
@@ -759,6 +763,7 @@ class RealtimeGateway {
             ...staleEntry.response.meta,
             cached: true, cache: "stale", stale: true,
             stale_while_revalidate: true, refreshing: true,
+            disclaimer: REALTIME_DISCLAIMER,
             age_ms: Math.max(0, now - staleEntry.storedAt),
           },
         };
