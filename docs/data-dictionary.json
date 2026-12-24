@@ -10318,7 +10318,8 @@
         "futuresSpot",
         "youziSeats",
         "dabanDaily",
-        "dabanLadder"
+        "dabanLadder",
+        "lhbDetail"
       ],
       "blockers": [],
       "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html"
@@ -11718,7 +11719,9 @@
       "disabled_providers": []
     },
     "lhbDetail": {
-      "enabled_providers": [],
+      "enabled_providers": [
+        "akshare"
+      ],
       "disabled_providers": []
     },
     "lhbList": {

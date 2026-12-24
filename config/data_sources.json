@@ -528,7 +528,8 @@
         "futuresSpot",
         "youziSeats",
         "dabanDaily",
-        "dabanLadder"
+        "dabanLadder",
+        "lhbDetail"
       ],
       "planned_capabilities": [],
       "planned_extra_fields": {

@@ -263,7 +263,7 @@
 | `tailChase` | - |
 | `dabanDaily` | `akshare` |
 | `dabanLadder` | `akshare` |
-| `lhbDetail` | - |
+| `lhbDetail` | `akshare` |
 | `lhbList` | `akshare` |
 | `youziSeats` | `akshare` |
 | `northboundSector` | - |

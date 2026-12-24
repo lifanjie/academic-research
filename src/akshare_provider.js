@@ -504,7 +504,7 @@ const FUND_HOLDINGS_DETAIL_FIELDS = [
 ];
 const BUFFETT_INDEX_FIELDS = ["trade_date", "close", "total_market_value", "gdp"];
 const EQUITY_BOND_SPREAD_FIELDS = ["trade_date", "hs300_index", "equity_bond_spread", "equity_bond_spread_ma"];
-const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "lhbList", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "bigOrderHistory", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "youziSeats", "dabanDaily", "dabanLadder"];
+const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "lhbList", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "bigOrderHistory", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "youziSeats", "dabanDaily", "dabanLadder", "lhbDetail"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function clampInt(value, min, max, fallback) {
@@ -836,6 +836,7 @@ class AKShareProvider extends DataProvider {
     if (capability === "youziSeats") return this._fetchYouziSeats(params || {});
     if (capability === "dabanDaily") return this._fetchDabanDaily(params || {});
     if (capability === "dabanLadder") return this._fetchDabanLadder(params || {});
+    if (capability === "lhbDetail") return this._fetchLhbDetail(params || {});
     if (capability === "macro") return this._fetchMacro(params || {});
     if (capability === "news") return this._fetchNews(params || {});
     if (capability === "sector") return this._fetchSector(params || {});
@@ -2429,6 +2430,95 @@ class AKShareProvider extends DataProvider {
       meta: {
         data_status: "open-licensed",
         disclaimer: DISCLAIMER + "；dabanDaily 为项目基于东财涨停池/炸板池（AKShare stock_zt_pool_em / stock_zt_pool_zbgc_em，action limit_up_pool / broken_board_pool）派生的打板日报：limit_up_count=涨停池去重代码数、broken_count=炸板池去重代码数、break_rate=broken/(limit_up+broken)*100、seal_rate=limit_up/(limit_up+broken)*100、max_streak=最大连板数、lianban_count=连板数≥2 家数；promotion_rate（晋级率）源端未提供口径为 null；与 ashareapi 打板日报口径可能不同，仅用于学术研究",
+      },
+    };
+  }
+
+  /**
+   * lhbDetail：龙虎榜个股详情（降级实现）：复用东财龙虎榜详情 action `lhb_detail`（stock_lhb_detail_em）
+   * 取名称/上榜原因/买入合计/卖出合计/净买入；并对该股票当日调用 `lhb_stock_seats`（stock_lhb_stock_detail_em，买入与卖出前五席位）。
+   * 每行一个席位：seat_name/buy/sell 来自席位 action；date/code/name/group_name/reason/buy_total/sell_total/net_buy 来自详情。
+   * 同一股票多条上榜原因时仅取首条；席位按营业部名称去重（同一营业部同时出现在买入与卖出前五时只保留首次出现行）。
+   * 属东财作用域：受冷却约束，冷却期返回 AKSHARE_RATE_LIMITED，不重试、不绕过限流。
+   */
+  async _fetchLhbDetail(p) {
+    const code = normalizeCode(p.code || "sh600519");
+    const dateStr = normalizeReportDate(p.date || formatDateUtc(new Date(this._now())));
+    if (!dateStr) throw new ProviderError("INVALID_PARAM", "lhbDetail date 须为 YYYY-MM-DD 或 YYYYMMDD");
+    const compact = dateStr.replace(/-/g, "");
+    const limit = clampInt(p.limit, 1, 100, 50);
+    let detail;
+    try {
+      detail = await this._bridge({ action: "lhb_detail", params: { start_date: compact, end_date: compact } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!detail || detail.ok !== true || !Array.isArray(detail.rows)) {
+      const error = detail && detail.error ? detail.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare lhbDetail（lhb_detail）bridge 返回格式不符合预期");
+    }
+    let hit = null;
+    for (const row of detail.rows) {
+      if (!row) continue;
+      let rowCode;
+      try { rowCode = normalizeCode(String(row["代码"] || "").trim()); } catch (err) { continue; }
+      if (rowCode === code && String(row["上榜日"] || "").slice(0, 10) === dateStr) { hit = row; break; }
+    }
+    if (!hit) throw new ProviderError("NO_DATA", `东财龙虎榜详情在 ${dateStr} 未找到 ${code}（该股票当日未上榜或源端无数据）`);
+    const name = hit["名称"] === null || hit["名称"] === undefined ? null : String(hit["名称"]).trim();
+    const reason = hit["上榜原因"] === null || hit["上榜原因"] === undefined ? null : String(hit["上榜原因"]).trim() || null;
+    const buyTotal = num(hit["龙虎榜买入额"]);
+    const sellTotal = num(hit["龙虎榜卖出额"]);
+    const netBuy = num(hit["龙虎榜净买额"]);
+    const seen = new Set();
+    const seatRows = [];
+    for (const side of ["买入", "卖出"]) {
+      let result;
+      try {
+        result = await this._bridge({ action: "lhb_stock_seats", params: { symbol: code.slice(2), date: compact, flag: side } });
+      } catch (err) {
+        if (err instanceof ProviderError) throw err;
+        throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+      }
+      if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+        const error = result && result.error ? result.error : {};
+        throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare lhbDetail（lhb_stock_seats）bridge 返回格式不符合预期");
+      }
+      for (const row of result.rows) {
+        if (!row) continue;
+        const seatName = String(row["交易营业部名称"] || "").trim();
+        if (!seatName || seen.has(seatName)) continue;
+        seen.add(seatName);
+        const typeText = row["类型"] === null || row["类型"] === undefined ? "" : String(row["类型"]).trim();
+        seatRows.push({
+          date: dateStr,
+          code,
+          name,
+          group_name: typeText || reason,
+          reason: typeText || reason,
+          buy_total: buyTotal,
+          sell_total: sellTotal,
+          net_buy: netBuy,
+          seat_name: seatName,
+          buy: num(row["买入金额"]),
+          sell: num(row["卖出金额"]),
+        });
+      }
+    }
+    if (!seatRows.length) throw new ProviderError("NO_DATA", `东财龙虎榜席位在 ${dateStr} ${code} 未返回有效席位行`);
+    const rows = seatRows.slice(0, limit);
+    return {
+      source: this.name,
+      data: {
+        count: rows.length,
+        fields: ["date", "code", "name", "group_name", "reason", "buy_total", "sell_total", "net_buy", "seat_name", "buy", "sell"],
+        units: { buy_total: "元", sell_total: "元", net_buy: "元", buy: "元", sell: "元" },
+        rows,
+      },
+      meta: {
+        data_status: "open-licensed",
+        disclaimer: DISCLAIMER + "；lhbDetail 为降级实现：上榜信息/买入合计/卖出合计/净买入来自东财龙虎榜详情（AKShare stock_lhb_detail_em，action lhb_detail，与 lhb/lhbList 同源），席位来自东财个股龙虎榜席位（AKShare stock_lhb_stock_detail_em，action lhb_stock_seats，买入/卖出前五）；group_name 与 reason 取源「类型/上榜原因」文案；同一股票多条上榜原因时仅取首条；席位按营业部名称去重（同一营业部同时出现在买入与卖出前五时只保留首次出现行）；与 ashareapi /v1/lhb-detail 的分榜单/昨日排名等字段不等价",
       },
     };
   }
