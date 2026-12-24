@@ -10210,6 +10210,7 @@
         "finance",
         "fundFlow",
         "lhb",
+        "lhbList",
         "macro",
         "news",
         "sector",
@@ -11714,7 +11715,9 @@
       "disabled_providers": []
     },
     "lhbList": {
-      "enabled_providers": [],
+      "enabled_providers": [
+        "akshare"
+      ],
       "disabled_providers": []
     },
     "youziSeats": {

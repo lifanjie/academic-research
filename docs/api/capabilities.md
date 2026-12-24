@@ -264,7 +264,7 @@
 | `dabanDaily` | - |
 | `dabanLadder` | - |
 | `lhbDetail` | - |
-| `lhbList` | - |
+| `lhbList` | `akshare` |
 | `youziSeats` | - |
 | `northboundSector` | - |
 

@@ -65,6 +65,9 @@
     "bigOrderHistory": [
       "akshare"
     ],
+    "lhbList": [
+      "akshare"
+    ],
     "sector": [
       "akshare",
       "akshare_sector_sina"
