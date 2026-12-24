@@ -529,7 +529,8 @@
         "youziSeats",
         "dabanDaily",
         "dabanLadder",
-        "lhbDetail"
+        "lhbDetail",
+        "bigOrderFlowFull"
       ],
       "planned_capabilities": [],
       "planned_extra_fields": {

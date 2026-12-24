@@ -504,7 +504,7 @@ const FUND_HOLDINGS_DETAIL_FIELDS = [
 ];
 const BUFFETT_INDEX_FIELDS = ["trade_date", "close", "total_market_value", "gdp"];
 const EQUITY_BOND_SPREAD_FIELDS = ["trade_date", "hs300_index", "equity_bond_spread", "equity_bond_spread_ma"];
-const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "lhbList", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "bigOrderHistory", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "youziSeats", "dabanDaily", "dabanLadder", "lhbDetail"];
+const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "lhbList", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "bigOrderHistory", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "youziSeats", "dabanDaily", "dabanLadder", "lhbDetail", "bigOrderFlowFull"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function clampInt(value, min, max, fallback) {
@@ -837,6 +837,7 @@ class AKShareProvider extends DataProvider {
     if (capability === "dabanDaily") return this._fetchDabanDaily(params || {});
     if (capability === "dabanLadder") return this._fetchDabanLadder(params || {});
     if (capability === "lhbDetail") return this._fetchLhbDetail(params || {});
+    if (capability === "bigOrderFlowFull") return this._fetchBigOrderFlowFull(params || {});
     if (capability === "macro") return this._fetchMacro(params || {});
     if (capability === "news") return this._fetchNews(params || {});
     if (capability === "sector") return this._fetchSector(params || {});
@@ -2519,6 +2520,72 @@ class AKShareProvider extends DataProvider {
       meta: {
         data_status: "open-licensed",
         disclaimer: DISCLAIMER + "；lhbDetail 为降级实现：上榜信息/买入合计/卖出合计/净买入来自东财龙虎榜详情（AKShare stock_lhb_detail_em，action lhb_detail，与 lhb/lhbList 同源），席位来自东财个股龙虎榜席位（AKShare stock_lhb_stock_detail_em，action lhb_stock_seats，买入/卖出前五）；group_name 与 reason 取源「类型/上榜原因」文案；同一股票多条上榜原因时仅取首条；席位按营业部名称去重（同一营业部同时出现在买入与卖出前五时只保留首次出现行）；与 ashareapi /v1/lhb-detail 的分榜单/昨日排名等字段不等价",
+      },
+    };
+  }
+
+  /**
+   * bigOrderFlowFull：全天大单逐笔（项目派生）：基于腾讯历史分时成交（AKShare stock_zh_a_tick_tx，action tick_tx）。
+   * 源返回当日（或最近交易日）开市至抓取时刻的逐笔成交：成交时间(HH:MM:SS)、成交价格、成交量(手)、成交金额(元)、性质(买盘/卖盘)。
+   * 按成交金额 ≥ threshold（默认 1000000 元）过滤为大单；volume=成交量(手)×100 股；side=源性质；time 前缀抓取时刻北京日期；
+   * 按契约主键 code|time|price|volume 去重；时间升序；超过 limit（1–5000 默认 2000）时保留最新 limit 条。
+   * 注意：不是交易所逐笔委托/逐笔成交，也不是主动/被动四方向口径；盘中抓取为当日截至抓取时刻的部分数据；不重试不绕过限流。
+   */
+  async _fetchBigOrderFlowFull(p) {
+    const code = normalizeCode(p.code || "sh600519");
+    const threshold = Number.isFinite(Number(p.threshold)) && Number(p.threshold) >= 0 ? Number(p.threshold) : 1000000;
+    const limit = clampInt(p.limit, 1, 5000, 2000);
+    let result;
+    try {
+      result = await this._bridge({ action: "tick_tx", params: { symbol: code } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare tick_tx bridge 返回格式不符合预期");
+    }
+    const dateStr = new Date(this._now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const seen = new Set();
+    const all = [];
+    for (const raw of result.rows) {
+      if (!raw) continue;
+      const clock = String(raw["成交时间"] || "").trim();
+      if (!/^\d{2}:\d{2}:\d{2}$/.test(clock)) continue;
+      const price = num(raw["成交价格"]);
+      const lots = num(raw["成交量"]);
+      const amount = num(raw["成交金额"]);
+      if (price === null || lots === null || amount === null) continue;
+      if (amount < threshold) continue;
+      const volume = Math.round(lots * 100 * 100) / 100;
+      const time = `${dateStr} ${clock}`;
+      const key = `${code}|${time}|${price}|${volume}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const side = raw["性质"] === null || raw["性质"] === undefined ? null : String(raw["性质"]).trim() || null;
+      all.push({ code, time, price, volume, amount, side });
+    }
+    all.sort((a, b) => a.time.localeCompare(b.time));
+    if (!all.length) {
+      throw new ProviderError("NO_DATA", `腾讯分时成交未返回达到阈值 ${threshold} 元的 ${code} 大单（可能为非交易时段、金额阈值过高或源端无数据）`);
+    }
+    const rows = all.slice(-limit);
+    return {
+      source: this.name,
+      data: {
+        code,
+        threshold,
+        total_matched: all.length,
+        truncated: all.length > rows.length,
+        count: rows.length,
+        fields: ["code", "time", "price", "volume", "amount", "side"],
+        units: { price: "元", volume: "股", amount: "元" },
+        rows,
+      },
+      meta: {
+        data_status: "open-licensed",
+        disclaimer: DISCLAIMER + "；bigOrderFlowFull 为项目基于腾讯历史分时成交（AKShare stock_zh_a_tick_tx，action tick_tx）派生的大单逐笔：按成交金额≥threshold（默认 1000000 元）过滤，volume=成交量(手)×100 股，side=源「性质」（买盘/卖盘/中性盘，非主动/被动四方向），time 前缀抓取时刻北京日期；源返回当日（或最近交易日）开市至抓取时刻的数据，盘中为部分日；按 code|time|price|volume 去重；不是交易所逐笔委托或官方 L2 数据，不构成投资建议",
       },
     };
   }

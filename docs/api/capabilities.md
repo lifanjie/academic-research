@@ -256,7 +256,7 @@
 | `bigOrderHistory` | `synthetic`、`akshare` |
 | `bigOrderSplit` | `synthetic` |
 | `bigOrderRank` | `synthetic`、`akshare` |
-| `bigOrderFlowFull` | - |
+| `bigOrderFlowFull` | `akshare` |
 | `marketMood` | - |
 | `newHigh` | - |
 | `limitReason` | - |

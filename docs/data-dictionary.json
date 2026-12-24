@@ -10319,7 +10319,8 @@
         "youziSeats",
         "dabanDaily",
         "dabanLadder",
-        "lhbDetail"
+        "lhbDetail",
+        "bigOrderFlowFull"
       ],
       "blockers": [],
       "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html"
@@ -11687,7 +11688,9 @@
       "disabled_providers": []
     },
     "bigOrderFlowFull": {
-      "enabled_providers": [],
+      "enabled_providers": [
+        "akshare"
+      ],
       "disabled_providers": []
     },
     "marketMood": {

@@ -80,6 +80,9 @@
     "lhbDetail": [
       "akshare"
     ],
+    "bigOrderFlowFull": [
+      "akshare"
+    ],
     "sector": [
       "akshare",
       "akshare_sector_sina"

@@ -26,6 +26,7 @@ SECTOR_SINA_ACTION = "sector_spot_sina"
 SECTOR_FUND_FLOW_ACTION = "sector_fund_flow"
 BIG_DEAL_THS_ACTION = "big_deal_ths"
 FUND_FLOW_INDIVIDUAL_THS_ACTION = "fund_flow_individual_ths"
+TICK_TX_ACTION = "tick_tx"
 FUND_INFO_THS_ACTION = "fund_info_ths"
 ETF_HOLDINGS_TX_ACTION = "etf_holdings_tx"
 HOT_ACTION = "hot_rank"
@@ -137,6 +138,7 @@ ALLOWED_ACTIONS.add(RATING_SUMMARY_ACTION)  # 2026-12-24：Sina 综合评级 + �
 ALLOWED_ACTIONS.add(SECTOR_FUND_FLOW_ACTION)  # 2026-12-24：同花顺行业资金流（即时/5日/20日排行）
 ALLOWED_ACTIONS.add(BIG_DEAL_THS_ACTION)  # 2026-12-24：同花顺大单追踪（当日最新约 5000 笔全市场大单快照）
 ALLOWED_ACTIONS.add(FUND_FLOW_INDIVIDUAL_THS_ACTION)  # 2026-12-24：同花顺个股资金流排行（即时/3日/5日/10日/20日）
+ALLOWED_ACTIONS.add(TICK_TX_ACTION)  # 2026-12-24：腾讯历史分时成交（当日/最近交易日逐笔，用于 bigOrderFlowFull 派生）
 ALLOWED_ACTIONS.add(FUND_INFO_THS_ACTION)  # 2026-12-24：同花顺基金基本信息（ETF 档案）
 ALLOWED_ACTIONS.add(ETF_HOLDINGS_TX_ACTION)  # 2026-12-24：腾讯 ETF 持仓明细
 DEFAULT_FINANCE_PERIODS = 4
@@ -533,6 +535,19 @@ def call_fund_flow_individual_ths(ak, pd, params):
         raise ValueError("fund_flow_individual_ths symbol 须为 即时/3日排行/5日排行/10日排行/20日排行")
     with contextlib.redirect_stdout(sys.stderr):
         df = ak.stock_fund_flow_individual_ths(symbol=symbol)
+    if df is None:
+        return {"rows": [], "columns": []}
+    columns = [str(c) for c in df.columns]
+    rows = json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
+    return {"rows": rows, "columns": columns}
+
+
+def call_tick_tx(ak, pd, params):
+    symbol = str(params.get("symbol") or "")
+    if len(symbol) != 8 or symbol[:2] not in ("sh", "sz", "bj") or not symbol[2:].isdigit():
+        raise ValueError("tick_tx 需要带市场前缀的 8 位代码（如 sz000001）")
+    with contextlib.redirect_stdout(sys.stderr):
+        df = ak.stock_zh_a_tick_tx(symbol=symbol)
     if df is None:
         return {"rows": [], "columns": []}
     columns = [str(c) for c in df.columns]
@@ -2446,6 +2461,10 @@ def main():
         elif action == FUND_FLOW_INDIVIDUAL_THS_ACTION:
             result = call_fund_flow_individual_ths(ak, pd, params)
             source = "akshare.stock_fund_flow_individual_ths"
+            symbol = None
+        elif action == TICK_TX_ACTION:
+            result = call_tick_tx(ak, pd, params)
+            source = "akshare.stock_zh_a_tick_tx"
             symbol = None
         elif action == FUND_INFO_THS_ACTION:
             result = call_fund_info_ths(ak, pd, params)
