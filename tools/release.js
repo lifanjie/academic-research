@@ -6,7 +6,9 @@
  *
  * 目标主机：默认 root@47.116.72.228（阿里云 ECS，可用 --host / ACADEMIC_DEPLOY_HOST 覆盖）
  * 目标目录：/opt/academic-research；systemd 单元 academic-research-api.service（127.0.0.1:8787，4 worker，--require-key）
- * 反向代理：/etc/nginx/conf.d/nginx-dashboard.conf 增加 location /academic-api/ → 127.0.0.1:8787/（HTTPS lifanjie.cn）
+ *          与 academic-research-admin.service（127.0.0.1:8766，管理后台，密码来自 root 600 的 /etc/academic-research/admin.env，--cookie-secure）
+ * 反向代理：/etc/nginx/conf.d/nginx-dashboard.conf 增加 location /academic-api/ → 127.0.0.1:8787/ 与
+ *          /academic-admin/ → 127.0.0.1:8766/（HTTPS lifanjie.cn；后台前端自行补前缀）
  *
  * 子命令：
  *   node tools/release.js build [--out-dir releases] [--data-dir data] [--no-keys] [--allow-dirty]
@@ -242,22 +244,37 @@ echo "[6/8] read model build + verify"
 node tools/read_model.js build --json > /tmp/academic-readmodel-$TS.json || { echo "read model build failed"; tail -20 /tmp/academic-readmodel-$TS.json; exit 18; }
 node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("/tmp/academic-readmodel-"+"${ts}"+".json","utf8").replace(/^\\uFEFF/,"").trim());console.log(JSON.stringify({read_model_action:j.action,file:j.model.file,rows:j.model.rows,version:j.model.version,engine:j.model.engine,reused:j.model.reused}));' || exit 18
 node tools/read_model.js verify | tail -1 || exit 19
-echo "[7/8] systemd unit + nginx"
+echo "[7/8] systemd units + nginx"
 install -m 0644 "$REMOTE_DIR/deploy/academic-research-api.service" /etc/systemd/system/academic-research-api.service || exit 20
+install -m 0644 "$REMOTE_DIR/deploy/academic-research-admin.service" /etc/systemd/system/academic-research-admin.service || exit 20
+mkdir -p /etc/academic-research || exit 20
+if [ ! -f /etc/academic-research/admin.env ]; then
+  ADMIN_PASS=$(node -e 'console.log(require("crypto").randomBytes(24).toString("hex"))') || exit 20
+  ( umask 077; printf 'ACADEMIC_ADMIN_PASSWORD=%s\n' "$ADMIN_PASS" > /etc/academic-research/admin.env ) || exit 20
+  unset ADMIN_PASS
+  echo "admin env created at /etc/academic-research/admin.env (0600; password not printed)"
+else
+  chmod 600 /etc/academic-research/admin.env
+  echo "admin env existing (preserved; password not printed)"
+fi
 systemctl daemon-reload || exit 20
 systemctl enable "$SERVICE" >/dev/null 2>&1 || true
+systemctl enable academic-research-admin >/dev/null 2>&1 || true
 systemctl restart "$SERVICE" || exit 21
 sleep 3
 systemctl is-active "$SERVICE" || { journalctl -u "$SERVICE" -n 30 --no-pager; exit 21; }
+systemctl restart academic-research-admin || exit 21
+sleep 2
+systemctl is-active academic-research-admin || { journalctl -u academic-research-admin -n 30 --no-pager; exit 21; }
 NG=/etc/nginx/conf.d/nginx-dashboard.conf
-if ! grep -q 'location /academic-api/' "$NG"; then
+if ! grep -q 'location /academic-api/' "$NG" || ! grep -q 'location /academic-admin/' "$NG"; then
   cp -a "$NG" "$NG.bak-academic-$TS" || exit 22
   node deploy/nginx-add-academic.js "$NG" || exit 22
   if ! nginx -t >/tmp/academic-nginx-$TS.txt 2>&1; then echo "nginx -t failed"; cat /tmp/academic-nginx-$TS.txt; cp -a "$NG.bak-academic-$TS" "$NG"; exit 23; fi
   systemctl reload nginx || exit 23
-  echo "nginx route added + reloaded"
+  echo "nginx routes ensured (api + admin) + reloaded"
 else
-  echo "nginx route already present"
+  echo "nginx routes already present (api + admin)"
 fi
 echo "[8/8] smoke"
 node deploy/prod_smoke.js > /tmp/academic-smoke-$TS.json || { echo "prod_smoke failed"; cat /tmp/academic-smoke-$TS.json; exit 24; }
@@ -269,9 +286,18 @@ if [ -f deploy/prod_python_smoke.js ]; then
   cat /tmp/academic-python-smoke-$TS.json 2>/dev/null || true
   echo
 fi
+echo "[admin-smoke]"
+node deploy/prod_admin_smoke.js > /tmp/academic-admin-smoke-$TS.json || { echo "prod_admin_smoke failed"; cat /tmp/academic-admin-smoke-$TS.json; exit 25; }
+cat /tmp/academic-admin-smoke-$TS.json
+echo
 echo "local_health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/v1/health)"
 echo "public_health=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-api/api/v1/health)"
 echo "public_metrics_no_key=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-api/api/v1/metrics)"
+echo "public_admin_redirect=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-admin)"
+echo "public_admin_html=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-admin/)"
+echo "public_admin_js=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-admin/admin.js)"
+echo "public_admin_api_no_cookie=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-admin/api/overview)"
+echo "admin_service=$(systemctl is-active academic-research-admin) admin_enabled=$(systemctl is-enabled academic-research-admin 2>/dev/null)"
 echo "service=$(systemctl is-active $SERVICE) enabled=$(systemctl is-enabled $SERVICE 2>/dev/null)"
 echo "workers=$(pgrep -P $(systemctl show -p MainPID --value $SERVICE) -f 'api/server.js' | wc -l)"
 echo "source_commit=$(grep -oE 'academic-research-[0-9.]+-[0-9a-f]+-[0-9-]+' /opt/academic-research/package.json >/dev/null 2>&1; echo ${manifest.commit})"
@@ -292,7 +318,13 @@ echo "main_pid=$(systemctl show -p MainPID --value academic-research-api 2>/dev/
 echo "local_health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/v1/health)"
 echo "public_health=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-api/api/v1/health)"
 echo "public_metrics_no_key=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-api/api/v1/metrics)"
-echo "nginx_route=$(grep -c 'location /academic-api/' /etc/nginx/conf.d/nginx-dashboard.conf 2>/dev/null)"
+  echo "nginx_route=$(grep -c 'location /academic-api/' /etc/nginx/conf.d/nginx-dashboard.conf 2>/dev/null)"
+  echo "admin_service=$(systemctl is-active academic-research-admin 2>/dev/null) admin_enabled=$(systemctl is-enabled academic-research-admin 2>/dev/null)"
+  echo "admin_health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8766/api/health)"
+  echo "nginx_admin_route=$(grep -c 'location /academic-admin/' /etc/nginx/conf.d/nginx-dashboard.conf 2>/dev/null)"
+  echo "public_admin_html=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-admin/)"
+  echo "public_admin_api_no_cookie=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-admin/api/overview)"
+  echo "admin_env_perm=$(stat -c '%a' /etc/academic-research/admin.env 2>/dev/null)"
 if [ -d /opt/academic-research ]; then
   cd /opt/academic-research || exit 1
   echo "dir_size=$(du -sh . | cut -f1) data_size=$(du -sh data 2>/dev/null | cut -f1)"

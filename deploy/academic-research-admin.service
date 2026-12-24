@@ -1,0 +1,19 @@
+[Unit]
+Description=Academic Research Admin Console (8766; password + CSRF + CSP; behind nginx /academic-admin/)
+Documentation=file:///opt/academic-research/docs/aliyun-production-release.md
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/academic-research
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=512
+EnvironmentFile=/etc/academic-research/admin.env
+ExecStart=/usr/local/bin/node admin/server.js --host 127.0.0.1 --port 8766 --data-dir /opt/academic-research/data --keys-file /opt/academic-research/logs/api_keys.json --call-log /opt/academic-research/logs/api_calls.jsonl --cookie-secure
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

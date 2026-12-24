@@ -13,8 +13,9 @@
 | 运行时 | Node v22.13.1（`/usr/local/bin/node`）、npm 10.9.2；Python 3.13.3（`/usr/local/bin/python3`）+ 专用 venv `/opt/academic-research-venv`：**akshare 1.20.81、baostock 0.9.3** 已安装（systemd 单元设置 `AKSHARE_PYTHON`/`BAOSTOCK_PYTHON` 指向该 venv，实时上游桥可用） |
 | 已有服务 | `dashboard.service`（`/opt/dashboard`，127.0.0.1:8008）、`zhidaapi-site.service`（`/opt/zhidaapi`，127.0.0.1:8765）、nginx（80/443，`https://lifanjie.cn/`） |
 | 本项目目录 | `/opt/academic-research`（代码 + `data/` + `logs/` + `.cache/`；新增） |
-| systemd 单元 | `academic-research-api.service`（`deploy/academic-research-api.service`，`Restart=always`，`NODE_OPTIONS=--max-old-space-size=768`，`AKSHARE_PYTHON=/opt/academic-research-venv/bin/python`、`BAOSTOCK_PYTHON=/opt/academic-research-venv/bin/python`，4 worker，`--require-key`，仅监听回环 `127.0.0.1:8787`） |
-| 反向代理 | `/etc/nginx/conf.d/nginx-dashboard.conf` 内 `location /academic-api/ { proxy_pass http://127.0.0.1:8787/; ... }`（幂等添加；HTTPS `https://lifanjie.cn/academic-api/...`，去掉前缀转给 API） |
+| systemd 单元 | `academic-research-api.service`（`deploy/academic-research-api.service`，`Restart=always`，`NODE_OPTIONS=--max-old-space-size=768`，`AKSHARE_PYTHON=/opt/academic-research-venv/bin/python`、`BAOSTOCK_PYTHON=/opt/academic-research-venv/bin/python`，4 worker，`--require-key`，仅监听回环 `127.0.0.1:8787`）；`academic-research-admin.service`（`deploy/academic-research-admin.service`，`NODE_OPTIONS=--max-old-space-size=512`，`--host 127.0.0.1 --port 8766 --cookie-secure`，`EnvironmentFile=/etc/academic-research/admin.env`，密码强制/HttpOnly+Secure Cookie/CSRF/CSP） |
+| 反向代理 | `/etc/nginx/conf.d/nginx-dashboard.conf` 内 `location /academic-api/ { proxy_pass http://127.0.0.1:8787/; ... }` 与 `location /academic-admin/ { proxy_pass http://127.0.0.1:8766/; ... }`（+ `location = /academic-admin { return 301 /academic-admin/; }`；幂等添加；HTTPS `https://lifanjie.cn/academic-api/...` 与 `https://lifanjie.cn/academic-admin/`，均去掉前缀转发） |
+| 管理后台（8766） | `https://lifanjie.cn/academic-admin/` → nginx → `127.0.0.1:8766`；管理员密码随机生成并仅写入生产机 root-only `/etc/academic-research/admin.env`（权限 600，不打印、不入 git、不写报告）；可用 `ssh root@47.116.72.228 'cat /etc/academic-research/admin.env'` 查看（请妥善保管）。后台前端根据脚本自身路径自动加 `/academic-admin` 前缀调用 `/academic-admin/api/*`；后端仍按根路径 `/api/*` 处理 |
 | API 鉴权 | `--require-key`：除 `/api/v1/health`、`/api/v1/openapi.json` 外都需要 API Key（`X-API-Key` 或 `Authorization: Bearer`）；`/api/v1/metrics` 也需要 Key。生产使用 `logs/api_keys.json` 哈希库（首次部署随本地 `logs/api_keys.json` 推送，只含哈希/前缀、无明文；后续发布默认保留生产 logs）。**不要**把该文件提交到 git 或公开 |
 | 端口 | 8787 由 systemd 监听回环；外网只经 nginx 443 的 `/academic-api/`；8766 管理后台未部署（如需管理 Key，可后续增补；当前可用本地脚本/ApiKeyStore 写入） |
 
@@ -66,9 +67,9 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
 4. `npm ci --omit=dev --audit=false --fund=false`（安装 `@duckdb/node-api` Linux 绑定与其余依赖，lock 文件锁定版本）；
 5. `node tools/academic_data_ops.js check --json`（必须 `ok=true, errors=0`）；
 6. `node tools/read_model.js build`（在**生产机**重建 DuckDB 模型——本地 `.cache/readmodel` 的 manifest 指纹含 inode/mtime，不可直接复用）与 `node tools/read_model.js verify`（必须 PASS、0 失败、0 回退）；
-7. 安装 `/etc/systemd/system/academic-research-api.service`（来自 `deploy/`），`daemon-reload`、`enable`、`restart`，`systemctl is-active` 必须 active；
-8. nginx：若 `/etc/nginx/conf.d/nginx-dashboard.conf` 无 `location /academic-api/`，备份后运行 `node deploy/nginx-add-academic.js` 插入并 `nginx -t`（失败自动回滚配置）→ `systemctl reload nginx`；
-9. 服务端冒烟 `node deploy/prod_smoke.js`：临时生成一次性 API Key（仅内存，不打印）→ 验证 health 200、无 Key 归档/指标 401、归档查询 200 且 `meta.read_model.engine=duckdb`、弱 ETag 与 304、流式导出（无 Content-Length、行数匹配 `X-Export-Rows`）、`/api/v1/metrics` 默认多 worker 聚合 `aggregate.workers=4` 且 `collection.complete=true`、`?local=1` 无 aggregate → 立即撤销该临时 Key；随后执行 `deploy/prod_python_smoke.js`（非阻塞信息项）验证 akshare/baostock 导入与各一个 bridge 只读 action；
+7. 安装 `/etc/systemd/system/academic-research-api.service` 与 `academic-research-admin.service`（来自 `deploy/`）；若 `/etc/academic-research/admin.env` 不存在则随机生成 `ACADEMIC_ADMIN_PASSWORD`（`crypto.randomBytes(24).toString("hex")`，shell `umask 077` 写入、权限 600，**不打印**；已存在则保留并确保 600）；`daemon-reload`、`enable`、`restart` 两个服务，`systemctl is-active` 必须均 active；
+8. nginx：若配置缺少 `location /academic-api/` 或 `location /academic-admin/`，备份到 `nginx-dashboard.conf.bak-academic-<ts>` 后运行 `node deploy/nginx-add-academic.js` 幂等插入并 `nginx -t`（失败自动回滚配置）→ `systemctl reload nginx`；
+9. 服务端冒烟 `node deploy/prod_smoke.js`：临时生成一次性 API Key（仅内存，不打印）→ 验证 health 200、无 Key 归档/指标 401、归档查询 200 且 `meta.read_model.engine=duckdb`、弱 ETag 与 304、流式导出（无 Content-Length、行数匹配 `X-Export-Rows`）、`/api/v1/metrics` 默认多 worker 聚合 `aggregate.workers=4` 且 `collection.complete=true`、`?local=1` 无 aggregate → 立即撤销该临时 Key；随后执行 `deploy/prod_python_smoke.js`（非阻塞信息项）验证 akshare/baostock 导入与各一个 bridge 只读 action；再执行 `deploy/prod_admin_smoke.js`（读取 admin.env 密码仅内存使用、不打印）：health 200、未登录 overview 401、首页 200 含 CSP/X-Frame-Options、正确密码登录 200 且 Set-Cookie 含 HttpOnly/SameSite=Strict/Secure/Path=/、带会话 GET overview/keys 200、无 CSRF 登出 403、带 CSRF 登出 200、登出后旧会话 401；
 10. 打印 `local_health`/`public_health`（经 nginx 443 的 `/academic-api/api/v1/health` 应为 200）、`public_metrics_no_key`（应为 401）、`service=enabled/active`、`workers=4`、`release_backup=...`、`ACADEMIC_RELEASE_OK`。
 
 **回滚**：`node tools/release.js rollback` 停止服务 → 当前目录改名 `/opt/academic-research-failed-<ts>` → `cp -a` 最近备份回 `/opt/academic-research` → 重启并检查 health（打印 `ROLLBACK_OK`）。首次部署前不存在旧版本，故首次发布失败时可直接停止并移除新单元/nginx location（保留备份与发布包用于排查）。
@@ -102,7 +103,7 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
 
 - 发布包包含 `data/`（归档）与 `logs/api_keys.json`（仅哈希/前缀），因此 `releases/` 必须保持在 `.gitignore` 中、不得提交或公开；发布包与备份仅存放在本机/生产机受控目录。
 - `--sync-data` 会用本地 `data/` 覆盖生产归档（用于把本地数据同步到生产）；执行前务必确认生产没有比本地更新的追加记录，备份会保留在 `/opt/academic-research-backup-<ts>`。
-- 生产 Python 数据源运行时已安装（§7）；8766 管理后台仍未部署（如需管理 Key，可后续增补）。
+- 生产 Python 数据源运行时已安装（§7）；8766 管理后台已发布并挂在 `https://lifanjie.cn/academic-admin/`（§8），密码仅存生产机 root-only `/etc/academic-research/admin.env`。
 - 发布脚本使用已信任的 SSH 主机密钥（不跳过 known_hosts 校验）；若主机密钥变化，先与用户确认，不绕过警告。
 
 ## 7. 生产 Python 数据源运行时（2026-12-24 安装并验证）
@@ -128,3 +129,11 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
   - `GET /api/v1/realtime/kline?code=sh600519&period=day&count=5` → HTTP 200、`ok=true`、`mode=realtime`、`source=akshare`、count=5；首行 `date=2026-12-18 open=1490 high=1522 low=1486.6 close=1516.44 volume=33470 amount=5044426000 turnover=0.27`；`meta.cache=miss, stale=false, ttl_ms=60000`；attempts=[akshare ok, 1210ms]。
   - 说明：实测时刻为 2026-12-24 19:30（Asia/Shanghai）；实时行情/日线来自开放许可上游 AKShare 快照（非交易所官方授权、可能延迟），仅供学术研究，不构成投资建议。
 - **注意**：实时上游受 AKShare/BaoStock 自身限流、交易日与网络可达性影响（不重试不绕过；`akshare_bridge` 串行 + 限流冷却，`baostock` 串行 + 每日预算），冒烟只各调用 1 次；实时端点首次调用为上游延迟（AKShare 全市场快照可达十余秒），网关按 TTL/singleflight/SWR/stale 策略处理。
+
+## 8. 生产 8766 管理后台发布（2026-12-24）
+
+- **服务**：`academic-research-admin.service`（`deploy/academic-research-admin.service`），`node admin/server.js --host 127.0.0.1 --port 8766 --data-dir /opt/academic-research/data --keys-file /opt/academic-research/logs/api_keys.json --call-log /opt/academic-research/logs/api_calls.jsonl --cookie-secure`，`EnvironmentFile=/etc/academic-research/admin.env`，`Restart=always`，内存上限 512 MB。
+- **密码**：首次发布在服务器上随机生成 `ACADEMIC_ADMIN_PASSWORD`（48 位十六进制）并写入 `/etc/academic-research/admin.env`（权限 600，root-only）；不写进 git、报告、日志或终端输出；已存在则后续发布保留。查看方式（请勿截图/转发）：`ssh root@47.116.72.228 'cat /etc/academic-research/admin.env'`。如需更换：修改该文件后 `systemctl restart academic-research-admin`。
+- **Nginx 路由**：`location = /academic-admin { return 301 /academic-admin/; }` 与 `location /academic-admin/ { proxy_pass http://127.0.0.1:8766/; ... }`（幂等脚本 `deploy/nginx-add-academic.js` 添加；`nginx -t` + reload；配置备份 `nginx-dashboard.conf.bak-academic-<ts>`）。浏览器访问 `https://lifanjie.cn/academic-admin/`，静态资源相对引用 `admin.css`/`admin.js` 在子路径下正常；`admin.js` 通过 `document.currentScript.src` 推导 `API_BASE`（根路径部署为 `""`，子路径为 `/academic-admin`），所有 API 请求与静态 `/api/` 链接自动带前缀，后端收到的仍是去掉前缀的 `/api/*`。
+- **安全**：密码强制；会话 Cookie `HttpOnly; SameSite=Strict; Secure; Path=/`（`--cookie-secure`）；POST/PATCH/PUT/DELETE 需要 `X-CSRF-Token`（CSRF 失败 403）；首页静态响应带 CSP（`default-src 'self'` 等）与 `X-Frame-Options: DENY`；无会员管理接口；服务只监听回环 `127.0.0.1:8766`，仅经 nginx HTTPS 暴露；管理后台与数据 API 共用 `logs/api_keys.json`，可在后台「接口文档」页生成/撤销 API Key。
+- **发布后检查**：`public_admin_redirect` 301、`public_admin_html` 200、`public_admin_js` 200、`public_admin_api_no_cookie` 401、`admin_service=active`、`admin_enabled=enabled`、`nginx_admin_route>=1`、`admin_env_perm=600`；`deploy/prod_admin_smoke.js` 输出 `ok=true, failures=[]`；`dashboard.service`、`zhidaapi-site.service`、`academic-research-api.service` 均不受影响。

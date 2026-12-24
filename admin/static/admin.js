@@ -9,6 +9,14 @@
   var currentTab = "overview";
   var TAB_NAMES = ["overview", "catalog", "archive", "quality", "docs", "sources", "logs"];
   var archiveState = { capability: "", source: "", status: "", q: "", offset: 0, limit: 50, total: 0 };
+  // 反向代理前缀（如 /academic-admin）：由脚本自身 URL 推导（/admin.js → ""；/academic-admin/admin.js → "/academic-admin"）。
+  var API_BASE = (function () {
+    try {
+      var s = document.currentScript;
+      if (s && s.src) return new URL(s.src).pathname.replace(/\/admin\.js$/, "");
+    } catch (e) { /* ignore */ }
+    return "";
+  })();
 
   function $(id) { return document.getElementById(id); }
 
@@ -64,7 +72,7 @@
       opts.body = JSON.stringify(options.body);
     }
     if (opts.method !== "GET" && path !== "/api/login") headers["X-CSRF-Token"] = csrf;
-    return fetch(path, opts).then(function (resp) {
+    return fetch(API_BASE + path, opts).then(function (resp) {
       return resp.json().catch(function () { return { ok: false, error: { message: "响应格式异常" } }; })
         .then(function (data) {
           if (resp.status === 401 && path !== "/api/login") {
@@ -395,7 +403,7 @@
     if (archiveState.q) params.set("q", archiveState.q);
     var exportParams = new URLSearchParams(params.toString());
     exportParams.set("format", "jsonl");
-    $("archive-download").setAttribute("href", "/api/archive/export?" + exportParams.toString());
+    $("archive-download").setAttribute("href", API_BASE + "/api/archive/export?" + exportParams.toString());
     api("/api/archive?" + params.toString()).then(function (data) {
       var facets = data.facets || { sources: {}, data_statuses: {} };
       fillOptions($("archive-source"),
@@ -1260,6 +1268,13 @@
   $("key-label").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); generateKey(); } });
 
   // ---------------- 启动 ----------------
+
+  // 静态链接（如“打开 OpenAPI JSON”）以 /api/ 开头：部署在反向代理子路径时补上前缀（后端仍收到去掉前缀的路径）。
+  if (API_BASE) {
+    Array.prototype.forEach.call(document.querySelectorAll('a[href^="/api/"]'), function (a) {
+      a.setAttribute("href", API_BASE + a.getAttribute("href"));
+    });
+  }
 
   api("/api/me").then(function (data) {
     csrf = data.csrf_token || "";
