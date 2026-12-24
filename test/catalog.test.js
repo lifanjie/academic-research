@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -12,8 +12,8 @@ const {
 } = require("../index");
 
 test("capability catalog is the single contract for 99 provider capabilities", async () => {
-  assert.equal(CAPABILITY_IDS.length, 116);
-  assert.equal(new Set(CAPABILITY_IDS).size, 116);
+  assert.equal(CAPABILITY_IDS.length, 127);
+  assert.equal(new Set(CAPABILITY_IDS).size, 127);
   assert.equal(RECORD_SCHEMA_VERSION, 2);
   for (const cap of CAPABILITY_CATALOG) {
     assert.ok(cap.id && cap.label && cap.description, `${cap.id} metadata`);
@@ -26,7 +26,7 @@ test("capability catalog is the single contract for 99 provider capabilities", a
   assert.deepEqual(provider.capabilities(), CAPABILITY_IDS);
   const result = await checkProviders();
   assert.equal(result.ok, true);
-  assert.equal(result.capabilities, 116);
+  assert.equal(result.capabilities, 127);
   assert.deepEqual(result.extra_capabilities, []);
   assert.ok(result.checks.every((c) => c.ok && c.data_status === "sample" && c.fields_match));
   const hot = result.checks.find((c) => c.capability === "hot");

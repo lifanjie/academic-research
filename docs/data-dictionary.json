@@ -9305,6 +9305,624 @@
         "limit": 100
       },
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "bigOrderFlowFull",
+      "label": "L2 大单成交·全天完整",
+      "domain": "L2 微观结构",
+      "description": "单股当日全部逐笔大单成交（无 200 笔截断）契约。当前仅提供 synthetic 样例；待接入合规公开源。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "description": "成交时间"
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "description": "成交价",
+          "unit": "元"
+        },
+        {
+          "name": "volume",
+          "type": "number",
+          "description": "成交量",
+          "unit": "股"
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "description": "成交额",
+          "unit": "元"
+        },
+        {
+          "name": "side",
+          "type": "string",
+          "description": "成交方向"
+        }
+      ],
+      "key": "code|time|price|volume",
+      "key_description": "代码 + 时间 + 价格 + 成交量",
+      "defaultParams": {
+        "code": "sh600519",
+        "limit": 2000
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "marketMood",
+      "label": "市场情绪（破板率 + 赚钱效应）",
+      "domain": "市场情绪",
+      "description": "短线情绪日序列契约：破板家数/破板率、成功率、盈利概率。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "break_count",
+          "type": "number",
+          "description": "破板家数",
+          "unit": "家"
+        },
+        {
+          "name": "break_rate",
+          "type": "number",
+          "description": "破板率",
+          "unit": "%"
+        },
+        {
+          "name": "success_rate",
+          "type": "number",
+          "description": "成功率",
+          "unit": "%"
+        },
+        {
+          "name": "profit_rate",
+          "type": "number",
+          "description": "盈利概率",
+          "unit": "%"
+        }
+      ],
+      "key": "date",
+      "key_description": "交易日",
+      "defaultParams": {
+        "limit": 9
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "newHigh",
+      "label": "百日新高（按题材汇总）",
+      "domain": "板块题材",
+      "description": "按题材汇总的百日新高家数契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "rank",
+          "type": "number",
+          "description": "排名"
+        },
+        {
+          "name": "theme",
+          "type": "string",
+          "description": "题材名称"
+        },
+        {
+          "name": "plate_code",
+          "type": "string",
+          "description": "板块代码"
+        },
+        {
+          "name": "count",
+          "type": "number",
+          "description": "百日新高家数",
+          "unit": "家"
+        }
+      ],
+      "key": "date|theme",
+      "key_description": "交易日 + 题材",
+      "defaultParams": {
+        "date": "2026-12-23",
+        "limit": 50
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "limitReason",
+      "label": "涨停原因（个股历史）",
+      "domain": "市场情绪",
+      "description": "单股历史涨停记录 + 完整涨停原因契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "股票名称"
+        },
+        {
+          "name": "dragon_rank",
+          "type": "string",
+          "description": "日内龙几"
+        },
+        {
+          "name": "plates",
+          "type": "string",
+          "description": "板块代码（逗号分隔）"
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "description": "涨停原因"
+        },
+        {
+          "name": "concept",
+          "type": "string",
+          "description": "概念说明"
+        }
+      ],
+      "key": "date|code",
+      "key_description": "交易日 + 代码",
+      "defaultParams": {
+        "code": "sh600519",
+        "limit": 20
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "tailChase",
+      "label": "尾盘抢筹（全市场）",
+      "domain": "资金动向",
+      "description": "尾盘抢筹金额榜契约（抢筹金额/撮合成交/抢筹幅度/题材）。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "rank",
+          "type": "number",
+          "description": "排名"
+        },
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "股票名称"
+        },
+        {
+          "name": "theme",
+          "type": "string",
+          "description": "所属题材"
+        },
+        {
+          "name": "change_pct",
+          "type": "number",
+          "description": "涨幅",
+          "unit": "%"
+        },
+        {
+          "name": "chase_amount",
+          "type": "number",
+          "description": "抢筹金额",
+          "unit": "元"
+        },
+        {
+          "name": "match_amount",
+          "type": "number",
+          "description": "撮合成交",
+          "unit": "元"
+        },
+        {
+          "name": "chase_pct",
+          "type": "number",
+          "description": "抢筹幅度",
+          "unit": "%"
+        }
+      ],
+      "key": "date|code",
+      "key_description": "交易日 + 代码",
+      "defaultParams": {
+        "limit": 300
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "dabanDaily",
+      "label": "打板历史日报",
+      "domain": "市场情绪",
+      "description": "每日打板复盘统计契约（涨停/炸板/破板率/封板率/最高板/连板家数/晋级率）。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "limit_up_count",
+          "type": "number",
+          "description": "涨停家数",
+          "unit": "家"
+        },
+        {
+          "name": "broken_count",
+          "type": "number",
+          "description": "炸板家数",
+          "unit": "家"
+        },
+        {
+          "name": "break_rate",
+          "type": "number",
+          "description": "破板率",
+          "unit": "%"
+        },
+        {
+          "name": "seal_rate",
+          "type": "number",
+          "description": "封板率",
+          "unit": "%"
+        },
+        {
+          "name": "max_streak",
+          "type": "number",
+          "description": "最高连板",
+          "unit": "板"
+        },
+        {
+          "name": "lianban_count",
+          "type": "number",
+          "description": "连板家数",
+          "unit": "家"
+        },
+        {
+          "name": "promotion_rate",
+          "type": "number",
+          "description": "晋级率",
+          "unit": "%"
+        }
+      ],
+      "key": "date",
+      "key_description": "交易日",
+      "defaultParams": {
+        "date": "2026-12-23"
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "dabanLadder",
+      "label": "连板梯队完整版",
+      "domain": "市场情绪",
+      "description": "连板梯队个股契约（连板高度/个股/题材/涨停天数/反包）。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "streak",
+          "type": "number",
+          "description": "连板高度",
+          "unit": "板"
+        },
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "股票名称"
+        },
+        {
+          "name": "board_name",
+          "type": "string",
+          "description": "所属板块"
+        },
+        {
+          "name": "limit_days",
+          "type": "number",
+          "description": "区间涨停天数",
+          "unit": "天"
+        },
+        {
+          "name": "is_repack",
+          "type": "boolean",
+          "description": "是否反包"
+        }
+      ],
+      "key": "date|code",
+      "key_description": "交易日 + 代码",
+      "defaultParams": {
+        "date": "2026-12-23",
+        "limit": 100
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "lhbDetail",
+      "label": "龙虎榜个股详情（分榜单）",
+      "domain": "龙虎榜",
+      "description": "龙虎榜上榜个股按榜单分组的买卖席位明细契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "股票名称"
+        },
+        {
+          "name": "group_name",
+          "type": "string",
+          "description": "榜单组"
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "description": "上榜理由"
+        },
+        {
+          "name": "buy_total",
+          "type": "number",
+          "description": "买入合计",
+          "unit": "元"
+        },
+        {
+          "name": "sell_total",
+          "type": "number",
+          "description": "卖出合计",
+          "unit": "元"
+        },
+        {
+          "name": "net_buy",
+          "type": "number",
+          "description": "净买入",
+          "unit": "元"
+        },
+        {
+          "name": "seat_name",
+          "type": "string",
+          "description": "营业部名称"
+        },
+        {
+          "name": "buy",
+          "type": "number",
+          "description": "买入金额",
+          "unit": "元"
+        },
+        {
+          "name": "sell",
+          "type": "number",
+          "description": "卖出金额",
+          "unit": "元"
+        }
+      ],
+      "key": "date|code|group_name|seat_name",
+      "key_description": "交易日 + 代码 + 榜单组 + 营业部",
+      "defaultParams": {
+        "code": "sh600519",
+        "date": "2026-12-23"
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "lhbList",
+      "label": "龙虎榜个股清单（每日全市场）",
+      "domain": "龙虎榜",
+      "description": "某交易日全市场龙虎榜个股清单契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "股票名称"
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "description": "现价",
+          "unit": "元"
+        },
+        {
+          "name": "change_pct",
+          "type": "number",
+          "description": "涨跌幅",
+          "unit": "%"
+        },
+        {
+          "name": "turnover_rate",
+          "type": "number",
+          "description": "换手率",
+          "unit": "%"
+        },
+        {
+          "name": "net_buy",
+          "type": "number",
+          "description": "净买入",
+          "unit": "元"
+        },
+        {
+          "name": "float_market_cap",
+          "type": "number",
+          "description": "流通市值",
+          "unit": "元"
+        },
+        {
+          "name": "total_market_cap",
+          "type": "number",
+          "description": "总市值",
+          "unit": "元"
+        },
+        {
+          "name": "associated_broker_count",
+          "type": "number",
+          "description": "关联营业部数",
+          "unit": "家"
+        },
+        {
+          "name": "group_count",
+          "type": "number",
+          "description": "榜单组数",
+          "unit": "组"
+        }
+      ],
+      "key": "date|code",
+      "key_description": "交易日 + 代码",
+      "defaultParams": {
+        "date": "2026-12-23",
+        "limit": 100
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "youziSeats",
+      "label": "营业部龙虎榜（排行）",
+      "domain": "资金动向",
+      "description": "营业部维度龙虎榜排行契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "rank",
+          "type": "number",
+          "description": "排名"
+        },
+        {
+          "name": "broker_id",
+          "type": "string",
+          "description": "营业部 ID"
+        },
+        {
+          "name": "broker_name",
+          "type": "string",
+          "description": "营业部名称"
+        },
+        {
+          "name": "buy",
+          "type": "number",
+          "description": "买入金额",
+          "unit": "元"
+        },
+        {
+          "name": "sell",
+          "type": "number",
+          "description": "卖出金额",
+          "unit": "元"
+        },
+        {
+          "name": "net",
+          "type": "number",
+          "description": "净额",
+          "unit": "元"
+        },
+        {
+          "name": "join_num",
+          "type": "number",
+          "description": "上榜家数",
+          "unit": "家"
+        }
+      ],
+      "key": "date|broker_id",
+      "key_description": "交易日 + 营业部 ID",
+      "defaultParams": {
+        "date": "2026-12-23",
+        "limit": 100
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "northboundSector",
+      "label": "北向资金分板块持仓（季度）",
+      "domain": "资金动向",
+      "description": "北向资金分板块季度持仓契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "report_date",
+          "type": "string",
+          "description": "报告期（季度末）"
+        },
+        {
+          "name": "plate_code",
+          "type": "string",
+          "description": "板块代码"
+        },
+        {
+          "name": "plate_name",
+          "type": "string",
+          "description": "板块名称"
+        },
+        {
+          "name": "holding_value",
+          "type": "number",
+          "description": "持股市值",
+          "unit": "元"
+        },
+        {
+          "name": "holding_ratio",
+          "type": "number",
+          "description": "持股占比",
+          "unit": "%"
+        },
+        {
+          "name": "net_buy",
+          "type": "number",
+          "description": "区间净买入",
+          "unit": "元"
+        }
+      ],
+      "key": "report_date|plate_code",
+      "key_description": "报告期 + 板块代码",
+      "defaultParams": {
+        "report_date": "2026-09-30",
+        "limit": 50
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
     }
   ],
   "providers": [
@@ -11061,6 +11679,50 @@
         "synthetic",
         "akshare"
       ],
+      "disabled_providers": []
+    },
+    "bigOrderFlowFull": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "marketMood": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "newHigh": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "limitReason": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "tailChase": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "dabanDaily": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "dabanLadder": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "lhbDetail": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "lhbList": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "youziSeats": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "northboundSector": {
+      "enabled_providers": [],
       "disabled_providers": []
     }
   }

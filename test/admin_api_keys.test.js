@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -103,7 +103,7 @@ test("admin 8766 API keys: generate once, hash-only storage, read-only key acces
     assert.equal(r.data.limit, 2);
     r = await req(base, "GET", "/api/catalog", undefined, { "X-API-Key": key });
     assert.equal(r.status, 200);
-    assert.equal(r.data.capabilities.length, 116);
+    assert.equal(r.data.capabilities.length, 127);
     r = await req(base, "GET", "/api/documentation", undefined, { "X-API-Key": key });
     assert.equal(r.status, 200);
     assert.equal(r.data.ok, true);

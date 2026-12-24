@@ -217,7 +217,7 @@ test("unsupported capability returns CAPABILITY_NOT_SUPPORTED", async () => {
   assert.equal(res.error.code, "CAPABILITY_NOT_SUPPORTED");
 });
 
-test("synthetic provider implements all 116 capability contracts with sample status", async () => {
+test("synthetic provider implements all 127 capability contracts with sample status", async () => {
   const svc = new ProviderService({ provider: new SyntheticProvider() });
   const cases = [
     ["quote", { code: "sh600519", limit: 2 }],
@@ -331,6 +331,17 @@ test("synthetic provider implements all 116 capability contracts with sample sta
     ["bigOrderHistory", { code: "sh600519", limit: 2 }],
     ["bigOrderSplit", { code: "sh600519" }],
     ["bigOrderRank", { limit: 2 }],
+    ["bigOrderFlowFull", { code: "sh600519", limit: 2 }],
+    ["marketMood", { limit: 9 }],
+    ["newHigh", { date: "2026-12-23", limit: 2 }],
+    ["limitReason", { code: "sh600519", limit: 2 }],
+    ["tailChase", { limit: 2 }],
+    ["dabanDaily", { date: "2026-12-23" }],
+    ["dabanLadder", { date: "2026-12-23", limit: 2 }],
+    ["lhbDetail", { code: "sh600519", date: "2026-12-23" }],
+    ["lhbList", { date: "2026-12-23", limit: 2 }],
+    ["youziSeats", { date: "2026-12-23", limit: 2 }],
+    ["northboundSector", { report_date: "2026-09-30", limit: 2 }],
     ["usKline", { symbol: "AAPL", count: 2 }],
     ["futuresKline", { code: "nf_RB0" }],
     ["futuresSpot", { codes: "hf_CL,hf_GC" }],

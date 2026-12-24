@@ -2533,6 +2533,199 @@
 | `buy` | number | 元 | 主力买入 |
 | `sell` | number | 元 | 主力卖出 |
 
+### L2 大单成交·全天完整（`bigOrderFlowFull`）
+
+- 域：L2 微观结构
+- 描述：单股当日全部逐笔大单成交（无 200 笔截断）契约。当前仅提供 synthetic 样例；待接入合规公开源。
+- 主键：`code|time|price|volume`（代码 + 时间 + 价格 + 成交量）
+- 默认参数：`{"code":"sh600519","limit":2000}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `time` | string | - | 成交时间 |
+| `price` | number | 元 | 成交价 |
+| `volume` | number | 股 | 成交量 |
+| `amount` | number | 元 | 成交额 |
+| `side` | string | - | 成交方向 |
+
+### 市场情绪（破板率 + 赚钱效应）（`marketMood`）
+
+- 域：市场情绪
+- 描述：短线情绪日序列契约：破板家数/破板率、成功率、盈利概率。当前仅提供 synthetic 样例。
+- 主键：`date`（交易日）
+- 默认参数：`{"limit":9}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `break_count` | number | 家 | 破板家数 |
+| `break_rate` | number | % | 破板率 |
+| `success_rate` | number | % | 成功率 |
+| `profit_rate` | number | % | 盈利概率 |
+
+### 百日新高（按题材汇总）（`newHigh`）
+
+- 域：板块题材
+- 描述：按题材汇总的百日新高家数契约。当前仅提供 synthetic 样例。
+- 主键：`date|theme`（交易日 + 题材）
+- 默认参数：`{"date":"2026-12-23","limit":50}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `rank` | number | - | 排名 |
+| `theme` | string | - | 题材名称 |
+| `plate_code` | string | - | 板块代码 |
+| `count` | number | 家 | 百日新高家数 |
+
+### 涨停原因（个股历史）（`limitReason`）
+
+- 域：市场情绪
+- 描述：单股历史涨停记录 + 完整涨停原因契约。当前仅提供 synthetic 样例。
+- 主键：`date|code`（交易日 + 代码）
+- 默认参数：`{"code":"sh600519","limit":20}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `code` | string | - | 股票代码 |
+| `name` | string | - | 股票名称 |
+| `dragon_rank` | string | - | 日内龙几 |
+| `plates` | string | - | 板块代码（逗号分隔） |
+| `reason` | string | - | 涨停原因 |
+| `concept` | string | - | 概念说明 |
+
+### 尾盘抢筹（全市场）（`tailChase`）
+
+- 域：资金动向
+- 描述：尾盘抢筹金额榜契约（抢筹金额/撮合成交/抢筹幅度/题材）。当前仅提供 synthetic 样例。
+- 主键：`date|code`（交易日 + 代码）
+- 默认参数：`{"limit":300}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `rank` | number | - | 排名 |
+| `code` | string | - | 股票代码 |
+| `name` | string | - | 股票名称 |
+| `theme` | string | - | 所属题材 |
+| `change_pct` | number | % | 涨幅 |
+| `chase_amount` | number | 元 | 抢筹金额 |
+| `match_amount` | number | 元 | 撮合成交 |
+| `chase_pct` | number | % | 抢筹幅度 |
+
+### 打板历史日报（`dabanDaily`）
+
+- 域：市场情绪
+- 描述：每日打板复盘统计契约（涨停/炸板/破板率/封板率/最高板/连板家数/晋级率）。当前仅提供 synthetic 样例。
+- 主键：`date`（交易日）
+- 默认参数：`{"date":"2026-12-23"}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `limit_up_count` | number | 家 | 涨停家数 |
+| `broken_count` | number | 家 | 炸板家数 |
+| `break_rate` | number | % | 破板率 |
+| `seal_rate` | number | % | 封板率 |
+| `max_streak` | number | 板 | 最高连板 |
+| `lianban_count` | number | 家 | 连板家数 |
+| `promotion_rate` | number | % | 晋级率 |
+
+### 连板梯队完整版（`dabanLadder`）
+
+- 域：市场情绪
+- 描述：连板梯队个股契约（连板高度/个股/题材/涨停天数/反包）。当前仅提供 synthetic 样例。
+- 主键：`date|code`（交易日 + 代码）
+- 默认参数：`{"date":"2026-12-23","limit":100}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `streak` | number | 板 | 连板高度 |
+| `code` | string | - | 股票代码 |
+| `name` | string | - | 股票名称 |
+| `board_name` | string | - | 所属板块 |
+| `limit_days` | number | 天 | 区间涨停天数 |
+| `is_repack` | boolean | - | 是否反包 |
+
+### 龙虎榜个股详情（分榜单）（`lhbDetail`）
+
+- 域：龙虎榜
+- 描述：龙虎榜上榜个股按榜单分组的买卖席位明细契约。当前仅提供 synthetic 样例。
+- 主键：`date|code|group_name|seat_name`（交易日 + 代码 + 榜单组 + 营业部）
+- 默认参数：`{"code":"sh600519","date":"2026-12-23"}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `code` | string | - | 股票代码 |
+| `name` | string | - | 股票名称 |
+| `group_name` | string | - | 榜单组 |
+| `reason` | string | - | 上榜理由 |
+| `buy_total` | number | 元 | 买入合计 |
+| `sell_total` | number | 元 | 卖出合计 |
+| `net_buy` | number | 元 | 净买入 |
+| `seat_name` | string | - | 营业部名称 |
+| `buy` | number | 元 | 买入金额 |
+| `sell` | number | 元 | 卖出金额 |
+
+### 龙虎榜个股清单（每日全市场）（`lhbList`）
+
+- 域：龙虎榜
+- 描述：某交易日全市场龙虎榜个股清单契约。当前仅提供 synthetic 样例。
+- 主键：`date|code`（交易日 + 代码）
+- 默认参数：`{"date":"2026-12-23","limit":100}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `code` | string | - | 股票代码 |
+| `name` | string | - | 股票名称 |
+| `price` | number | 元 | 现价 |
+| `change_pct` | number | % | 涨跌幅 |
+| `turnover_rate` | number | % | 换手率 |
+| `net_buy` | number | 元 | 净买入 |
+| `float_market_cap` | number | 元 | 流通市值 |
+| `total_market_cap` | number | 元 | 总市值 |
+| `associated_broker_count` | number | 家 | 关联营业部数 |
+| `group_count` | number | 组 | 榜单组数 |
+
+### 营业部龙虎榜（排行）（`youziSeats`）
+
+- 域：资金动向
+- 描述：营业部维度龙虎榜排行契约。当前仅提供 synthetic 样例。
+- 主键：`date|broker_id`（交易日 + 营业部 ID）
+- 默认参数：`{"date":"2026-12-23","limit":100}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `rank` | number | - | 排名 |
+| `broker_id` | string | - | 营业部 ID |
+| `broker_name` | string | - | 营业部名称 |
+| `buy` | number | 元 | 买入金额 |
+| `sell` | number | 元 | 卖出金额 |
+| `net` | number | 元 | 净额 |
+| `join_num` | number | 家 | 上榜家数 |
+
+### 北向资金分板块持仓（季度）（`northboundSector`）
+
+- 域：资金动向
+- 描述：北向资金分板块季度持仓契约。当前仅提供 synthetic 样例。
+- 主键：`report_date|plate_code`（报告期 + 板块代码）
+- 默认参数：`{"report_date":"2026-09-30","limit":50}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `report_date` | string | - | 报告期（季度末） |
+| `plate_code` | string | - | 板块代码 |
+| `plate_name` | string | - | 板块名称 |
+| `holding_value` | number | 元 | 持股市值 |
+| `holding_ratio` | number | % | 持股占比 |
+| `net_buy` | number | 元 | 区间净买入 |
+
 ## 3. 已配置 Provider
 
 | id | 名称 | kind | enabled | authorization | 能力 |
@@ -2702,5 +2895,16 @@
 | `bigOrderHistory` | `synthetic`、`akshare` | - |
 | `bigOrderSplit` | `synthetic` | - |
 | `bigOrderRank` | `synthetic`、`akshare` | - |
+| `bigOrderFlowFull` | - | - |
+| `marketMood` | - | - |
+| `newHigh` | - | - |
+| `limitReason` | - | - |
+| `tailChase` | - | - |
+| `dabanDaily` | - | - |
+| `dabanLadder` | - | - |
+| `lhbDetail` | - | - |
+| `lhbList` | - | - |
+| `youziSeats` | - | - |
+| `northboundSector` | - | - |
 
 > 仅为学术研究数据整理，不构成投资建议。数据源的实际启用状态与许可/阻塞项以 `node tools/academic_data_ops.js sources --json` 为准。

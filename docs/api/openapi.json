@@ -922,7 +922,18 @@
             "bigOrderQueue",
             "bigOrderHistory",
             "bigOrderSplit",
-            "bigOrderRank"
+            "bigOrderRank",
+            "bigOrderFlowFull",
+            "marketMood",
+            "newHigh",
+            "limitReason",
+            "tailChase",
+            "dabanDaily",
+            "dabanLadder",
+            "lhbDetail",
+            "lhbList",
+            "youziSeats",
+            "northboundSector"
           ]
         }
       },
@@ -1049,7 +1060,18 @@
             "bigOrderQueue",
             "bigOrderHistory",
             "bigOrderSplit",
-            "bigOrderRank"
+            "bigOrderRank",
+            "bigOrderFlowFull",
+            "marketMood",
+            "newHigh",
+            "limitReason",
+            "tailChase",
+            "dabanDaily",
+            "dabanLadder",
+            "lhbDetail",
+            "lhbList",
+            "youziSeats",
+            "northboundSector"
           ]
         }
       },
@@ -1464,7 +1486,18 @@
               "bigOrderQueue",
               "bigOrderHistory",
               "bigOrderSplit",
-              "bigOrderRank"
+              "bigOrderRank",
+              "bigOrderFlowFull",
+              "marketMood",
+              "newHigh",
+              "limitReason",
+              "tailChase",
+              "dabanDaily",
+              "dabanLadder",
+              "lhbDetail",
+              "lhbList",
+              "youziSeats",
+              "northboundSector"
             ]
           },
           "key": {
@@ -1772,7 +1805,18 @@
                     "bigOrderQueue",
                     "bigOrderHistory",
                     "bigOrderSplit",
-                    "bigOrderRank"
+                    "bigOrderRank",
+                    "bigOrderFlowFull",
+                    "marketMood",
+                    "newHigh",
+                    "limitReason",
+                    "tailChase",
+                    "dabanDaily",
+                    "dabanLadder",
+                    "lhbDetail",
+                    "lhbList",
+                    "youziSeats",
+                    "northboundSector"
                   ]
                 },
                 "label": {
@@ -2007,6 +2051,17 @@
               "bigOrderHistory",
               "bigOrderSplit",
               "bigOrderRank",
+              "bigOrderFlowFull",
+              "marketMood",
+              "newHigh",
+              "limitReason",
+              "tailChase",
+              "dabanDaily",
+              "dabanLadder",
+              "lhbDetail",
+              "lhbList",
+              "youziSeats",
+              "northboundSector",
               null
             ]
           },
@@ -2242,7 +2297,18 @@
               "bigOrderQueue",
               "bigOrderHistory",
               "bigOrderSplit",
-              "bigOrderRank"
+              "bigOrderRank",
+              "bigOrderFlowFull",
+              "marketMood",
+              "newHigh",
+              "limitReason",
+              "tailChase",
+              "dabanDaily",
+              "dabanLadder",
+              "lhbDetail",
+              "lhbList",
+              "youziSeats",
+              "northboundSector"
             ]
           },
           "params": {
@@ -2406,7 +2472,18 @@
               "bigOrderQueue",
               "bigOrderHistory",
               "bigOrderSplit",
-              "bigOrderRank"
+              "bigOrderRank",
+              "bigOrderFlowFull",
+              "marketMood",
+              "newHigh",
+              "limitReason",
+              "tailChase",
+              "dabanDaily",
+              "dabanLadder",
+              "lhbDetail",
+              "lhbList",
+              "youziSeats",
+              "northboundSector"
             ]
           },
           "params": {
