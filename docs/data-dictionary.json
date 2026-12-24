@@ -10315,7 +10315,10 @@
         "financeKeyIndicator",
         "usKline",
         "futuresKline",
-        "futuresSpot"
+        "futuresSpot",
+        "youziSeats",
+        "dabanDaily",
+        "dabanLadder"
       ],
       "blockers": [],
       "terms_url": "https://akshare.akfamily.xyz/acknowledgements.html"
@@ -11703,11 +11706,15 @@
       "disabled_providers": []
     },
     "dabanDaily": {
-      "enabled_providers": [],
+      "enabled_providers": [
+        "akshare"
+      ],
       "disabled_providers": []
     },
     "dabanLadder": {
-      "enabled_providers": [],
+      "enabled_providers": [
+        "akshare"
+      ],
       "disabled_providers": []
     },
     "lhbDetail": {
@@ -11721,7 +11728,9 @@
       "disabled_providers": []
     },
     "youziSeats": {
-      "enabled_providers": [],
+      "enabled_providers": [
+        "akshare"
+      ],
       "disabled_providers": []
     },
     "northboundSector": {

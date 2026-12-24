@@ -525,7 +525,10 @@
         "financeKeyIndicator",
         "usKline",
         "futuresKline",
-        "futuresSpot"
+        "futuresSpot",
+        "youziSeats",
+        "dabanDaily",
+        "dabanLadder"
       ],
       "planned_capabilities": [],
       "planned_extra_fields": {

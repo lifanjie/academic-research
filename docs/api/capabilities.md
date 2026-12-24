@@ -261,11 +261,11 @@
 | `newHigh` | - |
 | `limitReason` | - |
 | `tailChase` | - |
-| `dabanDaily` | - |
-| `dabanLadder` | - |
+| `dabanDaily` | `akshare` |
+| `dabanLadder` | `akshare` |
 | `lhbDetail` | - |
 | `lhbList` | `akshare` |
-| `youziSeats` | - |
+| `youziSeats` | `akshare` |
 | `northboundSector` | - |
 
 ## 归档记录字段

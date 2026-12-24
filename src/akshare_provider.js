@@ -504,7 +504,7 @@ const FUND_HOLDINGS_DETAIL_FIELDS = [
 ];
 const BUFFETT_INDEX_FIELDS = ["trade_date", "close", "total_market_value", "gdp"];
 const EQUITY_BOND_SPREAD_FIELDS = ["trade_date", "hs300_index", "equity_bond_spread", "equity_bond_spread_ma"];
-const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "lhbList", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "bigOrderHistory", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot"];
+const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "lhbList", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "bigOrderHistory", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "youziSeats", "dabanDaily", "dabanLadder"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function clampInt(value, min, max, fallback) {
@@ -833,6 +833,9 @@ class AKShareProvider extends DataProvider {
     if (capability === "fundFlow") return this._fetchFundFlow(params || {});
     if (capability === "lhb") return this._fetchLhb(params || {});
     if (capability === "lhbList") return this._fetchLhbList(params || {});
+    if (capability === "youziSeats") return this._fetchYouziSeats(params || {});
+    if (capability === "dabanDaily") return this._fetchDabanDaily(params || {});
+    if (capability === "dabanLadder") return this._fetchDabanLadder(params || {});
     if (capability === "macro") return this._fetchMacro(params || {});
     if (capability === "news") return this._fetchNews(params || {});
     if (capability === "sector") return this._fetchSector(params || {});
@@ -2165,6 +2168,267 @@ class AKShareProvider extends DataProvider {
       meta: {
         data_status: "open-licensed",
         disclaimer: DISCLAIMER + "；lhbList 为降级实现：复用东财龙虎榜详情（AKShare stock_lhb_detail_em，与 lhb 能力同源），price=收盘价、change_pct=涨跌幅、turnover_rate=换手率、net_buy=龙虎榜净买额、float_market_cap=流通市值（元）；total_market_cap / associated_broker_count / group_count 源端不提供为 null；同一 date|code 多条上榜原因只保留首条",
+      },
+    };
+  }
+
+  /**
+   * youziSeats：营业部龙虎榜排行（降级实现：复用 lhbActiveSeats 的东财 action `lhb_active_seats_list` → stock_lhb_hyyyb_em）。
+   * 每交易日按所选维度（buy 默认 / sell / net）降序重新排名：rank 从 1 起；
+   * broker_id=营业部代码、broker_name=营业部名称、buy=买入总金额、sell=卖出总金额、net=总买卖净额（元）；
+   * join_num（上榜家数）源端不提供 → null。date 倒序、同日 rank 升序；limit 1–500 默认 100。
+   * 属东财作用域：受东财冷却约束，冷却期返回 AKSHARE_RATE_LIMITED，不重试、不绕过限流。
+   */
+  async _fetchYouziSeats(p) {
+    const sort = String(p.sort || "buy").trim();
+    if (!["buy", "sell", "net"].includes(sort)) {
+      throw new ProviderError("INVALID_PARAM", "youziSeats 的 sort 仅支持 buy（默认）/ sell / net");
+    }
+    let startDate;
+    let endDate;
+    if (p.date !== undefined && p.date !== null && p.date !== "") {
+      const d = normalizeReportDate(p.date);
+      if (!d) throw new ProviderError("INVALID_PARAM", "date 须为 YYYY-MM-DD 或 YYYYMMDD");
+      startDate = d;
+      endDate = d;
+    } else if ((p.start_date !== undefined && p.start_date !== null && p.start_date !== "") ||
+      (p.end_date !== undefined && p.end_date !== null && p.end_date !== "")) {
+      startDate = normalizeReportDate(p.start_date || p.end_date);
+      endDate = normalizeReportDate(p.end_date || p.start_date);
+      if (!startDate || !endDate) throw new ProviderError("INVALID_PARAM", "start_date/end_date 须为 YYYY-MM-DD 或 YYYYMMDD");
+      if (startDate > endDate) throw new ProviderError("INVALID_PARAM", "start_date 不得晚于 end_date");
+    } else {
+      const nowMs = this._now();
+      endDate = formatDateUtc(new Date(nowMs));
+      startDate = formatDateUtc(new Date(nowMs - 6 * DAY_MS));
+    }
+    const limit = clampInt(p.limit, 1, 500, 100);
+    let result;
+    try {
+      result = await this._bridge({
+        action: "lhb_active_seats_list",
+        params: { start_date: startDate.replace(/-/g, ""), end_date: endDate.replace(/-/g, "") },
+      });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare youziSeats（lhb_active_seats_list）bridge 返回格式不符合预期");
+    }
+    const byKey = new Map();
+    for (const row of result.rows) {
+      if (!row) continue;
+      const date = String(row["上榜日"] || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      const brokerName = String(row["营业部名称"] || "").trim();
+      if (!brokerName) continue;
+      const brokerId = row["营业部代码"] === null || row["营业部代码"] === undefined || String(row["营业部代码"]).trim() === "" ? null : String(row["营业部代码"]).trim();
+      const key = `${date}|${brokerId || brokerName}`;
+      if (byKey.has(key)) continue;
+      byKey.set(key, {
+        date,
+        rank: 0,
+        broker_id: brokerId,
+        broker_name: brokerName,
+        buy: num(row["买入总金额"]),
+        sell: num(row["卖出总金额"]),
+        net: num(row["总买卖净额"]),
+        join_num: null,
+      });
+    }
+    const byDate = new Map();
+    for (const row of byKey.values()) {
+      if (!byDate.has(row.date)) byDate.set(row.date, []);
+      byDate.get(row.date).push(row);
+    }
+    const out = [];
+    for (const rows of byDate.values()) {
+      rows.sort((a, b) => {
+        const av = a[sort] === null || a[sort] === undefined ? -Infinity : a[sort];
+        const bv = b[sort] === null || b[sort] === undefined ? -Infinity : b[sort];
+        if (bv !== av) return bv - av;
+        return String(a.broker_id || a.broker_name).localeCompare(String(b.broker_id || b.broker_name));
+      });
+      rows.forEach((row, i) => out.push({ ...row, rank: i + 1 }));
+    }
+    out.sort((a, b) => b.date.localeCompare(a.date) || a.rank - b.rank);
+    const sliced = out.slice(0, limit);
+    if (!sliced.length) {
+      throw new ProviderError("NO_DATA", `东财活跃营业部在 ${startDate}–${endDate} 未返回有效行（可能为非交易日或源端无数据）`);
+    }
+    return {
+      source: this.name,
+      data: {
+        sort,
+        count: sliced.length,
+        fields: ["date", "rank", "broker_id", "broker_name", "buy", "sell", "net", "join_num"],
+        units: { buy: "元", sell: "元", net: "元" },
+        date_range: { start: startDate, end: endDate },
+        rows: sliced,
+      },
+      meta: {
+        data_status: "open-licensed",
+        disclaimer: DISCLAIMER + "；youziSeats 为降级实现：复用东财活跃营业部（AKShare stock_lhb_hyyyb_em，与 lhbActiveSeats 同源），rank 为项目在同一交易日内按所选维度（buy/sell/net）降序重新排名（1 起）；broker_id=营业部代码、buy=买入总金额、sell=卖出总金额、net=总买卖净额（元）；join_num（上榜家数）源端不提供为 null",
+      },
+    };
+  }
+
+  /**
+   * dabanLadder：连板梯队（项目派生）：复用东财涨停池 action `limit_up_pool`（AKShare stock_zt_pool_em）。
+   * 每只涨停股一行：streak=源「连板数」；board_name=源「所属行业」；limit_days=源「涨停统计」首个整数（如 5/3 → 5）；
+   * is_repack 源端不提供反包标记 → null；按连板数降序、code 升序；limit 1–500 默认 100。
+   * 属东财作用域：受冷却约束，冷却期返回 AKSHARE_RATE_LIMITED，不重试、不绕过限流。
+   */
+  async _fetchDabanLadder(p) {
+    let queryDate;
+    if (p.date !== undefined && p.date !== null && p.date !== "") {
+      queryDate = normalizeReportDate(p.date);
+      if (!queryDate) throw new ProviderError("INVALID_PARAM", "date 须为 YYYY-MM-DD 或 YYYYMMDD");
+    } else {
+      queryDate = formatDateUtc(new Date(this._now()));
+    }
+    const limit = clampInt(p.limit, 1, 500, 100);
+    let result;
+    try {
+      result = await this._bridge({ action: "limit_up_pool", params: { date: queryDate.replace(/-/g, "") } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare dabanLadder（limit_up_pool）bridge 返回格式不符合预期");
+    }
+    const seen = new Set();
+    const rows = [];
+    for (const raw of result.rows) {
+      if (!raw) continue;
+      let code;
+      try { code = normalizeCode(String(raw["代码"] || "").trim()); } catch (err) { continue; }
+      if (seen.has(code)) continue;
+      seen.add(code);
+      const stat = String(raw["涨停统计"] || "");
+      const m = /^(\d+)\s*\/\s*\d+/.exec(stat.trim());
+      const streak = num(raw["连板数"]);
+      rows.push({
+        date: queryDate,
+        streak,
+        code,
+        name: raw["名称"] === null || raw["名称"] === undefined ? null : String(raw["名称"]).trim(),
+        board_name: raw["所属行业"] === null || raw["所属行业"] === undefined ? null : String(raw["所属行业"]).trim(),
+        limit_days: m ? Number(m[1]) : null,
+        is_repack: null,
+      });
+    }
+    rows.sort((a, b) => {
+      const av = a.streak === null ? -Infinity : a.streak;
+      const bv = b.streak === null ? -Infinity : b.streak;
+      if (bv !== av) return bv - av;
+      return a.code.localeCompare(b.code);
+    });
+    const sliced = rows.slice(0, limit);
+    if (!sliced.length) throw new ProviderError("NO_DATA", `东财涨停池在 ${queryDate} 未返回有效行（可能为非交易日、非交易日无涨停或源端无数据）`);
+    return {
+      source: this.name,
+      data: {
+        date: queryDate,
+        count: sliced.length,
+        fields: ["date", "streak", "code", "name", "board_name", "limit_days", "is_repack"],
+        units: {},
+        rows: sliced,
+      },
+      meta: {
+        data_status: "open-licensed",
+        disclaimer: DISCLAIMER + "；dabanLadder 为项目基于东财涨停池（AKShare stock_zt_pool_em，action limit_up_pool）派生的连板梯队：streak=连板数、board_name=所属行业、limit_days=「涨停统计」首个整数（区间涨停天数）；is_repack（是否反包）源端不提供为 null；口径与 ashareapi 连板梯队可能不同，仅用于学术研究",
+      },
+    };
+  }
+
+  /**
+   * dabanDaily：打板历史日报（项目派生）：东财涨停池 action `limit_up_pool` + 炸板池 action `broken_board_pool`。
+   * limit_up_count / broken_count 为两池去重代码数；break_rate=broken/(limit_up+broken)*100；seal_rate=limit_up/(limit_up+broken)*100；
+   * max_streak=涨停池最大连板数；lianban_count=连板数>=2 家数；promotion_rate 需昨日涨停对照/官方口径，源端不直接提供 → null。
+   * 不宣称与 ashareapi 打板日报字段口径完全一致；东财冷却约束同前。
+   */
+  async _fetchDabanDaily(p) {
+    let queryDate;
+    if (p.date !== undefined && p.date !== null && p.date !== "") {
+      queryDate = normalizeReportDate(p.date);
+      if (!queryDate) throw new ProviderError("INVALID_PARAM", "date 须为 YYYY-MM-DD 或 YYYYMMDD");
+    } else {
+      queryDate = formatDateUtc(new Date(this._now()));
+    }
+    const compact = queryDate.replace(/-/g, "");
+    const callPool = async (action) => {
+      let result;
+      try {
+        result = await this._bridge({ action, params: { date: compact } });
+      } catch (err) {
+        if (err instanceof ProviderError) throw err;
+        throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+      }
+      if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+        const error = result && result.error ? result.error : {};
+        throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || `AKShare dabanDaily（${action}）bridge 返回格式不符合预期`);
+      }
+      return result.rows;
+    };
+    const limitUpRows = await callPool("limit_up_pool");
+    const brokenRows = await callPool("broken_board_pool");
+    const codes = (rawRows) => {
+      const set = new Set();
+      for (const raw of rawRows || []) {
+        if (!raw) continue;
+        try { set.add(normalizeCode(String(raw["代码"] || "").trim())); } catch (err) { /* skip invalid */ }
+      }
+      return set;
+    };
+    const limitUpCodes = codes(limitUpRows);
+    const brokenCodes = codes(brokenRows);
+    const limitUpCount = limitUpCodes.size;
+    const brokenCount = brokenCodes.size;
+    const total = limitUpCount + brokenCount;
+    if (total === 0) throw new ProviderError("NO_DATA", `东财涨停池/炸板池在 ${queryDate} 均无有效行（可能为非交易日或源端无数据）`);
+    const round2 = (v) => Math.round(v * 100) / 100;
+    let maxStreak = null;
+    let lianbanCount = 0;
+    const countedCodes = new Set();
+    for (const raw of limitUpRows || []) {
+      if (!raw) continue;
+      let code;
+      try { code = normalizeCode(String(raw["代码"] || "").trim()); } catch (err) { continue; }
+      if (!limitUpCodes.has(code)) continue;
+      if (countedCodes.has(code)) continue;
+      countedCodes.add(code);
+      const s = num(raw["连板数"]);
+      if (s === null) continue;
+      if (maxStreak === null || s > maxStreak) maxStreak = s;
+      if (s >= 2) lianbanCount += 1;
+    }
+    const rows = [{
+      date: queryDate,
+      limit_up_count: limitUpCount,
+      broken_count: brokenCount,
+      break_rate: round2((brokenCount / total) * 100),
+      seal_rate: round2((limitUpCount / total) * 100),
+      max_streak: maxStreak,
+      lianban_count: lianbanCount,
+      promotion_rate: null,
+    }];
+    return {
+      source: this.name,
+      data: {
+        date: queryDate,
+        count: rows.length,
+        fields: ["date", "limit_up_count", "broken_count", "break_rate", "seal_rate", "max_streak", "lianban_count", "promotion_rate"],
+        units: { break_rate: "%", seal_rate: "%", promotion_rate: "%" },
+        rows,
+      },
+      meta: {
+        data_status: "open-licensed",
+        disclaimer: DISCLAIMER + "；dabanDaily 为项目基于东财涨停池/炸板池（AKShare stock_zt_pool_em / stock_zt_pool_zbgc_em，action limit_up_pool / broken_board_pool）派生的打板日报：limit_up_count=涨停池去重代码数、broken_count=炸板池去重代码数、break_rate=broken/(limit_up+broken)*100、seal_rate=limit_up/(limit_up+broken)*100、max_streak=最大连板数、lianban_count=连板数≥2 家数；promotion_rate（晋级率）源端未提供口径为 null；与 ashareapi 打板日报口径可能不同，仅用于学术研究",
       },
     };
   }
