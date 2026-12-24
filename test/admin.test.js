@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -679,7 +679,7 @@ test("buildSourceResilience exposes macro equivalents from the real source polic
   assert.ok(macro.equivalents.some((g) => g.id === "policy_cn_lpr_1y_month_end"));
   const fx = macro.equivalents.find((g) => g.id === "fx_eur_usd_monthly_avg");
   assert.equal(fx.rel_tol, 0.0005);
-  assert.deepEqual(fx.members.map((m) => [m.source, m.value_transform]), [["ecb", "reciprocal"], ["bis", "none"]]);
+    assert.deepEqual(fx.members.map((m) => [m.source, m.value_transform]), [["ecb", "reciprocal"], ["bis", "none"], ["bundesbank", "reciprocal"]]);
   assert.deepEqual(res.policy.params.macro, { limit: 60 });
   // 仅已加载源计入可用性
   const partial = buildSourceResilience([{ name: "bis" }], policy);

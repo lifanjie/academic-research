@@ -45,3 +45,13 @@
 3. `macro` 不在 `realtime_policy.capabilities`（沿用现有设计：宏观为低频、非实时端点）。
 4. 本机 8787 数据 API 进程仍运行旧代码，新源/新能力需重启后才通过 HTTP/实时网关暴露。
 5. 与 bigOrderHistory 相关的东财冷却：12:46:07 冷却到期后单次重试仍被限流（新冷却至 12:51:08，提示反复触发可能需 40 分钟以上），随后停止重试；`bigOrderHistory` 实网复验仍待更长时间窗口。
+
+## 多源交叉校验（2026-12-24 第 7 轮加入）
+
+- `config/source_policy.json`：`crosscheck.macro` 由 8 源扩展为 **9 源**（追加 `bundesbank`）；`equivalents.macro` 的 `fx_eur_usd_monthly_avg` 组（unit `USD/欧元`, rel_tol 0.0005）追加成员：
+  `{source:"bundesbank", indicator:"bundesbank:EUR:USD", period_transform:"monthly_average", value_transform:"reciprocal", min_observations:15}`。
+  即：Bundesbank 日频 USD/EUR → 月均值 → 取倒数（EUR/USD）与 ECB（月度 USD/EUR 取倒数）、BIS `XM:usd_exchange_rate_avg` 对齐比较。
+- 实网命令（2026-12-24 13:23 本机）：`node tools/academic_data_ops.js crosscheck macro --sources ecb,bundesbank --json`
+  → exit 0；`consistent=true`；`overlap_keys=2`（2026-10、2026-11 月均值）；`matched_keys=2`；`compared_fields=8`；`agreed_fields=8`；`discrepancies=0`；sources: ecb ok=true rows=276、bundesbank ok=true rows=60；`equivalents_applied` 含 `fx_eur_usd_monthly_avg`。
+- 测试：`test/source_router.test.js`（crosscheck.macro 长度 8→9、含 bundesbank；fx 组成员断言）、`test/admin.test.js`（fx.members 期望追加 `["bundesbank","reciprocal"]`）；`npm test` **478/478 通过**。
+- 说明：`equivalents` 仅用于交叉校验投影，不改写归档行；归档中仍保留 Bundesbank 原始日频 `bundesbank:EUR:USD` 行（macro 2026-12-24 批次 10 条）。

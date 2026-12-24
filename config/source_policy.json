@@ -170,10 +170,11 @@
       "ecb",
       "boc",
       "norges",
-      "boj",
-      "snb",
-      "akshare"
-    ],
+    "boj",
+    "snb",
+    "akshare",
+    "bundesbank"
+  ],
     "indexMembership": [
       "akshare",
       "baostock"
@@ -392,6 +393,13 @@
           {
             "source": "bis",
             "indicator": "bis:XM:usd_exchange_rate_avg"
+          },
+          {
+            "source": "bundesbank",
+            "indicator": "bundesbank:EUR:USD",
+            "period_transform": "monthly_average",
+            "value_transform": "reciprocal",
+            "min_observations": 15
           }
         ]
       },

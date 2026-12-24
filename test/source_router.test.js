@@ -262,7 +262,8 @@ test("loadSourcePolicy parses macro params and equivalents and rejects invalid t
   const root = path.resolve(__dirname, "..");
   const policy = loadSourcePolicy(root);
   assert.deepEqual(policy.params.macro, { limit: 60 });
-  assert.equal(policy.crosscheck.macro.length, 8);
+  assert.equal(policy.crosscheck.macro.length, 9);
+  assert.ok(policy.crosscheck.macro.includes("bundesbank"));
   assert.equal(policy.order.macro, undefined);
   assert.equal(policy.equivalents.macro.length, 8);
   const ch = policy.equivalents.macro.find((g) => g.id === "policy_ch_snb_policy_rate_month_end");
@@ -285,6 +286,11 @@ test("loadSourcePolicy parses macro params and equivalents and rejects invalid t
   assert.equal(fx.members[0].value_transform, "reciprocal");
   assert.equal(fx.members[0].period_transform, "as_is");
   assert.equal(fx.members[1].indicator, "bis:XM:usd_exchange_rate_avg");
+  assert.equal(fx.members[2].source, "bundesbank");
+  assert.equal(fx.members[2].indicator, "bundesbank:EUR:USD");
+  assert.equal(fx.members[2].period_transform, "monthly_average");
+  assert.equal(fx.members[2].value_transform, "reciprocal");
+  assert.equal(fx.members[2].min_observations, 15);
   const jpy = policy.equivalents.macro.find((g) => g.id === "fx_usd_jpy_monthly_avg");
   assert.equal(jpy.members[0].period_transform, "monthly_average");
   assert.equal(jpy.members[0].min_observations, 15);
