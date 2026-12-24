@@ -2,7 +2,7 @@
 "use strict";
 
 /**
- * 学术研究数据后台（Node 内置模块实现，零依赖）。
+ * academic-research 管理后台（Node 内置模块实现，零依赖）。
  * 功能：数据源/归档概览、合规 Provider 聚合（synthetic / 已启用 open-licensed）、本地归档浏览、聚合/管理日志。
  * 无会员管理功能。
  * 安全：强制密码（ACADEMIC_ADMIN_PASSWORD / ZHIDAAPI_ADMIN_PASSWORD / --password）、
@@ -50,7 +50,7 @@ const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=u
 const ALLOWED_STATIC = new Set(["/", "/index.html", "/admin.css", "/admin.js"]);
 const CAPS = CAPABILITY_IDS;
 const PROJECT_PKG = (() => {
-  try { return JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")); } catch (e) { return { name: "academic-research-data", version: "unknown" }; }
+  try { return JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")); } catch (e) { return { name: "academic-research", version: "unknown" }; }
 })();
 const OPENAPI_SPEC = buildOpenApiSpec();
 const MCP_TOOLS = toolDefinitions();
@@ -553,7 +553,7 @@ function createAdminServer(opts) {
         return res.end(raw);
       }
       if (pathname === "/api/health" && req.method === "GET") {
-        return json(res, 200, { ok: true, service: "academic-research-admin", version: "v1" });
+        return json(res, 200, { ok: true, service: "academic-research", version: "v1" });
       }
       if (pathname === "/api/login" && req.method === "POST") {
         if (tooMany(ip)) return errJson(res, 429, "TOO_MANY_ATTEMPTS", "尝试次数过多，请稍后再试");

@@ -113,12 +113,12 @@ function buildOpenApiSpec() {
   return {
     openapi: "3.1.0",
     info: {
-      title: "学术研究数据 API",
+      title: "academic-research",
       version: pkg.version,
-      summary: "学术研究数据的只读数据访问 API（HTTP REST + MCP）",
+      summary: "academic-research 只读数据访问 API（HTTP REST + MCP）",
       description: [
-        "本地只读数据访问 API：数据目录、归档查询、provider 样例取数与状态检查。",
-        "已配置 synthetic（data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，provider 样例取数端点仍返回合成样例。AKShare 数据使用须遵守其许可条款（licenses/akshare/LICENSE.md）；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB), EXR`；Eurostat 数据须注明 Eurostat 来源。",
+        "academic-research 只读数据访问 API：数据目录、归档查询、provider 样例取数与状态检查。",
+        "数据可能包含合成样例（data_status=sample）与开放许可来源（open-licensed），provider 样例取数端点仍返回合成样例；来源、归属与许可信息以每条记录的 source / authorization_ref / attribution 字段为准。",
         "仅为学术研究数据整理，不构成投资建议。",
         "写归档操作不在本 API 内，请使用受控的运维 CLI 或后台管理端。",
         "除 health 与 openapi.json 外，REST 和 POST /mcp 按客户端 socket IP 使用滑动窗口限流，默认每 IP 每分钟 600 次。成功响应包含 X-RateLimit-Limit、X-RateLimit-Remaining、X-RateLimit-Reset，超限返回 429 RATE_LIMITED 与 Retry-After。",

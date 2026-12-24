@@ -4,7 +4,7 @@
 const { queryBatch, batchSchema, profileFields } = require("../src/query_batch");
 
 /**
- * 数据聚焦 MCP server（零依赖，stdio + Streamable HTTP 共用处理器）。
+ * academic-research MCP server（零依赖，stdio + Streamable HTTP 共用处理器）。
  *
  * - stdio：newline-delimited JSON-RPC 2.0，stdout 只输出协议消息；
  * - HTTP：由 api/server.js 挂载 POST /mcp（无状态 JSON 响应模式）；
@@ -28,8 +28,8 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))
 const DEFAULT_DATA_DIR = path.join(ROOT, "data");
 const SUPPORTED_PROTOCOL_VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18"];
 const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
-const SERVER_INFO = { name: "academic-research-data", version: pkg.version };
-const MCP_INSTRUCTIONS = "学术研究数据只读工具。已配置合成样例（synthetic，data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）、Bank of England（macro，Bank Rate）、U.S. Treasury（macro）、Bank of Canada（macro）与 RBA（macro）；归档可能包含多类来源，provider 取数工具仍返回合成样例；不代表真实行情、财务或新闻。query_batch 可按输入顺序批量查询归档和实时数据，并合并重复项。fetch_realtime_data 为实时查询：仅使用开放许可上游（按 config/realtime_policy.json 与 source_policy.json），短 TTL 缓存 + 同参数在途合并 + 上游并发上限 + 失败时 stale 降级，不写归档、不使用 synthetic 样例；companyProfile 的固定字段可使用持久化缓存。AKShare 数据使用须遵守其许可条款（licenses/akshare/LICENSE.md）；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 European Central Bank (ECB), EXR；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。不提供写入、聚合或删除工具。";
+const SERVER_INFO = { name: "academic-research", version: pkg.version };
+const MCP_INSTRUCTIONS = "academic-research 只读数据工具。数据可能包含合成样例（synthetic，data_status=sample）与开放许可来源（open-licensed）；不代表真实行情、财务或新闻，provider 样例取数工具仍返回合成样例。来源、归属与许可信息以每条记录的 source / authorization_ref / attribution 字段为准。query_batch 可按输入顺序批量查询归档和实时数据，并合并重复项。fetch_realtime_data 为实时查询：使用开放许可上游（按 config/realtime_policy.json 与 source_policy.json），短 TTL 缓存 + 同参数在途合并 + 上游并发上限 + 失败时 stale 降级，不写归档、不使用 synthetic 样例；companyProfile 的固定字段可使用持久化缓存。仅为学术研究数据整理，不构成投资建议。不提供写入、聚合或删除工具。";
 
 function realtimeCapabilityIds() {
   try { return Object.keys(loadRealtimePolicy(ROOT).capabilities); } catch (err) { return []; }

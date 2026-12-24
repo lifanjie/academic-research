@@ -47,7 +47,7 @@ node api/server.js --host 127.0.0.1 --port 8787 --workers 4 --require-key --keys
 ```
 
 - `--require-key`（或 `ACADEMIC_DATA_REQUIRE_KEY=1`）时：除 `GET /api/v1/health`、`GET /api/v1/openapi.json` 外的所有 REST 接口与 `POST /mcp` 都需要有效 API Key（或配置的静态 token）。
-- 当前在线 8787 即以此模式运行（4 个 worker）；未携带有效凭据返回 `401 UNAUTHORIZED`（缺凭据）或 `401 INVALID_API_KEY`（无效/已撤销），并带 `WWW-Authenticate: Bearer realm="academic-research-data"` 响应头。
+- 当前在线 8787 即以此模式运行（4 个 worker）；未携带有效凭据返回 `401 UNAUTHORIZED`（缺凭据）或 `401 INVALID_API_KEY`（无效/已撤销），并带 `WWW-Authenticate: Bearer realm="academic-research"` 响应头。
 - 8787 的 CLI（`node api/server.js` / `npm run api`）**默认开启强制校验**；仅 `--no-require-key`（或 `ACADEMIC_DATA_REQUIRE_KEY=0`）可关闭（本地开发用，不推荐对其它服务开放）。编程调用 `createDataApiServer()` 默认不强制（旧测试/嵌入用，可传 `requireKey:true`）。
 - **兼容旧静态 token**：`ACADEMIC_DATA_API_TOKEN` / `--token` 仍受支持，与统一 API Key 并存（配置了 token 时，带任一有效凭据即可）；新接入请使用 8766 生成、可独立撤销的统一 API Key。静态 token 不会写入日志或文件。
 - `/api/v1/health` 与 `/api/v1/openapi.json` 公开；`/mcp` 的 `POST` 同样校验凭据（stdio 模式由 MCP 客户端本地拉起，不做 HTTP 鉴权）。

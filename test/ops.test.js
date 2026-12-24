@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -127,7 +127,7 @@ test("ops status and report run read-only", async () => {
   const dir = tmpDir();
   try {
     const status = await runStatus({ dataDir: dir });
-    assert.equal(status.project.name, "academic-research-data");
+  assert.equal(status.project.name, "academic-research");
   assert.equal(status.capabilities.length, 127);
     assert.equal(status.record_schema.version, 2);
     assert.equal(status.catalog.length, 127);

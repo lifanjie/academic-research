@@ -1,4 +1,4 @@
-/* 学术研究数据后台前端（无会员管理） */
+/* academic-research 管理后台前端（无会员管理） */
 (function () {
   "use strict";
   var csrf = "";
@@ -1069,7 +1069,7 @@
     transports.replaceChildren();
     data.mcp.transports.forEach(function (t) {
       var cfg = t.id === "stdio"
-        ? JSON.stringify({ mcpServers: { "academic-research-data": { command: t.command, args: t.args } } }, null, 2)
+        ? JSON.stringify({ mcpServers: { "academic-research": { command: t.command, args: t.args } } }, null, 2)
         : JSON.stringify({ url: t.url, method: t.method, contentType: t.content_type }, null, 2);
       transports.appendChild(h("article", { class: "cap-card" },
         h("div", { class: "cap-head" },

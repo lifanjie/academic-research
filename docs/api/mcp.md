@@ -5,7 +5,7 @@
 - **stdio**：`node mcp/server.js`，newline-delimited JSON-RPC 2.0，stdout 只输出协议消息；
 - **Streamable HTTP**：`POST /mcp`，由 `api/server.js` 提供，**无状态 JSON 响应模式**（不提供 GET SSE 流、不维护会话）。
 
-所有工具**只读**，不写归档、不聚合、不删除、不访问外部网络。已配置 `synthetic`（`data_status=sample`）、AKShare（全部 79 个能力，`data_status=open-licensed`）、World Bank WDI（`macro`，CC BY 4.0）、BIS（`macro`，`WS_XRU/WS_CBPOL`）、ECB（`macro`，`EXR/FM`）、Eurostat（`macro`，`une_rt_m`）、OECD（`macro`，CLI）与 Bank of England（`macro`，Bank Rate）；归档可能包含多类来源，provider 取数工具仍使用 synthetic。AKShare 数据使用须遵守其许可条款（licenses/akshare/LICENSE.md）；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB), EXR`；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。
+所有工具**只读**，不写归档、不聚合、不删除、不访问外部网络。academic-research MCP 提供合成样例（`synthetic`，`data_status=sample`）与开放许可来源（`open-licensed`）的数据；不代表真实行情、财务或新闻，provider 取数工具仍使用 synthetic。来源、归属与许可信息以每条记录的 `source` / `authorization_ref` / `attribution` 字段为准；仅为学术研究数据整理，不构成投资建议。
 
 ## 1. stdio server
 
@@ -24,7 +24,7 @@ npm run mcp
 ```json
 {
   "mcpServers": {
-    "academic-research-data": {
+    "academic-research": {
       "command": "node",
       "args": [
         "D:\\academic-research\\mcp\\server.js",
@@ -193,7 +193,7 @@ HTTP MCP 客户端配置示意（字段名因客户端而异）：
 ```json
 {
   "mcpServers": {
-    "academic-research-data-http": {
+    "academic-research": {
       "url": "http://127.0.0.1:8787/mcp",
       "transport": "streamable-http",
       "headers": {
@@ -207,7 +207,7 @@ HTTP MCP 客户端配置示意（字段名因客户端而异）：
 ## 3. 范围与限制
 
 - 工具全部只读；没有写入、聚合、修复、删除工具。
-- `fetch_provider_data` 当前使用合成样例 provider，不访问外部网络；AKShare 数据经聚合写入归档后由归档查询工具读取。
+- `fetch_provider_data` 当前使用合成样例 provider，不访问外部网络；开放许可来源数据经聚合写入归档后由归档查询工具读取。
 - `fetch_realtime_data` 通过开放许可上游读取实时/最新快照（不写归档、不使用 synthetic、不访问未授权源），受 `config/realtime_policy.json` 的 TTL/并发/排队/stale 策略约束；上游失败/限流不重试绕过。历史归档查询 `query_archive` 仍走本地只读视图缓存。
 - MCP HTTP 传输为无状态 JSON 响应模式，不实现服务端推送/SSE 流、会话恢复或采样等可选能力。
 - 工具返回的数据语义、字段与 HTTP API 一致；字段定义见 [`capabilities.md`](capabilities.md)，数据架构见 [`../data-architecture.md`](../data-architecture.md)。

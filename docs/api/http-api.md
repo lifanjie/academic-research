@@ -57,7 +57,7 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
 ```json
 {
   "ok": true,
-  "service": "academic-research-data-api",
+  "service": "academic-research",
   "api_version": "v1",
   "version": "0.4.0",
   "capabilities": 79,
@@ -75,7 +75,7 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
     "data_dictionary": "/api/v1/data-dictionary",
     "mcp_http": "/mcp"
   },
-  "disclaimer": "仅为学术研究数据整理，不构成投资建议；归档可能包含合成样例（data_status=sample）与开放许可来源（open-licensed），不代表真实行情、财务或新闻；请以每条记录的 data_status/authorization 为准。"
+  "disclaimer": "academic-research 数据：仅为学术研究数据整理，不构成投资建议；归档可能包含合成样例（data_status=sample）与开放许可来源（open-licensed），不代表真实行情、财务或新闻；请以每条记录的 data_status/authorization/authorization_ref 为准。"
 }
 ```
 
@@ -159,7 +159,7 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
     "record_schema_version": 2,
     "data_status": "sample",
     "generated_at": "2026-12-16T00:00:00.000Z",
-    "disclaimer": "仅为学术研究数据整理，不构成投资建议；归档可能包含合成样例（data_status=sample）与开放许可来源（open-licensed），不代表真实行情、财务或新闻；请以每条记录的 data_status/authorization 为准。"
+    "disclaimer": "academic-research 数据：仅为学术研究数据整理，不构成投资建议；归档可能包含合成样例（data_status=sample）与开放许可来源（open-licensed），不代表真实行情、财务或新闻；请以每条记录的 data_status/authorization/authorization_ref 为准。"
   }
 }
 ```

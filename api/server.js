@@ -4,7 +4,7 @@
 const { queryBatch } = require("../src/query_batch");
 
 /**
- * 学术研究数据只读访问 API（零依赖）。
+ * academic-research 只读访问 API（零依赖）。
  *
  * 形态：
  *   - HTTP REST：/api/v1/health、/catalog、/status、/archive、/archive/{capability}、
@@ -45,7 +45,7 @@ const DEFAULT_DATA_DIR = path.join(ROOT, "data");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const MAX_MCP_BODY = 1024 * 1024;
 const GZIP_MIN_BYTES = 1024;
-const SERVICE_NAME = "academic-research-data-api";
+const SERVICE_NAME = "academic-research";
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store",
@@ -504,7 +504,7 @@ function createDataApiServer(opts) {
     const hadCredential = Boolean(candidate) || Boolean(req.headers.authorization) || Boolean(req.headers["x-api-key"]);
     writeError(res, 401, hadCredential ? "INVALID_API_KEY" : "UNAUTHORIZED",
       hadCredential ? "API Key / token 无效或已撤销" : "需要有效的 API Key（X-API-Key 或 Authorization: Bearer）或 token", undefined, {
-      "WWW-Authenticate": 'Bearer realm="academic-research-data"',
+      "WWW-Authenticate": 'Bearer realm="academic-research"',
     });
     return false;
   }
@@ -932,7 +932,7 @@ function parseArgs(argv) {
 function printHelp() {
   console.log(`用法：node api/server.js [options]
 
-学术研究数据只读访问 API（HTTP REST + MCP Streamable HTTP POST /mcp）。
+academic-research 只读访问 API（HTTP REST + MCP Streamable HTTP POST /mcp）。
 默认仅允许绑定回环地址；生产容器可显式启用非回环监听；只读；MCP stdio 另见 node mcp/server.js。
 
 选项：
@@ -966,7 +966,7 @@ function printHelp() {
   POST /api/v1/batch
   POST /mcp
 
-已配置 synthetic（data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，provider 端点仍返回 synthetic；AKShare 数据仅限学术研究、不可公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 European Central Bank (ECB), EXR；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。`);
+academic-research 数据可能包含合成样例（data_status=sample）与开放许可来源（open-licensed）；来源、归属与许可信息见每条记录的 source / authorization_ref / attribution 字段；仅为学术研究数据整理，不构成投资建议。`);
 }
 
 function main(argv) {
@@ -982,7 +982,7 @@ function main(argv) {
   if (args.workers > 1 && cluster.isPrimary) {
     setupPrimaryMetricsCoordinator();
     const displayHost = args.host === "::1" ? "[::1]" : args.host;
-    console.log(`学术研究数据 API 主进程已启动：http://${displayHost}:${args.port}（workers=${args.workers}；只读；仅回环；API Key 强制: ${args.requireKey ? "是" : "否"}；静态 token: ${args.token ? "已启用" : "未启用"}；keys 文件: ${path.resolve(args.keysFile)}）`);
+    console.log(`academic-research API 主进程已启动：http://${displayHost}:${args.port}（workers=${args.workers}；只读；仅回环；API Key 强制: ${args.requireKey ? "是" : "否"}；静态 token: ${args.token ? "已启用" : "未启用"}；keys 文件: ${path.resolve(args.keysFile)}）`);
     for (let i = 0; i < args.workers; i++) cluster.fork();
     cluster.on("exit", (worker, code, signal) => {
       if (code !== 0 && !worker.exitedAfterDisconnect) {
@@ -1021,7 +1021,7 @@ function main(argv) {
     const port = addr && typeof addr === "object" ? addr.port : args.port;
     const displayHost = args.host === "::1" ? "[::1]" : args.host;
     if (!cluster.isWorker) {
-      console.log(`学术研究数据 API 已启动：http://${displayHost}:${port}`
+      console.log(`academic-research API 已启动：http://${displayHost}:${port}`
         + `（data: ${path.resolve(args.dataDir)}；只读；仅回环；API Key 强制: ${args.requireKey ? "是" : "否"}；静态 token: ${args.token ? "已启用" : "未启用"}）`);
     }
   });

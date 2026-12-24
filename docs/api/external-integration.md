@@ -1,6 +1,6 @@
 # 外部系统接入指南（HTTP / MCP）
 
-本文面向需要调用或查阅本项目的**其他系统与开发者**：研究平台、脚本、数据处理流水线、MCP 客户端等。所有接口只读；当前配置 `synthetic`（`data_status=sample`）、AKShare（全部 79 个能力，`data_status=open-licensed`）、World Bank WDI（`macro`，CC BY 4.0）、BIS（`macro`，`WS_XRU/WS_CBPOL`）、ECB（`macro`，`EXR/FM`）、Eurostat（`macro`，`une_rt_m`）、OECD（`macro`，CLI）与 Bank of England（`macro`，Bank Rate），归档可能包含多类来源；请以记录字段为准。AKShare 数据使用须遵守其许可条款（licenses/akshare/LICENSE.md）；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB), EXR`；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。
+本文面向需要调用或查阅本项目的**其他系统与开发者**：研究平台、脚本、数据处理流水线、MCP 客户端等。所有接口只读；academic-research 数据可能包含合成样例（`data_status=sample`）与开放许可来源（`open-licensed`）；来源、归属与许可信息以每条记录的 `source` / `authorization_ref` / `attribution` 字段为准；仅为学术研究数据整理，不构成投资建议。
 
 ## 1. 接入前确认
 
@@ -11,7 +11,7 @@
 | MCP stdio | `node mcp/server.js --data-dir <project>/data` |
 | 机器可读规范 | `GET /api/v1/openapi.json` 或 [`openapi.json`](openapi.json) |
 | 鉴权 | 统一 API Key（在 8766 后台生成，8766 与 8787 共用 `logs/api_keys.json`）：`X-API-Key: <key>` 或 `Authorization: Bearer <key>`；8787 CLI 默认开启强制校验（仅 `--no-require-key` 可关闭，供本地开发），除 health/openapi 外的 REST 与 `/mcp` 均需有效 key（缺凭据 401 `UNAUTHORIZED`，无效/撤销 401 `INVALID_API_KEY`）；兼容旧静态 `ACADEMIC_DATA_API_TOKEN` / `--token` |
-| 数据状态 | `data_status` 可能为 `sample`（合成样例）或 `open-licensed`（如 AKShare）；不得将任一类数据表述为经核验的真实行情、财报或新闻；开放许可数据受其条款约束（见各记录 authorization_ref） |
+| 数据状态 | `data_status` 可能为 `sample`（合成样例）或 `open-licensed`（开放许可来源；来源与归属见各记录字段）；不得将任一类数据表述为经核验的真实行情、财报或新闻；开放许可数据受其条款约束（见各记录 authorization_ref） |
 | 写入能力 | 无。API/MCP 不提供聚合、写入、删除、修复 |
 | 服务边界 | 仅回环绑定；不供公网直接访问；无 CORS；带非回环 `Origin` 返回 403 |
 | 调用日志 | 默认 `<project>/logs/api_calls.jsonl`；管理后台「日志」模块可筛选「调用（API/MCP）」；不记录 token/Cookie |
@@ -113,7 +113,7 @@ curl.exe -H "Authorization: Bearer <token>" "http://127.0.0.1:8787/api/v1/status
 ```json
 {
   "mcpServers": {
-    "academic-research-data": {
+    "academic-research": {
       "command": "node",
       "args": [
         "D:\\academic-research\\mcp\\server.js",

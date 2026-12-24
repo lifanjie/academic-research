@@ -37,7 +37,7 @@ test("academic admin: login, sources, aggregate, archive, logs; no member manage
   try {
     let r = await req(base, "GET", "/");
     assert.equal(r.status, 200);
-    assert.match(r.text, /学术研究数据后台/);
+  assert.match(r.text, /academic-research/);
     assert.match(r.text, /执行合规聚合/);
     assert.match(r.text, /外部数据源与授权状态/);
     assert.ok(!r.text.includes('data-tab="members"'));

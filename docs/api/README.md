@@ -2,7 +2,7 @@
 
 [多源部署、分类查询与故障切换验证](multi-source-deployment.md)
 
-本项目提供**只读**的数据访问接口，把本地归档与当前合规 provider 暴露给研究脚本、HTTP 客户端和 MCP 客户端。已配置 `synthetic`（`data_status=sample`）、`AKShare`（`data_status=open-licensed`）、`World Bank WDI`（`macro`，CC BY 4.0）、`BIS`（`macro`，`WS_XRU/WS_CBPOL`）、`ECB`（`macro`，`EXR/FM`）、`Eurostat`（`macro`，`une_rt_m`）、`OECD`（`macro`，CLI）与 `Bank of England`（`macro`，Bank Rate）；归档可能包含多类来源，请以记录字段为准。**不代表真实行情、财务或新闻**；AKShare 数据使用须遵守其许可条款（licenses/akshare/LICENSE.md）；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB)`；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。
+academic-research 提供**只读**的数据访问接口，把本地归档与当前合规数据提供给研究脚本、HTTP 客户端和 MCP 客户端。数据可能包含合成样例（`data_status=sample`）与开放许可来源（`open-licensed`）；来源、归属与许可信息以每条记录的 `source` / `authorization_ref` / `attribution` 字段为准。**不代表真实行情、财务或新闻**；仅为学术研究数据整理，不构成投资建议。
 
 ## 三种调用方式
 
@@ -40,7 +40,7 @@ MCP stdio 客户端配置（字段名因客户端而异）：
 ```json
 {
   "mcpServers": {
-    "academic-research-data": {
+    "academic-research": {
       "command": "node",
       "args": ["D:\\academic-research\\mcp\\server.js", "--data-dir", "D:\\academic-research\\data"]
     }
@@ -50,11 +50,11 @@ MCP stdio 客户端配置（字段名因客户端而异）：
 
 ## 数据语义
 
-- **数据状态**：已配置 `synthetic`、`AKShare`、`World Bank WDI`（`macro`）、`BIS`（`macro`）、`ECB`（`macro`）、`Eurostat`（`macro`）、`OECD`（`macro`）与 `Bank of England`（`macro`）；正式归档包含 synthetic、AKShare、World Bank、BIS、ECB、Eurostat、OECD 与 Bank of England 真实记录（AKShare 覆盖 quote/kline/finance/sector/lhb/news/macro/tradeCalendar/technical/shareholderCount/topShareholders/dividend/suspension/indexConstituent/buyback/blockTrade/limitUp/brokenBoard/restrictedRelease/ipoReview/lhbAgency/lhbActiveSeats/lhbSeats/lhbSeatRank/researchReport/chinaBondYield/chinaUsYield/lhbStockStats/lhbTraderStats/announcement/limitDown/strongPool/previousLimitUp/companyProfile/businessComposition/etfSpot/convertibleBond/convertibleBondTerms/shareCapital/valuation/controllerHoldings/aShareSpot/conceptSummary/boardIndex/earningsForecast/disclosureSchedule/earningsExpress/earningsReport/equityPledge/equityPledgeDetail/managementHoldings/managementHoldingsBse/managementHoldingsThs/institutionalResearch/institutionalResearchDetail/marginTrading/marginSummary/northboundFlow/southboundFlow/northboundHoldings/northboundHoldingsDetail/etfShares/indexWeights/newIpo/southboundStockStats/marketActivity/highLowStats/marketValuation/marketPb/indexPe/indexPb/marketDividendYield/institutionRatings/profitForecast/profitForecastNet/esgRating/fundHoldings/fundHoldingsDetail/buffettIndex/equityBondSpread；fundFlow/hot 仍因 push2 限流待补齐（已加限流冷却））。数据 API 本身不发起外部网络取数；聚合由 CLI/后台受控执行。
+- **数据状态**：数据可能包含合成样例（`data_status=sample`）与开放许可来源（`open-licensed`）；来源、归属与许可信息以每条记录的 `source` / `authorization_ref` / `attribution` 字段为准；归档统计见 `/api/v1/status` 与 `/api/v1/catalog`。
 - **归档语义**：`data/` 为 append-only JSONL；同一 `source+key` 可有多条快照。HTTP/MCP 的 `archive` 查询默认 `latest=true`（同一 `source+key` 只返回最新快照）；传 `latest=false` 返回全部追加快照。
 - **来源字段**：每条记录带 `source / authorization / data_status`；新写入结构 v2 还带 `authorization_ref / batch_id / params / schema_version`。历史 legacy 记录可能缺省这些字段，API 按原样返回，不伪造。
 - **多源冲突**：同一 `key` 多来源值不一致时由聚合器写入 `conflicts`；API 不做静默覆盖。
-- **provider 取数**：`/api/v1/provider/{capability}` 当前仍直接调用 `synthetic` 样例 provider，每次请求重新取数、不读取归档；AKShare 数据通过聚合写入归档后由归档查询端点读取。
+- **provider 取数**：`/api/v1/provider/{capability}` 当前仍直接调用 `synthetic` 样例 provider，每次请求重新取数、不读取归档；开放许可来源数据通过聚合写入归档后由归档查询端点读取。
 
 ## 安全边界
 

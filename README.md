@@ -1,4 +1,4 @@
-# 学术研究数据存储与多源聚合项目（D:\academic-research）
+# academic-research（学术研究数据存储与多源聚合项目，D:\academic-research）
 
 面向学术研究的本地数据存储、归一化与多源聚合框架。**仅使用合成样例数据（synthetic）或条款明确允许学术/个人研究用途的开放许可数据（open-licensed）**；不包含、也不接受任何未授权数据源的抓取代码。
 

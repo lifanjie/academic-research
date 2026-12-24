@@ -1,5 +1,5 @@
 {
-  "name": "academic-research-data",
+  "name": "academic-research",
   "version": "0.4.0",
   "description": "Academic research data storage and multi-source aggregation (synthetic / open-licensed data only); read-only HTTP + MCP data access",
   "main": "index.js",

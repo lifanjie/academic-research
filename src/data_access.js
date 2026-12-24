@@ -23,7 +23,7 @@ const { inspectSources } = require("./source_registry");
 const ROOT = path.resolve(__dirname, "..");
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const API_VERSION = "v1";
-const DISCLAIMER = "仅为学术研究数据整理，不构成投资建议；归档可能包含合成样例（data_status=sample）与开放许可来源（open-licensed），不代表真实行情、财务或新闻；请以每条记录的 data_status/authorization 为准。";
+const DISCLAIMER = "academic-research 数据：仅为学术研究数据整理，不构成投资建议；归档可能包含合成样例（data_status=sample）与开放许可来源（open-licensed），不代表真实行情、财务或新闻；请以每条记录的 data_status/authorization/authorization_ref 为准。";
 const ALLOWED_AUTHORIZATIONS = ["synthetic", "open-licensed"];
 
 class DataAccessError extends Error {

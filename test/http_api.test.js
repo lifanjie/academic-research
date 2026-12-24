@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -47,7 +47,7 @@ test("data API: health, openapi, catalog, provider, status and archive query sem
     let r = await request(base, "GET", "/api/v1/health");
     assert.equal(r.status, 200);
     assert.equal(r.data.ok, true);
-    assert.equal(r.data.service, "academic-research-data-api");
+  assert.equal(r.data.service, "academic-research");
     assert.equal(r.data.api_version, "v1");
     assert.equal(r.data.capabilities, 127);
     assert.equal(r.data.links.catalog, "/api/v1/catalog");
@@ -322,7 +322,7 @@ test("data API: MCP Streamable HTTP endpoint (stateless JSON response mode)", as
     assert.equal(r.data.jsonrpc, "2.0");
     assert.equal(r.data.id, 1);
     assert.equal(r.data.result.protocolVersion, "2025-03-26");
-    assert.equal(r.data.result.serverInfo.name, "academic-research-data");
+  assert.equal(r.data.result.serverInfo.name, "academic-research");
     assert.equal(r.data.result.capabilities.tools.listChanged, false);
 
     // 通知返回 202 且无响应体

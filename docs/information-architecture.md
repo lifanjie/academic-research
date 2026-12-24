@@ -1,4 +1,4 @@
-# 后台信息架构（学术研究数据后台）
+# 后台信息架构（academic-research 管理后台）
 
 本文档描述 `admin/` 后台的**信息架构**：面向谁、回答什么问题、模块如何组织、页面与 API 如何对应。数据层与记录结构见 [`data-architecture.md`](data-architecture.md)。
 

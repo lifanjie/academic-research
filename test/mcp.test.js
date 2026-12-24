@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -29,7 +29,7 @@ test("mcp handler: initialize negotiation, notifications, ping and tools/list", 
     assert.equal(res.id, 1);
     assert.equal(res.result.protocolVersion, "2024-11-05");
     assert.equal(res.result.capabilities.tools.listChanged, false);
-    assert.equal(res.result.serverInfo.name, "academic-research-data");
+  assert.equal(res.result.serverInfo.name, "academic-research");
     assert.match(res.result.instructions, /合成样例/);
 
     res = await handler.handle({
