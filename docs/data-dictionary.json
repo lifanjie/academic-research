@@ -9335,6 +9335,19 @@
       "terms_url": null
     },
     {
+      "id": "bcb",
+      "name": "Banco Central do Brasil SGS",
+      "kind": "external",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/bcb/LICENSE.md",
+      "capabilities": [
+        "macro"
+      ],
+      "blockers": [],
+      "terms_url": null
+    },
+    {
       "id": "synthetic",
       "name": "合成样例",
       "kind": "synthetic",
@@ -10284,6 +10297,7 @@
       "enabled_providers": [
         "imf",
         "bundesbank",
+        "bcb",
         "synthetic",
         "akshare",
         "worldbank",

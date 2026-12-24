@@ -140,7 +140,7 @@
 | `fundFlowBatch` | `synthetic`、`eastmoney_fundflow`、`tencent_fundflow` |
 | `lhb` | `synthetic`、`akshare`、`akshare_lhb_sina` |
 | `news` | `synthetic`、`akshare`、`akshare_news_ths` |
-| `macro` | `imf`、`bundesbank`、`synthetic`、`akshare`、`worldbank`、`bis`、`ecb`、`eurostat`、`oecd`、`boe`、`treasury`、`boc`、`rba`、`snb`、`boj`、`fed`、`norges`、`statcan` |
+| `macro` | `imf`、`bundesbank`、`bcb`、`synthetic`、`akshare`、`worldbank`、`bis`、`ecb`、`eurostat`、`oecd`、`boe`、`treasury`、`boc`、`rba`、`snb`、`boj`、`fed`、`norges`、`statcan` |
 | `tradeCalendar` | `synthetic`、`baostock`、`akshare` |
 | `technical` | `synthetic`、`baostock`、`akshare`、`akshare_sina` |
 | `shareholderCount` | `synthetic`、`akshare`、`akshare_shareholder_cninfo` |

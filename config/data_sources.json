@@ -30,6 +30,19 @@
       "capabilities": ["macro"]
     },
     {
+      "id": "bcb",
+      "name": "Banco Central do Brasil SGS",
+      "kind": "external",
+      "category": "macro",
+      "access": "公开 HTTPS SGS API，无 API Key，按序列串行请求（日期窗口 dataInicial/dataFinal）",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/bcb/LICENSE.md",
+      "provider_module": "src/bcb_provider.js",
+      "provider_class": "BcbProvider",
+      "capabilities": ["macro"]
+    },
+    {
       "id": "synthetic",
       "name": "合成样例",
       "kind": "synthetic",

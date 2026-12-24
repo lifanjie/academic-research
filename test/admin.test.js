@@ -65,8 +65,8 @@ test("academic admin: login, sources, aggregate, archive, logs; no member manage
     assert.equal(r.data.providers[0].authorization, "synthetic");
     assert.equal(r.data.capabilities.length, 116);
     assert.ok(r.data.open_licensed_note);
-    assert.equal(r.data.source_registry.summary.requested_external, 42);
-    assert.equal(r.data.source_registry.summary.enabled, 35);
+    assert.equal(r.data.source_registry.summary.requested_external, 43);
+    assert.equal(r.data.source_registry.summary.enabled, 36);
     assert.ok(r.data.source_registry.sources.some((s) => s.id === "tushare" && s.status === "excluded"));
 
     r = await req(base, "GET", "/api/members", undefined, { Cookie: cookie });

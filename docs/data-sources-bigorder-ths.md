@@ -110,6 +110,7 @@ catalog 能力数仍为 **116**；AKShare 声明能力 **106 → 110**；剩余 
 - 实网（2026-12-24 12:41:04，冷却到期后单次尝试）：`node tools/academic_data_ops.js fetch bigOrderHistory --params '{"code":"sh600519","limit":5}' --json` → `ok=false` / `ALL_SOURCES_FAILED akshare:AKSHARE_RATE_LIMITED`；错误明细 `Push2RateLimitError: 东方财富 push2 行情服务器断开了连接…当前 IP 被临时限流`，桥接已进入 eastmoney 冷却（约 300s，至 12:46:05），按源提示**停止重试**。因此本轮**未取得 bigOrderHistory 实网行、未写入其归档**；`stock_fund_flow_individual_hist_em` 的列名映射与已在线运行的 `fundFlow` 能力（`_fetchFundFlow`）共用同一 action 与同一列「大单净流入-净额」，并由 6 项 mock 单测锁定。
 - `npm test`：**472/472 通过**（新增 bigOrderHistory 1 项）。
 - 第 4 轮复验（2026-12-24 12:46:07，冷却到期后单次尝试）：仍 `ALL_SOURCES_FAILED akshare:AKSHARE_RATE_LIMITED`（`Push2RateLimitError`，桥接新冷却约 300s 至 12:51:08）；按源端提示“反复触发可能需 40 分钟以上”，停止继续重试，待更长时间窗口再复验。
+- 第 5 轮复验（2026-12-24 12:57:33，距上次约 11 分钟）：仍 `AKSHARE_RATE_LIMITED`（`Push2RateLimitError`，新冷却至约 13:02:35）。按源端提示，暂停东财探测至少约 40 分钟（约 13:40 后再单次复验）；期间不再调用任何东财作用域 action。
 
 ## 未完成 / 限制
 

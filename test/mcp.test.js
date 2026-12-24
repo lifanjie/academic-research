@@ -117,7 +117,7 @@ test("mcp handler: tools are read-only and return archive/provider payloads; err
 
     res = await call(61, "list_sources");
     assert.equal(res.result.isError, false);
-    assert.equal(res.result.structuredContent.summary.enabled, 35);
+    assert.equal(res.result.structuredContent.summary.enabled, 36);
     assert.ok(res.result.structuredContent.sources.some((s) => s.id === "ecb" && s.status === "enabled"));
     assert.equal(res.result.structuredContent.archive.total_records, 10);
 
