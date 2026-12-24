@@ -650,13 +650,28 @@ function createAdminServer(opts) {
         try {
           const body = await readJson(req);
           const userId = typeof body.user_id === "string" ? body.user_id : "";
-          const created = apiKeys.create(body.label, userId);
+          const created = apiKeys.create(body.label, userId, body.allowed_ips);
           audit("apikey_create", `id=${created.item.id} user=${created.item.user_name}(${created.item.user_id}) label=${created.item.label} prefix=${created.item.prefix}`);
           return json(res, 200, { ok: true, key: created.key, item: created.item, note: "请立即保存此 key，关闭后将不再显示明文。" });
         } catch (err) {
           if (err && err.status && err.code) return errJson(res, err.status, err.code, err.message);
           return keyStoreErr(res, err, "生成密钥失败");
         }
+      }
+      if (pathname === "/api/keys/whitelist" && req.method === "POST") {
+        let body;
+        try { body = await readJson(req); } catch (err) {
+          if (err && err.status && err.code) return errJson(res, err.status, err.code, err.message);
+          return errJson(res, 400, "BAD_REQUEST", "请求体不合法");
+        }
+        const id = typeof body.id === "string" ? body.id.trim() : "";
+        if (!id || !Array.isArray(body.allowed_ips)) return errJson(res, 400, "INVALID_PARAM", "需要 id 与 allowed_ips 数组");
+        try {
+          const item = apiKeys.setAllowedIps(id, body.allowed_ips);
+          if (!item) return errJson(res, 404, "KEY_NOT_FOUND", "密钥不存在");
+          audit("apikey_ip_whitelist", `id=${item.id} ips=${item.allowed_ips.join(",") || "*"}`);
+          return json(res, 200, { ok: true, item });
+        } catch (err) { return keyStoreErr(res, err, "设置 IP 白名单失败"); }
       }
       if (pathname === "/api/keys/revoke" && req.method === "POST") {
         let body;

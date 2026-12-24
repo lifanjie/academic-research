@@ -10,6 +10,8 @@
 node tools/history_mirror.js pull --out .cache\history-mirror --all
 # 或只拉指定能力 / 保留全部快照（latest=false）
 node tools/history_mirror.js pull --out .cache\history-mirror --capabilities quote,kline,finance --latest false
+# 定时同步时只重新下载归档指纹发生变化的能力
+node tools/history_mirror.js pull --out .cache\history-mirror --all --incremental
 
 # 2) 校验镜像（manifest 中每个文件存在、bytes/sha256/行数/JSON 合法性一致）
 node tools/history_mirror.js verify --dir .cache\history-mirror
@@ -21,7 +23,9 @@ node tools/history_mirror.js query --dir .cache\history-mirror --capability quot
 node tools/history_mirror.js bench --dir .cache\history-mirror --rounds 5000
 ```
 
-选项：`--base`（默认 `http://127.0.0.1:8787` 或 `ACADEMIC_API_BASE`）、`--all`、`--capabilities a,b,c`、`--latest true|false`、`--timeout <ms>`、`--json`。
+选项：`--base`（默认 `http://127.0.0.1:8787` 或 `ACADEMIC_API_BASE`）、`--all`、`--capabilities a,b,c`、`--latest true|false`、`--incremental`、`--timeout <ms>`、`--json`。
+
+`--incremental` 会读取现有 `mirror_manifest.json`，先查询 API 目录中的每个能力的 `total_records` 和 `last_archived_at`。指纹未变化且本地文件通过 bytes/行数/SHA-256 校验时直接复用，不发起该能力的导出请求。指纹变化、文件缺失或文件损坏时只重新下载对应能力。首次 pull、`base` 或 `latest` 变化时会完整下载选定能力。
 
 ## 镜像目录
 
@@ -34,6 +38,8 @@ node tools/history_mirror.js bench --dir .cache\history-mirror --rounds 5000
   "generated_at": "2026-12-19T16:54:58.403Z",
   "base": "http://127.0.0.1:8787",
   "latest": true,
+  "incremental": true,
+  "source_fingerprints": { "quote": { "total_records": 114, "last_archived_at": "2026-12-17T18:05:59.633Z" } },
   "capabilities": ["quote", "kline", "..."],
   "files": [{ "capability": "quote", "file": "quote.jsonl", "rows": 23, "bytes": 13416, "sha256": "…", "latest": true }],
   "total_rows": 6848,

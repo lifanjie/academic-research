@@ -24,7 +24,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a.startsWith("--")) {
       const k = a.slice(2);
-      if (k === "json" || k === "all" || k === "help") out[k] = true;
+      if (k === "json" || k === "all" || k === "help" || k === "incremental") out[k] = true;
       else if (k === "no-latest") out.latest = "false";
       else out[k] = argv[++i];
     } else out._.push(a);
@@ -40,13 +40,14 @@ function keyOf(args) {
 
 function help() {
   console.log(`用法：
-  node tools/history_mirror.js pull --out <dir> [--base http://127.0.0.1:8787] [--capabilities quote,kline,... | --all] [--latest true|false] [--api-key-file <file>] [--json]
+  node tools/history_mirror.js pull --out <dir> [--base http://127.0.0.1:8787] [--capabilities quote,kline,... | --all] [--latest true|false] [--incremental] [--api-key-file <file>] [--json]
   node tools/history_mirror.js verify --dir <dir> [--json]
   node tools/history_mirror.js query --dir <dir> --capability quote [--source akshare] [--q 600519] [--limit 10] [--offset 0] [--json]
   node tools/history_mirror.js bench --dir <dir> [--rounds 5000] [--json]
 
 说明：pull 从数据 API 的 /api/v1/archive/export?format=jsonl 下载归档快照到本地镜像目录（manifest 含 rows/bytes/sha256）；
      verify 校验镜像完整；query/bench 使用进程内内存读取器（零网络）——历史数据先保存、再高并发本地读。
+     pull --incremental 根据归档能力指纹复用未变化的本地文件，只重新下载发生变化或校验失败的能力。
      API Key 取 ACADEMIC_API_KEY 或 --api-key-file；不会打印/落盘。仅为学术研究数据整理，不构成投资建议。`);
 }
 
@@ -64,7 +65,7 @@ async function main(argv) {
     const latest = !(args.latest === "false" || args.latest === "0");
     const base = args.base || process.env.ACADEMIC_API_BASE || "http://127.0.0.1:8787";
     const timeoutMs = args.timeout ? parseInt(args.timeout, 10) : undefined;
-    const manifest = await HM.pullMirror({ base: base, apiKey: keyOf(args), outDir: outDir, capabilities: caps, all: all, latest: latest, timeoutMs: timeoutMs });
+    const manifest = await HM.pullMirror({ base: base, apiKey: keyOf(args), outDir: outDir, capabilities: caps, all: all, latest: latest, incremental: Boolean(args.incremental), timeoutMs: timeoutMs });
     if (args.json) { console.log(JSON.stringify(manifest, null, 2)); return 0; }
     console.log(`已下载历史镜像 → ${path.resolve(outDir)}（latest=${manifest.latest}）`);
     for (const f of manifest.files) console.log(`  ${f.capability.padEnd(22)} ${String(f.rows).padStart(7)} 行  ${String(f.bytes).padStart(10)} bytes  sha256=${f.sha256.slice(0, 12)}…`);

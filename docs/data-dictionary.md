@@ -2438,11 +2438,107 @@
 | `market_cap` | number | 亿美元 | 总市值（新浪 f12 美元 / 1e8；指数无市值为 null） |
 | `time` | string | - | 行情时间（YYYY-MM-DD HH:MM:SS） |
 
+### L2 大单净额分时（`bigOrder`）
+
+- 域：L2 微观结构
+- 描述：分钟级大单净额数据契约。当前仅提供 synthetic 样例。
+- 主键：`code|time`（代码 + 分钟时间）
+- 默认参数：`{"code":"sh600519"}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `time` | string | - | 分钟时间 |
+| `net` | number | 元 | 大单净额 |
+| `buy` | number | 元 | 大单买入 |
+| `sell` | number | 元 | 大单卖出 |
+
+### L2 大单成交明细（`bigOrderFlow`）
+
+- 域：L2 微观结构
+- 描述：逐笔大单成交方向契约。当前仅提供 synthetic 样例。
+- 主键：`code|time|price|volume`（代码 + 时间 + 价格 + 成交量）
+- 默认参数：`{"code":"sh600519","limit":200}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `time` | string | - | 成交时间 |
+| `price` | number | 元 | 成交价 |
+| `volume` | number | 股 | 成交量 |
+| `amount` | number | 元 | 成交额 |
+| `side` | string | - | 成交方向 |
+
+### L2 大单委托流（`bigOrderQueue`）
+
+- 域：L2 微观结构
+- 描述：大单挂单与撤单标记契约。当前仅提供 synthetic 样例。
+- 主键：`code|time|side|price`（代码 + 时间 + 方向 + 价格）
+- 默认参数：`{"code":"sh600519","limit":200}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `time` | string | - | 委托时间 |
+| `side` | string | - | 买卖方向 |
+| `price` | number | 元 | 委托价 |
+| `volume` | number | 股 | 委托量 |
+| `cancelled` | boolean | - | 是否撤单 |
+
+### L2 历史大单净额（`bigOrderHistory`）
+
+- 域：L2 微观结构
+- 描述：逐日大单净额契约。当前仅提供 synthetic 样例。
+- 主键：`code|date`（代码 + 交易日）
+- 默认参数：`{"code":"sh600519","limit":100}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `date` | string | - | 交易日 |
+| `net` | number | 元 | 大单净额 |
+| `buy` | number | 元 | 大单买入 |
+| `sell` | number | 元 | 大单卖出 |
+
+### L2 主力资金四分解（`bigOrderSplit`）
+
+- 域：L2 微观结构
+- 描述：主动/被动买卖四分解契约。当前仅提供 synthetic 样例。
+- 主键：`code|time`（代码 + 分钟时间）
+- 默认参数：`{"code":"sh600519"}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `time` | string | - | 分钟时间 |
+| `active_buy` | number | 元 | 主动买入 |
+| `passive_buy` | number | 元 | 被动买入 |
+| `active_sell` | number | 元 | 主动卖出 |
+| `passive_sell` | number | 元 | 被动卖出 |
+
+### L2 全市场主力净额榜（`bigOrderRank`）
+
+- 域：L2 微观结构
+- 描述：全市场主力净额排行契约。当前仅提供 synthetic 样例。
+- 主键：`date|rank`（交易日 + 排名）
+- 默认参数：`{"limit":100}`
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `rank` | number | - | 排名 |
+| `code` | string | - | 股票代码 |
+| `name` | string | - | 股票名称 |
+| `net` | number | 元 | 主力净额 |
+| `buy` | number | 元 | 主力买入 |
+| `sell` | number | 元 | 主力卖出 |
+
 ## 3. 已配置 Provider
 
 | id | 名称 | kind | enabled | authorization | 能力 |
 |---|---|---|---|---|---|
-| `synthetic` | 合成样例 | synthetic | 是 | synthetic | `quote`、`kline`、`hot`、`finance`、`sector`、`sectorFundFlow`、`fundFlow`、`fundFlowMinute`、`fundFlowBatch`、`lhb`、`news`、`macro`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`institutionalResearchObjects`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`indexMembership`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`institutionRatingSummary`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`financeRatios`、`etfPcf`、`financeIndicator`、`etfThsSpot`、`etfSize`、`etfProfile`、`etfHoldingsSummary`、`financeKeyIndicator`、`usKline`、`futuresKline`、`futuresSpot`、`fxSpot`、`usSpot` |
+| `imf` | International Monetary Fund IMF DataMapper | external | 是 | open-licensed | `macro` |
+| `synthetic` | 合成样例 | synthetic | 是 | synthetic | `quote`、`kline`、`hot`、`finance`、`sector`、`sectorFundFlow`、`fundFlow`、`fundFlowMinute`、`fundFlowBatch`、`lhb`、`news`、`macro`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`institutionalResearchObjects`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`indexMembership`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`institutionRatingSummary`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`financeRatios`、`etfPcf`、`financeIndicator`、`etfThsSpot`、`etfSize`、`etfProfile`、`etfHoldingsSummary`、`financeKeyIndicator`、`usKline`、`futuresKline`、`futuresSpot`、`fxSpot`、`bigOrder`、`bigOrderFlow`、`bigOrderQueue`、`bigOrderHistory`、`bigOrderSplit`、`bigOrderRank`、`usSpot` |
 | `eastmoney` | 东方财富 | external | 否 | - | `quote`、`kline`、`finance`、`fundFlow`、`lhb`、`sector`、`hot`、`news` |
 | `sina_finance` | 新浪财经 | external | 否 | - | `quote`、`kline`、`news`、`hot` |
 | `tencent_finance` | 腾讯财经 | external | 否 | - | `quote`、`kline`、`hot` |
@@ -2499,7 +2595,7 @@
 | `fundFlowBatch` | `synthetic`、`eastmoney_fundflow`、`tencent_fundflow` | - |
 | `lhb` | `synthetic`、`akshare`、`akshare_lhb_sina` | `eastmoney`、`tushare`、`sse`、`szse` |
 | `news` | `synthetic`、`akshare`、`akshare_news_ths` | `eastmoney`、`sina_finance` |
-| `macro` | `synthetic`、`akshare`、`worldbank`、`bis`、`ecb`、`eurostat`、`oecd`、`boe`、`treasury`、`boc`、`rba`、`snb`、`boj`、`fed`、`norges`、`statcan` | `nbs`、`pbc` |
+| `macro` | `imf`、`synthetic`、`akshare`、`worldbank`、`bis`、`ecb`、`eurostat`、`oecd`、`boe`、`treasury`、`boc`、`rba`、`snb`、`boj`、`fed`、`norges`、`statcan` | `nbs`、`pbc` |
 | `tradeCalendar` | `synthetic`、`baostock`、`akshare` | - |
 | `technical` | `synthetic`、`baostock`、`akshare`、`akshare_sina` | - |
 | `shareholderCount` | `synthetic`、`akshare`、`akshare_shareholder_cninfo` | - |
@@ -2598,5 +2694,11 @@
 | `futuresSpot` | `synthetic`、`akshare` | - |
 | `fxSpot` | `synthetic`、`sina_fx` | - |
 | `usSpot` | `synthetic`、`sina_us` | - |
+| `bigOrder` | `synthetic` | - |
+| `bigOrderFlow` | `synthetic` | - |
+| `bigOrderQueue` | `synthetic` | - |
+| `bigOrderHistory` | `synthetic` | - |
+| `bigOrderSplit` | `synthetic` | - |
+| `bigOrderRank` | `synthetic` | - |
 
 > 仅为学术研究数据整理，不构成投资建议。数据源的实际启用状态与许可/阻塞项以 `node tools/academic_data_ops.js sources --json` 为准。

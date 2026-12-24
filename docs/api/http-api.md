@@ -35,7 +35,10 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
 | `--keys-file` | 读 `ACADEMIC_API_KEYS_FILE` / `ACADEMIC_ADMIN_KEYS_FILE` 或 `<project>/logs/api_keys.json` | 统一 API Key 存储文件（与 8766 后台共用；只存 SHA-256 哈希与前缀；多进程锁 + stamp 刷新） |
 | `--call-log` | 读 `ACADEMIC_API_CALL_LOG` 或 `<project>/logs/api_calls.jsonl` | 调用日志（JSONL，append-only；不记录 token/Cookie） |
 | `--no-call-log` | 未设置 | 关闭调用日志 |
+| `--rate-limit-per-minute` | 读 `ACADEMIC_API_RATE_LIMIT_PER_MINUTE`，默认 `600` | 按 socket IP 的滑动窗口请求上限。设置为 `0` 可关闭。`--workers N` 时每个 worker 使用约 `600/N` 的额度，以保持单 IP 的总额度接近 600 次/分 |
 | `--workers` | 读 `ACADEMIC_API_WORKERS`，默认 `1` | 多进程 worker 数（1–64）；`>1` 时用 Node `cluster`  fork 多个 worker 共享同一监听端口（仅回环），用于把 CPU 密集的归档过滤/排序分摊到多核；每个 worker 各自持有按 manifest 指纹失效的归档缓存 |
+
+除 `/api/v1/health` 与 `/api/v1/openapi.json` 外，REST 和 `POST /mcp` 按客户端 socket IP 限流。 API Key 还可绑定最多 50 个 IP 白名单，白名单外返回 `403 IP_NOT_ALLOWED`。机构部署默认每日额度为 100,000 次，可由 `ACADEMIC_API_DAILY_QUOTA` 调整，超额返回 `429 DAILY_QUOTA_EXCEEDED`。成功响应带 `X-RateLimit-Limit`、`X-RateLimit-Remaining`、`X-RateLimit-Reset`，超限返回 `429 RATE_LIMITED`，并带 `Retry-After` 秒数与重试信息。限流器在单个 API 进程内维护，集群模式按 worker 数分摊额度，适合本项目仅监听回环地址的部署。
 
 所有响应 `Cache-Control: no-store`；错误统一为：
 
@@ -64,6 +67,7 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
     "archive": "/api/v1/archive",
     "archive_by_capability": "/api/v1/archive/{capability}",
     "archive_export": "/api/v1/archive/export",
+    "batch": "/api/v1/batch",
     "realtime": "/api/v1/realtime/{capability}",
     "provider": "/api/v1/provider/{capability}",
     "status": "/api/v1/status",
@@ -208,6 +212,22 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
 
 - `meta.cache`：`miss`（新取数）/ `hit`（TTL 内缓存）/ `coalesced`（合并到在途同参数请求）/ `stale`（上游失败，返回 stale_ms 窗口内最近一次成功快照，`meta.stale=true` 且 `meta.upstream_error` 给出失败原因与上游尝试）。
 - 错误：未知能力 404 `CAPABILITY_NOT_FOUND`；未开放实时的能力 400 `REALTIME_NOT_SUPPORTED`；参数非法 400 `INVALID_PARAM`；上游候选源全部失败且无可用 stale 快照 502 `REALTIME_UPSTREAM_FAILED`；并发队列满或排队超时 503 `REALTIME_BUSY`（`Retry-After` 建议 1 秒）；数据源不可用 503 `REALTIME_SOURCE_UNAVAILABLE`。
+
+### POST /api/v1/batch（批量查询）
+
+一次请求最多包含 20 个查询项，支持 `archive` 和 `realtime` 两种模式。服务端最多并行处理 4 个不同查询，重复的 `(mode, capability, params, fields)` 只执行一次，`results` 始终按输入顺序返回。单项错误写入该项的 `{ "ok": false, "error": ... }`，不会取消其他项。
+
+```json
+{
+  "queries": [
+    { "mode": "archive", "capability": "quote", "params": { "limit": 5 } },
+    { "mode": "realtime", "capability": "companyProfile", "params": { "code": "sh600519" }, "fields": ["code", "listed_date"] }
+  ]
+}
+```
+
+响应为 `{ "ok": true, "total": 2, "failed": 0, "results": [...] }`。请求体上限 1 MiB，批量接口只读并继承 API 鉴权。`companyProfile` 的 `code`、`founded_date`、`listed_date` 可从跨进程持久化缓存返回。
+
 
 ### GET /api/v1/provider/{capability}
 

@@ -75,9 +75,15 @@ class FileCache {
       meta: meta || {},
       payload,
     };
-    const tmp = this._file(key) + ".tmp";
+    // 多 worker 可能同时写同一键，临时文件必须唯一，避免互相覆盖后 rename 失败或写入半截内容。
+    const tmp = `${this._file(key)}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(record, null, 2), "utf8");
-    fs.renameSync(tmp, this._file(key));
+    try {
+      fs.renameSync(tmp, this._file(key));
+    } catch (err) {
+      try { fs.unlinkSync(tmp); } catch (cleanupErr) { /* ignore cleanup failure */ }
+      throw err;
+    }
     return record;
   }
 

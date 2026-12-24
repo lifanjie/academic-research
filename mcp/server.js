@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 "use strict";
 
+const { queryBatch, batchSchema, profileFields } = require("../src/query_batch");
+
 /**
  * 数据聚焦 MCP server（零依赖，stdio + Streamable HTTP 共用处理器）。
  *
@@ -27,7 +29,7 @@ const DEFAULT_DATA_DIR = path.join(ROOT, "data");
 const SUPPORTED_PROTOCOL_VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18"];
 const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
 const SERVER_INFO = { name: "academic-research-data", version: pkg.version };
-const MCP_INSTRUCTIONS = "学术研究数据只读工具。已配置合成样例（synthetic，data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）、Bank of England（macro，Bank Rate）、U.S. Treasury（macro）、Bank of Canada（macro）与 RBA（macro）；归档可能包含多类来源，provider 取数工具仍返回合成样例；不代表真实行情、财务或新闻。fetch_realtime_data 为实时查询：仅使用开放许可上游（按 config/realtime_policy.json 与 source_policy.json），短 TTL 缓存 + 同参数在途合并 + 上游并发上限 + 失败时 stale 降级，不写归档、不使用 synthetic 样例。AKShare 数据仅限学术研究、不得公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 European Central Bank (ECB), EXR；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。不提供写入、聚合或删除工具。";
+const MCP_INSTRUCTIONS = "学术研究数据只读工具。已配置合成样例（synthetic，data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）、Bank of England（macro，Bank Rate）、U.S. Treasury（macro）、Bank of Canada（macro）与 RBA（macro）；归档可能包含多类来源，provider 取数工具仍返回合成样例；不代表真实行情、财务或新闻。query_batch 可按输入顺序批量查询归档和实时数据，并合并重复项。fetch_realtime_data 为实时查询：仅使用开放许可上游（按 config/realtime_policy.json 与 source_policy.json），短 TTL 缓存 + 同参数在途合并 + 上游并发上限 + 失败时 stale 降级，不写归档、不使用 synthetic 样例；companyProfile 的固定字段可使用持久化缓存。AKShare 数据仅限学术研究、不得公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 European Central Bank (ECB), EXR；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。不提供写入、聚合或删除工具。";
 
 function realtimeCapabilityIds() {
   try { return Object.keys(loadRealtimePolicy(ROOT).capabilities); } catch (err) { return []; }
@@ -102,11 +104,18 @@ function toolDefinitions() {
       annotations: { title: "provider 样例取数", ...readOnly },
     },
     {
+      name: "query_batch",
+      description: "批量查询 1–20 项归档或实时数据，按输入顺序返回 results，逐项检查 ok。",
+      inputSchema: batchSchema,
+      annotations: { title: "批量查询", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    {
       name: "fetch_realtime_data",
       description: "实时查询（开放许可上游最新快照；只读、不写归档、不使用 synthetic 样例）。仅支持 config/realtime_policy.json 列出的实时能力。并发策略：短 TTL 内存缓存 + 同参数在途合并（singleflight）+ 上游并发信号量/有界排队（满或超时返回 REALTIME_BUSY）+ 上游失败时在 stale_ms 窗口内返回最近一次成功快照（meta.cache=\"stale\"、meta.stale=true、meta.upstream_error）。params 为能力参数对象（如 {\"code\":\"sh600519\",\"limit\":50}），省略时使用实时策略默认参数。",
       inputSchema: {
         type: "object",
         properties: {
+          fields: profileFields,
           capability: { type: "string", enum: realtimeCapabilityIds(), description: "实时能力标识（见 config/realtime_policy.json）" },
           params: {
             type: "object",
@@ -160,7 +169,7 @@ function rpcError(id, code, message, data) {
 
 function toolSuccess(payload) {
   return {
-    content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
+    content: [{ type: "text", text: JSON.stringify(payload) }],
     structuredContent: payload,
     isError: false,
   };
@@ -189,7 +198,7 @@ function createMcpHandler(options) {
   const tools = toolDefinitions();
   const realtime = opts.realtimeGateway || new RealtimeGateway({
     root: projectRoot,
-    sharedCacheDir: process.env.ACADEMIC_REALTIME_CACHE_DIR,
+    sharedCacheDir: process.env.ACADEMIC_REALTIME_CACHE_DIR ?? path.join(projectRoot, ".cache", "realtime"),
     includeExternal: process.env.ACADEMIC_OFFLINE !== "1",
     realtimePolicy: opts.realtimePolicy || undefined,
   });
@@ -214,8 +223,9 @@ function createMcpHandler(options) {
     if (name === "fetch_provider_data") {
       return fetchProviderData(args.capability, pickProviderArgs(args));
     }
+    if (name === "query_batch") return queryBatch(dataDir, realtime, args);
     if (name === "fetch_realtime_data") {
-      return realtime.fetch(args.capability, args.params || {});
+      return realtime.fetch(args.capability, args.params || {}, args.fields);
     }
     if (name === "get_archive_status") {
       return statusPayload(dataDir, { projectRoot });
@@ -314,7 +324,7 @@ MCP server（stdio，newline-delimited JSON-RPC 2.0）；另由 api/server.js �
   --version          显示版本
   --help, -h         显示帮助
 
-工具：list_capabilities / query_archive / fetch_provider_data / fetch_realtime_data / get_archive_status / list_sources / get_data_dictionary
+工具：query_batch / list_capabilities / query_archive / fetch_provider_data / fetch_realtime_data / get_archive_status / list_sources / get_data_dictionary
 只读；已配置 synthetic（sample）、AKShare（open-licensed）、World Bank WDI（macro）、BIS（macro）、ECB（macro）、Eurostat（macro）、OECD（macro）与 Bank of England（macro）；归档可能包含多类来源，provider 取数工具仍为 synthetic；不访问外部网络。`);
 }
 

@@ -118,6 +118,12 @@
 | `futuresSpot` | 境内外期货快照 | 期货行情 | 16 | `code|date|time` | `{"codes":"hf_CL,hf_GC"}` |
 | `fxSpot` | 外汇即期报价（USD/CNH、USD/CNY） | 外汇行情 | 7 | `pair|time` | `{}` |
 | `usSpot` | 美股实时报价（新浪） | 美股行情 | 12 | `code|time` | `{"codes":"usAAPL,usNVDA"}` |
+| `bigOrder` | L2 大单净额分时 | L2 微观结构 | 5 | `code|time` | `{"code":"sh600519"}` |
+| `bigOrderFlow` | L2 大单成交明细 | L2 微观结构 | 6 | `code|time|price|volume` | `{"code":"sh600519","limit":200}` |
+| `bigOrderQueue` | L2 大单委托流 | L2 微观结构 | 6 | `code|time|side|price` | `{"code":"sh600519","limit":200}` |
+| `bigOrderHistory` | L2 历史大单净额 | L2 微观结构 | 5 | `code|date` | `{"code":"sh600519","limit":100}` |
+| `bigOrderSplit` | L2 主力资金四分解 | L2 微观结构 | 6 | `code|time` | `{"code":"sh600519"}` |
+| `bigOrderRank` | L2 全市场主力净额榜 | L2 微观结构 | 7 | `date|rank` | `{"limit":100}` |
 
 ## 已启用 Provider 覆盖
 
@@ -134,7 +140,7 @@
 | `fundFlowBatch` | `synthetic`、`eastmoney_fundflow`、`tencent_fundflow` |
 | `lhb` | `synthetic`、`akshare`、`akshare_lhb_sina` |
 | `news` | `synthetic`、`akshare`、`akshare_news_ths` |
-| `macro` | `synthetic`、`akshare`、`worldbank`、`bis`、`ecb`、`eurostat`、`oecd`、`boe`、`treasury`、`boc`、`rba`、`snb`、`boj`、`fed`、`norges`、`statcan` |
+| `macro` | `imf`、`synthetic`、`akshare`、`worldbank`、`bis`、`ecb`、`eurostat`、`oecd`、`boe`、`treasury`、`boc`、`rba`、`snb`、`boj`、`fed`、`norges`、`statcan` |
 | `tradeCalendar` | `synthetic`、`baostock`、`akshare` |
 | `technical` | `synthetic`、`baostock`、`akshare`、`akshare_sina` |
 | `shareholderCount` | `synthetic`、`akshare`、`akshare_shareholder_cninfo` |
@@ -233,6 +239,12 @@
 | `futuresSpot` | `synthetic`、`akshare` |
 | `fxSpot` | `synthetic`、`sina_fx` |
 | `usSpot` | `synthetic`、`sina_us` |
+| `bigOrder` | `synthetic` |
+| `bigOrderFlow` | `synthetic` |
+| `bigOrderQueue` | `synthetic` |
+| `bigOrderHistory` | `synthetic` |
+| `bigOrderSplit` | `synthetic` |
+| `bigOrderRank` | `synthetic` |
 
 ## 归档记录字段
 
@@ -2878,6 +2890,113 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 | `market_cap` | number | 亿美元 | 总市值（新浪 f12 美元 / 1e8；指数无市值为 null） |
 | `time` | string | - | 行情时间（YYYY-MM-DD HH:MM:SS） |
 
-能力数量：110。
+## bigOrder · L2 大单净额分时
+
+分钟级大单净额数据契约。当前仅提供 synthetic 样例。
+
+- 域：L2 微观结构
+- 主键：`code|time`（代码 + 分钟时间）
+- 默认参数：`{"code":"sh600519"}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `time` | string | - | 分钟时间 |
+| `net` | number | 元 | 大单净额 |
+| `buy` | number | 元 | 大单买入 |
+| `sell` | number | 元 | 大单卖出 |
+
+## bigOrderFlow · L2 大单成交明细
+
+逐笔大单成交方向契约。当前仅提供 synthetic 样例。
+
+- 域：L2 微观结构
+- 主键：`code|time|price|volume`（代码 + 时间 + 价格 + 成交量）
+- 默认参数：`{"code":"sh600519","limit":200}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `time` | string | - | 成交时间 |
+| `price` | number | 元 | 成交价 |
+| `volume` | number | 股 | 成交量 |
+| `amount` | number | 元 | 成交额 |
+| `side` | string | - | 成交方向 |
+
+## bigOrderQueue · L2 大单委托流
+
+大单挂单与撤单标记契约。当前仅提供 synthetic 样例。
+
+- 域：L2 微观结构
+- 主键：`code|time|side|price`（代码 + 时间 + 方向 + 价格）
+- 默认参数：`{"code":"sh600519","limit":200}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `time` | string | - | 委托时间 |
+| `side` | string | - | 买卖方向 |
+| `price` | number | 元 | 委托价 |
+| `volume` | number | 股 | 委托量 |
+| `cancelled` | boolean | - | 是否撤单 |
+
+## bigOrderHistory · L2 历史大单净额
+
+逐日大单净额契约。当前仅提供 synthetic 样例。
+
+- 域：L2 微观结构
+- 主键：`code|date`（代码 + 交易日）
+- 默认参数：`{"code":"sh600519","limit":100}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `date` | string | - | 交易日 |
+| `net` | number | 元 | 大单净额 |
+| `buy` | number | 元 | 大单买入 |
+| `sell` | number | 元 | 大单卖出 |
+
+## bigOrderSplit · L2 主力资金四分解
+
+主动/被动买卖四分解契约。当前仅提供 synthetic 样例。
+
+- 域：L2 微观结构
+- 主键：`code|time`（代码 + 分钟时间）
+- 默认参数：`{"code":"sh600519"}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | 股票代码 |
+| `time` | string | - | 分钟时间 |
+| `active_buy` | number | 元 | 主动买入 |
+| `passive_buy` | number | 元 | 被动买入 |
+| `active_sell` | number | 元 | 主动卖出 |
+| `passive_sell` | number | 元 | 被动卖出 |
+
+## bigOrderRank · L2 全市场主力净额榜
+
+全市场主力净额排行契约。当前仅提供 synthetic 样例。
+
+- 域：L2 微观结构
+- 主键：`date|rank`（交易日 + 排名）
+- 默认参数：`{"limit":100}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 交易日 |
+| `rank` | number | - | 排名 |
+| `code` | string | - | 股票代码 |
+| `name` | string | - | 股票名称 |
+| `net` | number | 元 | 主力净额 |
+| `buy` | number | 元 | 主力买入 |
+| `sell` | number | 元 | 主力卖出 |
+
+能力数量：116。
 
 > 仅为学术研究数据整理，不构成投资建议；已配置 synthetic（sample）、AKShare（open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，请以记录字段为准。

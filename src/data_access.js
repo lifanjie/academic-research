@@ -232,44 +232,64 @@ function queryArchive(dataDir, query) {
     updated_at: view.manifest.updated_at || null,
     capabilities: view.manifest.capabilities || {},
   };
-  const manifestCaps = Object.keys(stats.capabilities || {});
-  const capsToRead = capability ? [capability] : Array.from(new Set([...CAPABILITY_IDS, ...manifestCaps]));
-  const all = [];
-  for (const c of capsToRead) {
-    for (const rec of readCachedCapability(view, c)) all.push({ rec, seq: all.length });
-  }
-
-  const facets = { sources: {}, data_statuses: {}, authorizations: {} };
-  for (const { rec } of all) {
-    bump(facets.sources, rec.source);
-    bump(facets.data_statuses, rec.data_status);
-    bump(facets.authorizations, rec.authorization);
-  }
-
-  let filtered = all.filter(({ rec }) => {
-    if (source && rec.source !== source) return false;
-    if (dataStatus && rec.data_status !== dataStatus) return false;
-    if (authorization && rec.authorization !== authorization) return false;
-    if (keyword) {
-      const haystack = [
-        rec.capability, rec.key, rec.source, rec.batch_id,
-        rec.authorization, rec.data_status, JSON.stringify(rec.value || ""),
-      ].join(" ").toLowerCase();
-      if (!haystack.includes(keyword)) return false;
+  // 分页共享筛选与排序结果，manifest 变化时连同视图失效。
+  const key = JSON.stringify([capability, source, dataStatus, authorization, keyword, latest, order]);
+  const queries = view.queries ||= new Map();
+  let result = queries.get(key);
+  if (result) {
+    queries.delete(key);
+    queries.set(key, result);
+  } else {
+    const manifestCaps = Object.keys(stats.capabilities || {});
+    const capsToRead = capability ? [capability] : Array.from(new Set([...CAPABILITY_IDS, ...manifestCaps]));
+    const all = [];
+    for (const c of capsToRead) {
+      for (const rec of readCachedCapability(view, c)) all.push({ rec, seq: all.length });
     }
-    return true;
-  });
-  if (latest) filtered = dedupeLatest(filtered);
-  filtered.sort((a, b) => {
-    const c = String(a.rec.archived_at || "").localeCompare(String(b.rec.archived_at || ""));
-    if (c !== 0) return order === "asc" ? c : -c;
-    return order === "asc" ? a.seq - b.seq : b.seq - a.seq;
-  });
-  const items = filtered.slice(offset, offset + limit).map((x) => x.rec);
-  // data_status 反映本次查询结果集（而非仅当前分页），避免 offset 超出范围时误报 none。
-  const statuses = new Set(filtered.map((x) => x.rec.data_status).filter(Boolean));
-  const responseStatus = filtered.length === 0 ? "none" : (statuses.size === 1 ? Array.from(statuses)[0] : "mixed");
 
+    const facets = { sources: {}, data_statuses: {}, authorizations: {} };
+    for (const { rec } of all) {
+      bump(facets.sources, rec.source);
+      bump(facets.data_statuses, rec.data_status);
+      bump(facets.authorizations, rec.authorization);
+    }
+
+    let filtered = all.filter(({ rec }) => {
+      if (source && rec.source !== source) return false;
+      if (dataStatus && rec.data_status !== dataStatus) return false;
+      if (authorization && rec.authorization !== authorization) return false;
+      if (keyword) {
+        const haystack = [
+          rec.capability, rec.key, rec.source, rec.batch_id,
+          rec.authorization, rec.data_status, JSON.stringify(rec.value || ""),
+        ].join(" ").toLowerCase();
+        if (!haystack.includes(keyword)) return false;
+      }
+      return true;
+    });
+    if (latest) filtered = dedupeLatest(filtered);
+    filtered.sort((a, b) => {
+      const c = String(a.rec.archived_at || "").localeCompare(String(b.rec.archived_at || ""));
+      if (c !== 0) return order === "asc" ? c : -c;
+      return order === "asc" ? a.seq - b.seq : b.seq - a.seq;
+    });
+    // data_status 反映本次查询结果集（而非仅当前分页），避免 offset 超出范围时误报 none。
+    const statuses = new Set(filtered.map((x) => x.rec.data_status).filter(Boolean));
+    const responseStatus = filtered.length === 0 ? "none" : (statuses.size === 1 ? Array.from(statuses)[0] : "mixed");
+
+    result = { filtered, facets, responseStatus, totalAll: all.length };
+    if (key.length <= 1024 && filtered.length <= 50000) {
+      view.cachedRows = (view.cachedRows || 0) + filtered.length;
+      queries.set(key, result);
+      while (queries.size > 64 || view.cachedRows > 100000) {
+        const oldest = queries.keys().next().value;
+        view.cachedRows -= queries.get(oldest).filtered.length;
+        queries.delete(oldest);
+      }
+    }
+  }
+  const { filtered, facets, responseStatus, totalAll } = result;
+  const items = filtered.slice(offset, offset + limit).map((x) => x.rec);
   return {
     ok: true,
     api_version: API_VERSION,
@@ -283,12 +303,12 @@ function queryArchive(dataDir, query) {
       order,
     },
     total: filtered.length,
-    total_all: all.length,
+    total_all: totalAll,
     offset,
     limit,
     returned: items.length,
     items,
-    facets,
+    facets: structuredClone(facets),
     archive: stats,
     meta: {
       record_schema_version: RECORD_SCHEMA_VERSION,
@@ -368,6 +388,7 @@ const TOPICS = {
   funds: ["基金", "ETF", "可转债"],
   macro: ["宏观"],
   reference: ["参考数据", "市场日历"],
+  l2: ["L2 微观结构"],
 };
 function topicOf(c) {
   if (c.id.startsWith("lhb")) return "lhb";

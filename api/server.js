@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 "use strict";
 
+const { queryBatch } = require("../src/query_batch");
+
 /**
  * 学术研究数据只读访问 API（零依赖）。
  *
@@ -29,6 +31,8 @@ const { CAPABILITY_IDS } = require("../src/catalog");
 const { RealtimeGateway } = require("../src/realtime_gateway");
 const { ApiKeyStore } = require("../src/api_keys");
 const { createCallLogger, DEFAULT_CALL_LOG_PATH } = require("../src/call_log");
+const { IpRateLimiter } = require("../src/ip_rate_limiter");
+const { DailyQuota } = require("../src/daily_quota");
 const { buildOpenApiSpec } = require("./openapi");
 const { createMcpHandler } = require("../mcp/server");
 
@@ -44,6 +48,25 @@ const JSON_HEADERS = {
   "Referrer-Policy": "no-referrer",
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
 };
+
+function integerOption(value, fallback, min) {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isInteger(n) && n >= min ? n : fallback;
+}
+
+function clientIp(req) {
+  const raw = req && req.socket && req.socket.remoteAddress ? String(req.socket.remoteAddress) : "unknown";
+  return raw.startsWith("::ffff:") ? raw.slice(7) : raw;
+}
+
+function rateHeaders(decision) {
+  if (!decision || !decision.limited) return {};
+  return {
+    "X-RateLimit-Limit": String(decision.limit),
+    "X-RateLimit-Remaining": String(decision.remaining),
+    "X-RateLimit-Reset": String(Math.ceil(decision.resetAt / 1000)),
+  };
+}
 
 function isLoopbackHost(host) {
   if (typeof host !== "string") return false;
@@ -129,7 +152,8 @@ function safeDecode(value) {
 function createDataApiServer(opts) {
   const options = opts || {};
   const host = options.host ? String(options.host) : "127.0.0.1";
-  if (!isLoopbackHost(host)) {
+  const allowNonLoopback = options.allowNonLoopback === true || options.allowNonLoopback === "true" || process.env.ACADEMIC_API_ALLOW_NON_LOOPBACK === "1";
+  if (!allowNonLoopback && !isLoopbackHost(host)) {
     throw new Error("数据 API 只允许绑定回环地址（127.0.0.1 / localhost / ::1）");
   }
   const dataDir = path.resolve(options.dataDir || DEFAULT_DATA_DIR);
@@ -139,6 +163,23 @@ function createDataApiServer(opts) {
   const apiKeys = options.apiKeyStore || new ApiKeyStore(keysFilePath);
   const callLogPathRaw = options.callLogPath !== undefined ? options.callLogPath : "";
   const callLogger = callLogPathRaw ? createCallLogger(path.resolve(String(callLogPathRaw))) : null;
+  const configuredRateLimit = integerOption(
+    options.rateLimitPerMinute === undefined ? process.env.ACADEMIC_API_RATE_LIMIT_PER_MINUTE : options.rateLimitPerMinute,
+    600, 0,
+  );
+  const workerCount = integerOption(options.workerCount, 1, 1);
+  // CLI cluster workers each own a limiter. Divide the configured budget so the aggregate
+  // budget remains close to the requested per-IP limit when round-robin scheduling is used.
+  const effectiveRateLimit = workerCount > 1 ? Math.max(1, Math.floor(configuredRateLimit / workerCount)) : configuredRateLimit;
+  const rateLimiter = new IpRateLimiter({
+    limit: effectiveRateLimit,
+    windowMs: integerOption(process.env.ACADEMIC_API_RATE_WINDOW_MS, 60000, 1000),
+    maxIps: integerOption(process.env.ACADEMIC_API_RATE_MAX_IPS, 10000, 1),
+  });
+  const dailyQuota = new DailyQuota({
+    filePath: options.quotaFile || process.env.ACADEMIC_API_QUOTA_FILE || path.join(ROOT, "logs", "api_quota.jsonl"),
+    limit: integerOption(options.dailyQuota === undefined ? process.env.ACADEMIC_API_DAILY_QUOTA : options.dailyQuota, 100000, 0),
+  });
   const openApi = buildOpenApiSpec();
   const realtime = options.realtimeGateway || new RealtimeGateway({
     root: ROOT,
@@ -166,7 +207,7 @@ function createDataApiServer(opts) {
    * 以及可选的静态 token（ACADEMIC_DATA_API_TOKEN / --token，兼容旧接入）。
    */
   function requireAuth(req, res) {
-    if (!token && !requireKey) return true;
+    if (!token && !requireKey) return { id: "anonymous" };
     const credentials = req.rawHeaders.filter((h, i) => i % 2 === 0 && /^(authorization|x-api-key)$/i.test(h));
     if (credentials.length > 1) {
       writeError(res, 400, "AMBIGUOUS_CREDENTIALS", "请只发送一个鉴权请求头");
@@ -175,10 +216,16 @@ function createDataApiServer(opts) {
     const candidate = presentedKey(req);
     if (candidate) {
       let principal = null;
-      try { principal = apiKeys.authenticate(candidate); } catch (err) { principal = null; }
-      if (principal) return true;
+      try { principal = apiKeys.authenticate(candidate, clientIp(req)); } catch (err) { principal = null; }
+      if (principal) {
+        if (!principal.ip_allowed) {
+          writeError(res, 403, "IP_NOT_ALLOWED", "当前客户端 IP 不在该 API Key 的白名单内", { allowed_ips: principal.allowed_ips });
+          return false;
+        }
+        return principal;
+      }
     }
-    if (token && tokenMatches(req.headers.authorization, token)) return true;
+    if (token && tokenMatches(req.headers.authorization, token)) return { id: "static-token" };
     const hadCredential = Boolean(candidate) || Boolean(req.headers.authorization) || Boolean(req.headers["x-api-key"]);
     writeError(res, 401, hadCredential ? "INVALID_API_KEY" : "UNAUTHORIZED",
       hadCredential ? "API Key / token 无效或已撤销" : "需要有效的 API Key（X-API-Key 或 Authorization: Bearer）或 token", undefined, {
@@ -187,15 +234,14 @@ function createDataApiServer(opts) {
     return false;
   }
 
-  async function handleMcp(req, res) {
-    const meta = res._afCallMeta;
-    if (meta) meta.transport = "mcp_http";
-    if (req.method !== "POST") {
-      writeError(res, 405, "METHOD_NOT_ALLOWED",
-        "本服务不提供 MCP GET SSE 流或会话删除；请使用 POST /mcp（无状态 JSON 响应模式）", undefined, { Allow: "POST" });
+  async function readAuthenticatedJson(req, res) {
+    const principal = requireAuth(req, res);
+    if (!principal) return;
+    const quota = dailyQuota.check(principal.id);
+    if (!quota.allowed) {
+      writeError(res, 429, "DAILY_QUOTA_EXCEEDED", "已超过每日调用额度", { limit: quota.limit, used: quota.used, reset_at: new Date(quota.resetAt).toISOString() }, { "Retry-After": String(Math.max(1, Math.ceil((quota.resetAt - Date.now()) / 1000))) });
       return;
     }
-    if (!requireAuth(req, res)) return;
     const ctype = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
     if (ctype !== "application/json") {
       writeError(res, 415, "UNSUPPORTED_MEDIA_TYPE", "Content-Type 须为 application/json");
@@ -212,6 +258,19 @@ function createDataApiServer(opts) {
       }
       return;
     }
+    return body;
+  }
+
+  async function handleMcp(req, res) {
+    const meta = res._afCallMeta;
+    if (meta) meta.transport = "mcp_http";
+    if (req.method !== "POST") {
+      writeError(res, 405, "METHOD_NOT_ALLOWED",
+        "本服务不提供 MCP GET SSE 流或会话删除；请使用 POST /mcp（无状态 JSON 响应模式）", undefined, { Allow: "POST" });
+      return;
+    }
+    const body = await readAuthenticatedJson(req, res);
+    if (body === undefined) return;
     let message;
     try {
       message = JSON.parse(body);
@@ -303,6 +362,20 @@ function createDataApiServer(opts) {
       return;
     }
 
+    // health/openapi 用于探活和客户端发现，保持可用。其余 REST 与 MCP 按 socket IP 限制。
+    if (pathname !== "/api/v1/health" && pathname !== "/api/v1/openapi.json") {
+      const decision = rateLimiter.check(clientIp(req));
+      const headers = rateHeaders(decision);
+      for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+      if (!decision.allowed) {
+        logMeta.error_code = "RATE_LIMITED";
+        writeError(res, 429, "RATE_LIMITED", "请求频率超过该 IP 的限制，请稍后重试", {
+          limit: decision.limit, window_ms: rateLimiter.windowMs, retry_after_ms: decision.retryAfterMs,
+        }, { ...headers, "Retry-After": String(Math.max(1, Math.ceil(decision.retryAfterMs / 1000))) });
+        return;
+      }
+    }
+
     if ([...parsed.searchParams.keys()].some(k => /^(api[-_]?key|access_token|token)$/i.test(k))) {
       writeError(res, 400, "INVALID_PARAM", "凭据只能通过请求头传递");
       return;
@@ -315,6 +388,16 @@ function createDataApiServer(opts) {
 
     if (!pathname.startsWith("/api/v1/")) {
       writeError(res, 404, "NOT_FOUND", "接口不存在");
+      return;
+    }
+    if (pathname === "/api/v1/batch") {
+      if (req.method !== "POST") return writeError(res, 405, "METHOD_NOT_ALLOWED", "请使用 POST", undefined, { Allow: "POST" });
+      const body = await readAuthenticatedJson(req, res);
+      if (body === undefined) return;
+      let input;
+      try { input = JSON.parse(body); }
+      catch { return writeError(res, 400, "INVALID_JSON", "请求体须为 JSON"); }
+      writeJson(res, 200, await queryBatch(dataDir, realtime, input));
       return;
     }
     if (req.method !== "GET") {
@@ -336,6 +419,7 @@ function createDataApiServer(opts) {
           archive: "/api/v1/archive",
           archive_by_capability: "/api/v1/archive/{capability}",
           archive_export: "/api/v1/archive/export",
+          batch: "/api/v1/batch",
           realtime: "/api/v1/realtime/{capability}",
           provider: "/api/v1/provider/{capability}",
           status: "/api/v1/status",
@@ -351,7 +435,13 @@ function createDataApiServer(opts) {
       writeJson(res, 200, openApi);
       return;
     }
-    if (!requireAuth(req, res)) return;
+    const principal = requireAuth(req, res);
+    if (!principal) return;
+    const quota = dailyQuota.check(principal.id);
+    if (!quota.allowed) {
+      writeError(res, 429, "DAILY_QUOTA_EXCEEDED", "已超过每日调用额度", { limit: quota.limit, used: quota.used, reset_at: new Date(quota.resetAt).toISOString() }, { "Retry-After": String(Math.max(1, Math.ceil((quota.resetAt - Date.now()) / 1000))) });
+      return;
+    }
 
     if (pathname === "/api/v1/catalog") {
       writeJson(res, 200, catalogPayload(dataDir, Object.fromEntries(parsed.searchParams), realtime));
@@ -416,7 +506,9 @@ function createDataApiServer(opts) {
       }
       const params = {};
       for (const [k, v] of parsed.searchParams) params[k] = v;
-      const result = await realtime.fetch(capability, params);
+      const fields = params.fields?.split(",");
+      delete params.fields;
+      const result = await realtime.fetch(capability, params, fields);
       writeJson(res, 200, result);
       return;
     }
@@ -451,9 +543,14 @@ function createDataApiServer(opts) {
       writeError(res, 500, "INTERNAL_ERROR", "服务内部错误");
     });
   });
+  server.requestTimeout = integerOption(options.requestTimeoutMs || process.env.ACADEMIC_API_REQUEST_TIMEOUT_MS, 30000, 1000);
+  server.headersTimeout = integerOption(options.headersTimeoutMs || process.env.ACADEMIC_API_HEADERS_TIMEOUT_MS, 10000, 1000);
+  server.keepAliveTimeout = integerOption(options.keepAliveTimeoutMs || process.env.ACADEMIC_API_KEEPALIVE_TIMEOUT_MS, 5000, 1000);
+  server.maxRequestsPerSocket = integerOption(options.maxRequestsPerSocket || process.env.ACADEMIC_API_MAX_REQUESTS_PER_SOCKET, 1000, 1);
   server.dataApi = {
     host, dataDir, tokenConfigured: Boolean(token), requireKey, keysFile: keysFilePath, apiVersion: API_VERSION,
-    callLogEnabled: Boolean(callLogger),
+    callLogEnabled: Boolean(callLogger), rateLimitPerMinute: effectiveRateLimit,
+    rateLimitConfiguredPerMinute: configuredRateLimit, rateLimitWindowMs: rateLimiter.windowMs,
   };
   return server;
 }
@@ -461,6 +558,7 @@ function createDataApiServer(opts) {
 function parseArgs(argv) {
   const out = {
     host: "127.0.0.1",
+    allowNonLoopback: process.env.ACADEMIC_API_ALLOW_NON_LOOPBACK === "1",
     port: 8787,
     dataDir: DEFAULT_DATA_DIR,
     token: process.env.ACADEMIC_DATA_API_TOKEN || "",
@@ -470,11 +568,13 @@ function parseArgs(argv) {
     realtimeCacheDir: process.env.ACADEMIC_REALTIME_CACHE_DIR !== undefined ? process.env.ACADEMIC_REALTIME_CACHE_DIR : path.join(ROOT, ".cache", "realtime"),
     callLog: process.env.ACADEMIC_API_CALL_LOG || DEFAULT_CALL_LOG_PATH,
     workers: Number(process.env.ACADEMIC_API_WORKERS || 1),
+    rateLimitPerMinute: integerOption(process.env.ACADEMIC_API_RATE_LIMIT_PER_MINUTE, 600, 0),
     help: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--host") out.host = argv[++i];
+    else if (arg === "--allow-non-loopback") out.allowNonLoopback = true;
     else if (arg === "--port") out.port = Number(argv[++i]);
     else if (arg === "--data-dir") out.dataDir = argv[++i];
     else if (arg === "--token") out.token = argv[++i];
@@ -486,17 +586,21 @@ function parseArgs(argv) {
     else if (arg === "--call-log") out.callLog = argv[++i];
     else if (arg === "--no-call-log") out.callLog = "";
     else if (arg === "--workers") out.workers = Number(argv[++i]);
+    else if (arg === "--rate-limit-per-minute") out.rateLimitPerMinute = Number(argv[++i]);
     else if (arg === "--help" || arg === "-h") out.help = true;
     else if (arg.startsWith("--")) throw new Error(`未知参数：${arg}`);
   }
   if (!Number.isInteger(out.port) || out.port < 0 || out.port > 65535) {
     throw new Error("--port 必须是 0–65535 的整数");
   }
-  if (!isLoopbackHost(out.host)) {
+  if (!out.allowNonLoopback && !isLoopbackHost(out.host)) {
     throw new Error("--host 只允许回环地址（127.0.0.1 / localhost / ::1）");
   }
   if (!Number.isInteger(out.workers) || out.workers < 1 || out.workers > 64) {
     throw new Error("--workers 必须是 1–64 的整数");
+  }
+  if (!Number.isInteger(out.rateLimitPerMinute) || out.rateLimitPerMinute < 0) {
+    throw new Error("--rate-limit-per-minute 必须是非负整数（0 表示关闭）");
   }
   return out;
 }
@@ -505,10 +609,11 @@ function printHelp() {
   console.log(`用法：node api/server.js [options]
 
 学术研究数据只读访问 API（HTTP REST + MCP Streamable HTTP POST /mcp）。
-仅允许绑定回环地址；只读；MCP stdio 另见 node mcp/server.js。
+默认仅允许绑定回环地址；生产容器可显式启用非回环监听；只读；MCP stdio 另见 node mcp/server.js。
 
 选项：
   --host <host>       监听地址，默认 127.0.0.1（仅允许回环）
+  --allow-non-loopback  允许生产容器监听非回环地址（必须配合 API Key 与反向代理）
   --port <port>       监听端口，默认 8787
   --data-dir <dir>    归档数据目录（默认 <project>/data）
   --token <token>     可选 Bearer token（默认读 ACADEMIC_DATA_API_TOKEN；不设置则不校验）
@@ -520,6 +625,7 @@ function printHelp() {
   --call-log <file>   调用日志文件（默认 ACADEMIC_API_CALL_LOG 或 <project>/logs/api_calls.jsonl）
   --no-call-log       关闭调用日志
   --workers <n>       多进程 worker 数（1–64，默认 1 或 ACADEMIC_API_WORKERS）；>1 时由 cluster 共享监听端口
+  --rate-limit-per-minute <n>  单 IP 每滚动分钟请求上限，默认 600（0 关闭；多 worker 按 worker 数分摊）
   --help, -h          显示帮助
 
 端点：
@@ -533,6 +639,7 @@ function printHelp() {
   GET  /api/v1/archive/export?format=jsonl|csv   （下载历史数据到本地）
   GET  /api/v1/realtime/{capability}            （实时查询：短 TTL 缓存 + 在途合并 + 并发上限 + stale 降级）
   GET  /api/v1/provider/{capability}
+  POST /api/v1/batch
   POST /mcp
 
 已配置 synthetic（data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，provider 端点仍返回 synthetic；AKShare 数据仅限学术研究、不可公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 European Central Bank (ECB), EXR；Eurostat 数据须注明 Eurostat 来源；仅为学术研究数据整理，不构成投资建议。`);
@@ -562,8 +669,9 @@ function main(argv) {
   let server;
   try {
     server = createDataApiServer({
-      host: args.host, dataDir: args.dataDir, token: args.token, callLogPath: args.callLog,
+      host: args.host, allowNonLoopback: args.allowNonLoopback, dataDir: args.dataDir, token: args.token, callLogPath: args.callLog,
       keysFile: args.keysFile, requireKey: args.requireKey, sharedCacheDir: args.realtimeCacheDir,
+      rateLimitPerMinute: args.rateLimitPerMinute, workerCount: args.workers,
     });
   } catch (err) {
     console.error(err.message);

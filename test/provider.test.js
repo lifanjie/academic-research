@@ -74,6 +74,23 @@ test("cache miss then hit; second call does not invoke provider; persists across
   }
 });
 
+test("provider singleflight merges concurrent cold-cache requests", async () => {
+  let calls = 0;
+  class SlowProvider extends SyntheticProvider {
+    async fetch(capability, params) {
+      calls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return super.fetch(capability, params);
+    }
+  }
+  const svc = new ProviderService({ provider: new SlowProvider() });
+  const results = await Promise.all(Array.from({ length: 8 }, () => svc.get("quote", { code: "sh600519", limit: 2 })));
+  assert.equal(calls, 1);
+  assert.equal(results.filter((r) => r.meta.cache === "miss").length, 1);
+  assert.equal(results.filter((r) => r.meta.cache === "coalesced").length, 7);
+  assert.ok(results.every((r) => r.ok && r.data.rows.length === 2));
+});
+
 test("TTL expiry uses injected clock", async () => {
   const dir = tmpDir();
   try {
@@ -200,7 +217,7 @@ test("unsupported capability returns CAPABILITY_NOT_SUPPORTED", async () => {
   assert.equal(res.error.code, "CAPABILITY_NOT_SUPPORTED");
 });
 
-test("synthetic provider implements all 110 capability contracts with sample status", async () => {
+test("synthetic provider implements all 116 capability contracts with sample status", async () => {
   const svc = new ProviderService({ provider: new SyntheticProvider() });
   const cases = [
     ["quote", { code: "sh600519", limit: 2 }],
@@ -308,6 +325,12 @@ test("synthetic provider implements all 110 capability contracts with sample sta
     ["fundHoldingsDetail", { limit: 2 }],
     ["buffettIndex", { limit: 2 }],
     ["equityBondSpread", { limit: 2 }],
+    ["bigOrder", { code: "sh600519" }],
+    ["bigOrderFlow", { code: "sh600519", limit: 2 }],
+    ["bigOrderQueue", { code: "sh600519", limit: 2 }],
+    ["bigOrderHistory", { code: "sh600519", limit: 2 }],
+    ["bigOrderSplit", { code: "sh600519" }],
+    ["bigOrderRank", { limit: 2 }],
     ["usKline", { symbol: "AAPL", count: 2 }],
     ["futuresKline", { code: "nf_RB0" }],
     ["futuresSpot", { codes: "hf_CL,hf_GC" }],

@@ -134,6 +134,8 @@ class ProviderService {
     this.now = opts.now || (() => Date.now());
     this.ttlMs = Object.assign({}, DEFAULT_TTL_MS, opts.ttlMs || {});
     this.cache = opts.cacheDir ? new FileCache(opts.cacheDir, { now: this.now }) : null;
+    // 进程内 singleflight：文件缓存尚未写入时，相同 provider+参数只允许一个上游请求。
+    this.inflight = new Map();
   }
 
   capabilities() {
@@ -173,41 +175,57 @@ class ProviderService {
         return this._hitEnvelope(capability, key, rec, "provider");
       }
     }
-    try {
-      const result = await this.provider.fetch(capability, p);
-      if (!result || result.data === undefined) throw new ProviderError("INVALID_PROVIDER_RESPONSE", "provider 返回缺少 data");
-      if (this.cache) {
-        const payload = { data: result.data, source: result.source || this.provider.name, meta: result.meta || {} };
-        const meta = {
-          capability, params: p, provider: this.provider.name, authorization: this.provider.authorization,
-          cache_scope: "provider",
-        };
-        this.cache.write(key, payload, ttlMs, meta);
-        if (shareWrites) {
-          this.cache.write(
-            cacheKey(capability, p, sharedNamespace(this.provider.authorization)),
-            payload, ttlMs, { ...meta, cache_scope: "shared" },
-          );
+    const pending = this.inflight.get(key);
+    if (pending) {
+      const result = await pending;
+      return {
+        ...result,
+        meta: { ...(result.meta || {}), coalesced: true, cache: result.ok ? "coalesced" : "error" },
+      };
+    }
+    const task = (async () => {
+      try {
+        const result = await this.provider.fetch(capability, p);
+        if (!result || result.data === undefined) throw new ProviderError("INVALID_PROVIDER_RESPONSE", "provider 返回缺少 data");
+        if (this.cache) {
+          const payload = { data: result.data, source: result.source || this.provider.name, meta: result.meta || {} };
+          const meta = {
+            capability, params: p, provider: this.provider.name, authorization: this.provider.authorization,
+            cache_scope: "provider",
+          };
+          this.cache.write(key, payload, ttlMs, meta);
+          if (shareWrites) {
+            this.cache.write(
+              cacheKey(capability, p, sharedNamespace(this.provider.authorization)),
+              payload, ttlMs, { ...meta, cache_scope: "shared" },
+            );
+          }
         }
+        return {
+          ok: true, capability, data: result.data, source: result.source || this.provider.name,
+          error: null,
+          meta: {
+            cached: false, cache: "miss", cache_key: key,
+            cache_scope: "provider",
+            data_status: (result.meta && result.meta.data_status) || "unknown",
+            disclaimer: (result.meta && result.meta.disclaimer) || "",
+            authorization: this.provider.authorization,
+          },
+        };
+      } catch (err) {
+        const pe = err instanceof ProviderError ? err : new ProviderError("PROVIDER_ERROR", err && err.message ? err.message : String(err));
+        return {
+          ok: false, capability, data: null, source: null,
+          error: { code: pe.code, message: pe.message, details: pe.details },
+          meta: { cached: false, cache: "error", data_status: "none", authorization: this.provider.authorization },
+        };
       }
-      return {
-        ok: true, capability, data: result.data, source: result.source || this.provider.name,
-        error: null,
-        meta: {
-          cached: false, cache: "miss", cache_key: key,
-          cache_scope: "provider",
-          data_status: (result.meta && result.meta.data_status) || "unknown",
-          disclaimer: (result.meta && result.meta.disclaimer) || "",
-          authorization: this.provider.authorization,
-        },
-      };
-    } catch (err) {
-      const pe = err instanceof ProviderError ? err : new ProviderError("PROVIDER_ERROR", err && err.message ? err.message : String(err));
-      return {
-        ok: false, capability, data: null, source: null,
-        error: { code: pe.code, message: pe.message, details: pe.details },
-        meta: { cached: false, cache: "error", data_status: "none", authorization: this.provider.authorization },
-      };
+    })();
+    this.inflight.set(key, task);
+    try {
+      return await task;
+    } finally {
+      if (this.inflight.get(key) === task) this.inflight.delete(key);
     }
   }
 

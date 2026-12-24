@@ -50,6 +50,16 @@ function normalizePolicy(raw) {
     const stale = spec.stale_ms === undefined ? intOr(cache.default_stale_ms, 300000, 0) : spec.stale_ms;
     if (!Number.isInteger(ttl) || ttl < 0) throw new Error(`realtime_policy.capabilities.${id}.ttl_ms 必须是非负整数`);
     if (!Number.isInteger(stale) || stale < 0) throw new Error(`realtime_policy.capabilities.${id}.stale_ms 必须是非负整数`);
+    const persistentFields = spec.persistent_fields === undefined ? null : spec.persistent_fields;
+    if (persistentFields !== null && (!Array.isArray(persistentFields) || persistentFields.length === 0 ||
+        persistentFields.some((field) => typeof field !== "string" || !field.trim()) ||
+        new Set(persistentFields).size !== persistentFields.length)) {
+      throw new Error(`realtime_policy.capabilities.${id}.persistent_fields 必须是非空且不重复的字符串数组`);
+    }
+    const persistentTtl = spec.persistent_ttl_ms === undefined ? null : spec.persistent_ttl_ms;
+    if (persistentTtl !== null && (!Number.isInteger(persistentTtl) || persistentTtl < ttl)) {
+      throw new Error(`realtime_policy.capabilities.${id}.persistent_ttl_ms 必须是不小于 ttl_ms 的整数`);
+    }
     let sources = null;
     if (spec.sources !== undefined) {
       if (!Array.isArray(spec.sources) || spec.sources.some((s) => typeof s !== "string" || !s.trim())) {
@@ -57,7 +67,11 @@ function normalizePolicy(raw) {
       }
       sources = spec.sources.map((s) => s.trim());
     }
-    capabilities[id] = { ttl_ms: ttl, stale_ms: stale, params: { ...params }, sources, stale_while_revalidate: spec.stale_while_revalidate === true };
+    capabilities[id] = { ttl_ms: ttl, stale_ms: stale, params: { ...params }, sources,
+      stale_while_revalidate: spec.stale_while_revalidate === true,
+      persistent_fields: persistentFields ? persistentFields.slice() : null,
+      persistent_ttl_ms: persistentTtl,
+    };
   }
   return {
     version: raw.version || 1,
@@ -90,6 +104,12 @@ function canonicalParams(params) {
   return JSON.stringify(keys.map((k) => [k, params[k]]));
 }
 
+function persistentCacheKey(capability, params) {
+  // companyProfile 的固定字段只由股票代码决定，limit 等展示参数不应制造重复持久化快照。
+  if (capability === "companyProfile") return `fixed:v1|${capability}|${canonicalParams({ code: params?.code || "" })}`;
+  return `fixed:v1|${capability}|${canonicalParams(params)}`;
+}
+
 function normalizeRealtimeParams(raw) {
   if (raw === undefined || raw === null) return {};
   if (!isPlainObject(raw)) throw new DataAccessError("INVALID_PARAM", "params 必须是对象", 400);
@@ -112,6 +132,15 @@ function normalizeRealtimeParams(raw) {
     }
   }
   return out;
+}
+
+const PROFILE_FIELDS = ["code", "founded_date", "listed_date"];
+const PROFILE_TTL = 30 * 86400000;
+
+function projectProfile(response, fields) {
+  const rows = response.data.rows.map(row =>
+    Object.fromEntries(fields.map(field => [field, row[field] ?? null])));
+  return { ...response, data: { fields, rows, count: rows.length, units: {} } };
 }
 
 class RealtimeGateway {
@@ -497,6 +526,24 @@ class RealtimeGateway {
           const entry = { response: envelope, storedAt: now, expiresAt: now + ttl, staleUntil: now + stale };
           this._putCache(key, entry);
           this._sharedWrite(key, entry);
+          // 只延长完整主源固定字段的寿命，降级数据和空值仍遵循原快照 TTL。
+          const persistentFields = this.realtimePolicy.capabilities[capability]?.persistent_fields ||
+            (capability === "companyProfile" ? PROFILE_FIELDS : null);
+          const persistentTtl = this.realtimePolicy.capabilities[capability]?.persistent_ttl_ms;
+          if (persistentFields && authorization === "open-licensed" &&
+              !envelope.meta.fallback_used && res.data?.rows?.length === 1 &&
+              persistentFields.every(f => typeof res.data.rows[0]?.[f] === "string" && res.data.rows[0][f])) {
+            const fixed = projectProfile(envelope, persistentFields);
+            fixed.meta = { ...envelope.meta, fixed_fields: true, ttl_ms: PROFILE_TTL,
+              stale_ms: PROFILE_TTL, expires_at: new Date(now + PROFILE_TTL).toISOString() };
+            const fixedTtl = persistentTtl || PROFILE_TTL;
+            fixed.meta = { ...fixed.meta, ttl_ms: fixedTtl, stale_ms: fixedTtl,
+              expires_at: new Date(now + fixedTtl).toISOString() };
+            const snapshot = { response: fixed, storedAt: now, expiresAt: now + fixedTtl, staleUntil: now + fixedTtl };
+            const fixedKey = persistentCacheKey(capability, params);
+            this._putCache(fixedKey, snapshot);
+            this._sharedWrite(fixedKey, snapshot);
+          }
           return envelope;
         }
         this.stats.upstream_fail += 1;
@@ -549,7 +596,7 @@ class RealtimeGateway {
    * @param {string} capability
    * @param {object} [rawParams]
    */
-  async fetch(capability, rawParams) {
+  async fetch(capability, rawParams, fields) {
     const capId = typeof capability === "string" ? capability.trim() : "";
     if (!capId || !CAPABILITY_IDS.includes(capId)) {
       throw new DataAccessError("CAPABILITY_NOT_FOUND", `未知 capability：${capId}`, 404, { allowed: CAPABILITY_IDS });
@@ -565,6 +612,31 @@ class RealtimeGateway {
     const reqParams = normalizeRealtimeParams(rawParams);
     const params = Object.assign({}, DEFAULT_PARAMS[capId] || {}, spec.params || {}, reqParams);
     const key = `${capId}|${canonicalParams(params)}`;
+    if (fields !== undefined) {
+      const allowedFields = this.realtimePolicy.capabilities[capId]?.persistent_fields ||
+        (capId === "companyProfile" ? PROFILE_FIELDS : null);
+      if (!allowedFields || !Array.isArray(fields) || !fields.length ||
+          fields.length > allowedFields.length || new Set(fields).size !== fields.length ||
+          !fields.every(f => allowedFields.includes(f))) {
+        throw new DataAccessError("INVALID_PARAM", "fields 仅支持 companyProfile 的 code、founded_date、listed_date");
+      }
+      const fixedKey = persistentCacheKey(capId, params);
+      const fixed = this.cache.get(fixedKey);
+      const now = this.now();
+      if (fixed && now < fixed.expiresAt) {
+        this.stats.requests++;
+        this.stats.hits++;
+        this._putCache(fixedKey, fixed);
+        return projectProfile(this._freshResponse(fixed, now), fields);
+      }
+      const shared = this._sharedFreshHit(fixedKey);
+      if (shared) {
+        this.stats.requests++;
+        return projectProfile(shared, fields);
+      }
+      // 冷启动复用完整查询的在途合并、限流与失败降级。
+      return projectProfile(await this.fetch(capId, reqParams), fields);
+    }
     this.stats.requests += 1;
     const now = this.now();
     const entry = this.cache.get(key);

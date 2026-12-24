@@ -272,3 +272,19 @@ test("ApiKeyStore: legacy v1 key is migrated to usr_default on first write (usag
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("ApiKeyStore: institution IP whitelist is persisted and enforced", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "academic-apikey-ip-"));
+  const file = path.join(dir, "keys.json");
+  try {
+    const store = new ApiKeyStore(file);
+    const created = store.create("prod", "", ["203.0.113.10"]);
+    assert.equal(store.authenticate(created.key, "203.0.113.10").ip_allowed, true);
+    assert.equal(store.authenticate(created.key, "203.0.113.11").ip_allowed, false);
+    const item = store.setAllowedIps(created.item.id, ["203.0.113.11"]);
+    assert.deepEqual(item.allowed_ips, ["203.0.113.11"]);
+    const reloaded = new ApiKeyStore(file);
+    assert.equal(reloaded.authenticate(created.key, "203.0.113.10").ip_allowed, false);
+    assert.equal(reloaded.authenticate(created.key, "203.0.113.11").ip_allowed, true);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

@@ -47,17 +47,18 @@ test("mcp handler: initialize negotiation, notifications, ping and tools/list", 
 
     res = await handler.handle({ jsonrpc: "2.0", id: 4, method: "tools/list" });
     assert.deepEqual(res.result.tools.map((t) => t.name).sort(), [
-      "fetch_provider_data", "fetch_realtime_data", "get_archive_status", "get_data_dictionary", "list_capabilities", "list_sources", "query_archive",
+      "fetch_provider_data", "fetch_realtime_data", "get_archive_status", "get_data_dictionary", "list_capabilities", "list_sources", "query_archive", "query_batch",
     ]);
     assert.ok(res.result.tools.every((t) => t.annotations && t.annotations.readOnlyHint === true
       && t.annotations.destructiveHint === false));
-    assert.ok(res.result.tools.filter((t) => t.name !== "fetch_realtime_data").every((t) => t.annotations.openWorldHint === false));
+    assert.ok(res.result.tools.filter((t) => !["fetch_realtime_data", "query_batch"].includes(t.name)).every((t) => t.annotations.openWorldHint === false));
+    assert.equal(res.result.tools.find(t => t.name === "query_batch").annotations.openWorldHint, true);
     const realtimeTool = res.result.tools.find((t) => t.name === "fetch_realtime_data");
     assert.equal(realtimeTool.annotations.openWorldHint, true, "realtime tool talks to open-licensed upstream sources");
     assert.ok(realtimeTool.inputSchema.properties.capability.enum.includes("aShareSpot"));
     assert.ok(realtimeTool.inputSchema.properties.capability.enum.includes("sector"));
     const queryTool = res.result.tools.find((t) => t.name === "query_archive");
-    assert.equal(queryTool.inputSchema.properties.capability.enum.length, 110);
+    assert.equal(queryTool.inputSchema.properties.capability.enum.length, 116);
     assert.equal(queryTool.inputSchema.properties.latest.default, true);
     const fetchTool = res.result.tools.find((t) => t.name === "fetch_provider_data");
     assert.deepEqual(fetchTool.inputSchema.required, ["capability"]);
@@ -77,7 +78,7 @@ test("mcp handler: tools are read-only and return archive/provider payloads; err
     let res = await call(1, "list_capabilities");
     assert.equal(res.result.isError, false);
     assert.equal(res.result.structuredContent.record_schema.version, 2);
-    assert.equal(res.result.structuredContent.capabilities.length, 110);
+    assert.equal(res.result.structuredContent.capabilities.length, 116);
     assert.equal(res.result.structuredContent.capabilities.find((c) => c.id === "quote").archive.total_records, 10);
 
     // 默认 latest=true：两次聚合的 quote 归并为 5 条最新快照。
@@ -116,13 +117,13 @@ test("mcp handler: tools are read-only and return archive/provider payloads; err
 
     res = await call(61, "list_sources");
     assert.equal(res.result.isError, false);
-    assert.equal(res.result.structuredContent.summary.enabled, 33);
+    assert.equal(res.result.structuredContent.summary.enabled, 34);
     assert.ok(res.result.structuredContent.sources.some((s) => s.id === "ecb" && s.status === "enabled"));
     assert.equal(res.result.structuredContent.archive.total_records, 10);
 
     res = await call(62, "get_data_dictionary");
     assert.equal(res.result.isError, false);
-    assert.equal(res.result.structuredContent.dictionary.capabilities.length, 110);
+    assert.equal(res.result.structuredContent.dictionary.capabilities.length, 116);
     assert.ok(res.result.structuredContent.dictionary.providers.some((p) => p.id === "rba"));
 
     res = await call(7, "not_a_tool", {});
@@ -177,7 +178,7 @@ test("mcp stdio process: newline-delimited JSON-RPC on stdout only", { timeout: 
           assert.equal(parsed[0].id, 1);
           assert.equal(parsed[0].result.protocolVersion, "2024-11-05");
           assert.equal(parsed[1].id, 2);
-          assert.equal(parsed[1].result.tools.length, 7);
+          assert.equal(parsed[1].result.tools.length, 8);
           assert.equal(parsed[2].id, 3);
           assert.equal(parsed[2].result.isError, false);
           assert.equal(parsed[2].result.structuredContent.total, 5);
@@ -265,6 +266,37 @@ test("mcp handler: fetch_realtime_data delegates to the realtime gateway and map
     assert.equal(res.result.isError, true);
     assert.equal(res.result.structuredContent.ok, false);
     assert.equal(res.result.structuredContent.error.code, "REALTIME_NOT_SUPPORTED");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("mcp handler: query_batch returns ordered mixed results and coalesces repeated work", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "academic-mcp-batch-"));
+  try {
+    let calls = 0;
+    const fakeGateway = {
+      async fetch(capability, params) {
+        calls += 1;
+        return { ok: true, capability, params, data: { rows: [{ code: "sh600519" }] }, meta: { cache: "miss" } };
+      },
+    };
+    const handler = createMcpHandler({ dataDir: path.join(dir, "data"), realtimeGateway: fakeGateway });
+    const res = await handler.handle({
+      jsonrpc: "2.0", id: 1, method: "tools/call",
+      params: { name: "query_batch", arguments: { queries: [
+        { mode: "realtime", capability: "quote", params: { code: "sh600519" } },
+        { mode: "realtime", capability: "quote", params: { code: "sh600519" } },
+        { mode: "realtime", capability: "finance", params: {} },
+      ] } },
+    });
+    assert.equal(res.result.isError, false);
+    assert.equal(res.result.structuredContent.total, 3);
+    assert.equal(res.result.structuredContent.failed, 0);
+    assert.equal(calls, 2);
+    assert.equal(res.result.structuredContent.results[0].capability, "quote");
+    assert.equal(res.result.structuredContent.results[1].capability, "quote");
+    assert.equal(res.result.structuredContent.results[2].capability, "finance");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

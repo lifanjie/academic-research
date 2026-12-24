@@ -1,0 +1,25 @@
+services:
+  data-api:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      ACADEMIC_DATA_REQUIRE_KEY: "1"
+      ACADEMIC_API_ALLOW_NON_LOOPBACK: "1"
+      ACADEMIC_API_WORKERS: "2"
+      ACADEMIC_API_RATE_LIMIT_PER_MINUTE: "600"
+      ACADEMIC_API_DAILY_QUOTA: "100000"
+      ACADEMIC_API_KEYS_FILE: /var/lib/academic-research/logs/api_keys.json
+      ACADEMIC_API_QUOTA_FILE: /var/lib/academic-research/logs/api_quota.jsonl
+      ACADEMIC_REALTIME_CACHE_DIR: /var/lib/academic-research/.cache/realtime
+    volumes:
+      - ./data:/app/data:ro
+      - ./logs:/var/lib/academic-research/logs
+      - ./cache:/var/lib/academic-research/.cache
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8787/api/v1/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

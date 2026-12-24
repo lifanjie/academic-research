@@ -375,6 +375,42 @@ test("realtime shared cache: cross-worker fresh hit, one leader refresh under lo
   }
 });
 
+test("realtime persistent fields: company profile fixed fields survive a new gateway", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "academic-profile-fixed-"));
+  try {
+    let calls = 0;
+    const policyObj = policy({
+      cache: { default_ttl_ms: 1000, default_stale_ms: 5000, max_entries: 16, shared_wait_ms: 1000 },
+      capabilities: {
+        companyProfile: {
+          ttl_ms: 1000, stale_ms: 5000, params: { code: "sh600519" },
+          persistent_fields: ["code", "founded_date", "listed_date"],
+          persistent_ttl_ms: 86400000,
+        },
+      },
+    });
+    const router = new FakeRouter(async () => {
+      calls += 1;
+      return {
+        ok: true, source: "akshare",
+        data: { count: 1, rows: [{ code: "sh600519", founded_date: "1999-06-16", listed_date: "2001-08-27", short_name: "贵州茅台" }] },
+        meta: { authorization: "open-licensed", data_status: "open-licensed", fallback_used: false },
+      };
+    }, { order: { companyProfile: ["akshare"] } });
+    const first = new RealtimeGateway({ router, now: () => 1000, realtimePolicy: policyObj, sharedCacheDir: dir });
+    await first.fetch("companyProfile", {});
+    const second = new RealtimeGateway({ router, now: () => 1000, realtimePolicy: policyObj, sharedCacheDir: dir });
+    const fixed = await second.fetch("companyProfile", { limit: 5 }, ["code", "listed_date"]);
+    assert.equal(calls, 1);
+    assert.equal(fixed.meta.fixed_fields, true);
+    assert.deepEqual(fixed.data.fields, ["code", "listed_date"]);
+    assert.deepEqual(fixed.data.rows, [{ code: "sh600519", listed_date: "2001-08-27" }]);
+    assert.equal(fixed.meta.ttl_ms, 86400000);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("deployment: selected providers and policy isolate disk snapshots, invalid profiles fail closed", async () => {
   const sharedCacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "academic-profile-"));
   try {

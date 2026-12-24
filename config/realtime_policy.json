@@ -30,7 +30,12 @@
     "tradeCalendar": { "ttl_ms": 300000, "stale_ms": 900000 },
     "indexMembership": { "ttl_ms": 300000, "stale_ms": 900000 },
     "valuation": { "ttl_ms": 300000, "stale_ms": 900000 },
-    "companyProfile": { "ttl_ms": 300000, "stale_ms": 900000 },
+    "companyProfile": {
+      "ttl_ms": 300000,
+      "stale_ms": 900000,
+      "persistent_fields": ["code", "founded_date", "listed_date"],
+      "persistent_ttl_ms": 2592000000
+    },
     "news": { "ttl_ms": 60000, "stale_ms": 900000 },
     "dividend": { "ttl_ms": 300000, "stale_ms": 900000 },
     "shareholderCount": { "ttl_ms": 300000, "stale_ms": 900000 },

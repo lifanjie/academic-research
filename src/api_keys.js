@@ -20,6 +20,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const net = require("net");
 
 const KEY_PREFIX = "afk_";
 const RANDOM_BYTES = 24;
@@ -29,6 +30,7 @@ const MAX_USERS = 500;
 const LABEL_MAX = 60;
 const USER_NAME_MAX = 40;
 const USER_NOTE_MAX = 120;
+const MAX_ALLOWED_IPS = 50;
 const DEFAULT_USER_ID = "usr_default";
 const DEFAULT_USER_NAME = "默认用户";
 const DEFAULT_USER_NOTE = "未指定归属的密钥（兼容旧数据）";
@@ -61,6 +63,20 @@ function sanitizeNote(raw) {
   return cleanText(raw, USER_NOTE_MAX);
 }
 
+function normalizeAllowedIps(raw) {
+  if (raw === undefined || raw === null || raw === "") return [];
+  const values = Array.isArray(raw) ? raw : String(raw).split(/[\s,]+/);
+  const out = [];
+  for (const value of values) {
+    const ip = String(value || "").trim();
+    if (!ip) continue;
+    if (!net.isIP(ip)) throw new Error(`IP 地址不合法：${ip}`);
+    if (!out.includes(ip)) out.push(ip);
+  }
+  if (out.length > MAX_ALLOWED_IPS) throw new Error(`IP 白名单最多 ${MAX_ALLOWED_IPS} 个地址`);
+  return out;
+}
+
 function sleepMs(ms) {
   try {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -86,6 +102,7 @@ function publicItem(k, pending, uid, userName) {
     use_count: (k.use_count || 0) + (extra.count || 0),
     revoked_at: k.revoked_at || null,
     status: k.revoked_at ? "revoked" : "active",
+    allowed_ips: Array.isArray(k.allowed_ips) ? k.allowed_ips.slice() : [],
   };
 }
 
@@ -160,6 +177,7 @@ class ApiKeyStore {
           last_used_at: k.last_used_at || null,
           use_count: Number.isFinite(k.use_count) ? k.use_count : 0,
           revoked_at: k.revoked_at || null,
+          allowed_ips: normalizeAllowedIps(k.allowed_ips || []),
         }));
     } catch (err) {
       // fail-closed：密钥文件损坏时不接受任何 key，管理操作显式报错，不静默重建文件。
@@ -375,7 +393,7 @@ class ApiKeyStore {
   /**
    * 生成 key。userId 省略/为空 → 归属「默认用户」（兼容旧调用）；指定 userId 必须是存在且未撤销的用户。
    */
-  create(rawLabel, userId) {
+  create(rawLabel, userId, allowedIps) {
     return this._withLock(() => {
       this._refresh(true);
       if (this.error) throw new Error(this.error);
@@ -401,6 +419,7 @@ class ApiKeyStore {
         last_used_at: null,
         use_count: 0,
         revoked_at: null,
+        allowed_ips: normalizeAllowedIps(allowedIps),
       };
       this.keys.push(record);
       this._writeFile();
@@ -423,8 +442,8 @@ class ApiKeyStore {
     });
   }
 
-  /** 校验明文 key；成功返回 {id,label,prefix,user_id,user_name} 并累计使用增量（flush 时多进程安全合并），失败返回 null。 */
-  authenticate(presented) {
+  /** 校验明文 key，并在配置白名单时校验调用 IP。 */
+  authenticate(presented, remoteIp) {
     if (typeof presented !== "string") return null;
     const raw = presented.trim();
     if (raw.length < 20 || raw.length > 200 || !raw.startsWith(KEY_PREFIX)) return null;
@@ -450,11 +469,30 @@ class ApiKeyStore {
     if (!cur.last || now > cur.last) cur.last = now;
     this.pendingUsage.set(matched.id, cur);
     this._scheduleUsagePersist();
-    return { id: matched.id, label: matched.label, prefix: matched.prefix, user_id: uid, user_name: owner ? owner.name : DEFAULT_USER_NAME };
+    const allowedIps = Array.isArray(matched.allowed_ips) ? matched.allowed_ips : [];
+    return {
+      id: matched.id, label: matched.label, prefix: matched.prefix, user_id: uid,
+      user_name: owner ? owner.name : DEFAULT_USER_NAME,
+      ip_allowed: !allowedIps.length || (typeof remoteIp === "string" && allowedIps.includes(remoteIp)),
+      allowed_ips: allowedIps.slice(),
+    };
+  }
+
+  setAllowedIps(id, allowedIps) {
+    return this._withLock(() => {
+      this._refresh(true);
+      if (this.error) throw new Error(this.error);
+      const record = this.keys.find((k) => k.id === id);
+      if (!record) return null;
+      record.allowed_ips = normalizeAllowedIps(allowedIps);
+      this._writeFile();
+      const uid = this._effectiveUserId(record);
+      return publicItem(record, this.pendingUsage.get(record.id), uid, this._userName(uid));
+    });
   }
 }
 
 module.exports = {
   ApiKeyStore, KEY_PREFIX, MAX_KEYS, MAX_USERS, sanitizeLabel, sanitizeUserName, sanitizeNote,
-  LOCK_TIMEOUT_MS, LOCK_STALE_MS, DEFAULT_USER_ID, DEFAULT_USER_NAME, DEFAULT_USER_NOTE,
+  LOCK_TIMEOUT_MS, LOCK_STALE_MS, DEFAULT_USER_ID, DEFAULT_USER_NAME, DEFAULT_USER_NOTE, MAX_ALLOWED_IPS,
 };

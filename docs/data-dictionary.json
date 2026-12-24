@@ -9025,9 +9025,302 @@
         "codes": "usAAPL,usNVDA"
       },
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "bigOrder",
+      "label": "L2 大单净额分时",
+      "domain": "L2 微观结构",
+      "description": "分钟级大单净额数据契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "description": "分钟时间"
+        },
+        {
+          "name": "net",
+          "type": "number",
+          "description": "大单净额",
+          "unit": "元"
+        },
+        {
+          "name": "buy",
+          "type": "number",
+          "description": "大单买入",
+          "unit": "元"
+        },
+        {
+          "name": "sell",
+          "type": "number",
+          "description": "大单卖出",
+          "unit": "元"
+        }
+      ],
+      "key": "code|time",
+      "key_description": "代码 + 分钟时间",
+      "defaultParams": {
+        "code": "sh600519"
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "bigOrderFlow",
+      "label": "L2 大单成交明细",
+      "domain": "L2 微观结构",
+      "description": "逐笔大单成交方向契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "description": "成交时间"
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "description": "成交价",
+          "unit": "元"
+        },
+        {
+          "name": "volume",
+          "type": "number",
+          "description": "成交量",
+          "unit": "股"
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "description": "成交额",
+          "unit": "元"
+        },
+        {
+          "name": "side",
+          "type": "string",
+          "description": "成交方向"
+        }
+      ],
+      "key": "code|time|price|volume",
+      "key_description": "代码 + 时间 + 价格 + 成交量",
+      "defaultParams": {
+        "code": "sh600519",
+        "limit": 200
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "bigOrderQueue",
+      "label": "L2 大单委托流",
+      "domain": "L2 微观结构",
+      "description": "大单挂单与撤单标记契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "description": "委托时间"
+        },
+        {
+          "name": "side",
+          "type": "string",
+          "description": "买卖方向"
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "description": "委托价",
+          "unit": "元"
+        },
+        {
+          "name": "volume",
+          "type": "number",
+          "description": "委托量",
+          "unit": "股"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean",
+          "description": "是否撤单"
+        }
+      ],
+      "key": "code|time|side|price",
+      "key_description": "代码 + 时间 + 方向 + 价格",
+      "defaultParams": {
+        "code": "sh600519",
+        "limit": 200
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "bigOrderHistory",
+      "label": "L2 历史大单净额",
+      "domain": "L2 微观结构",
+      "description": "逐日大单净额契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "net",
+          "type": "number",
+          "description": "大单净额",
+          "unit": "元"
+        },
+        {
+          "name": "buy",
+          "type": "number",
+          "description": "大单买入",
+          "unit": "元"
+        },
+        {
+          "name": "sell",
+          "type": "number",
+          "description": "大单卖出",
+          "unit": "元"
+        }
+      ],
+      "key": "code|date",
+      "key_description": "代码 + 交易日",
+      "defaultParams": {
+        "code": "sh600519",
+        "limit": 100
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "bigOrderSplit",
+      "label": "L2 主力资金四分解",
+      "domain": "L2 微观结构",
+      "description": "主动/被动买卖四分解契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "description": "分钟时间"
+        },
+        {
+          "name": "active_buy",
+          "type": "number",
+          "description": "主动买入",
+          "unit": "元"
+        },
+        {
+          "name": "passive_buy",
+          "type": "number",
+          "description": "被动买入",
+          "unit": "元"
+        },
+        {
+          "name": "active_sell",
+          "type": "number",
+          "description": "主动卖出",
+          "unit": "元"
+        },
+        {
+          "name": "passive_sell",
+          "type": "number",
+          "description": "被动卖出",
+          "unit": "元"
+        }
+      ],
+      "key": "code|time",
+      "key_description": "代码 + 分钟时间",
+      "defaultParams": {
+        "code": "sh600519"
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "bigOrderRank",
+      "label": "L2 全市场主力净额榜",
+      "domain": "L2 微观结构",
+      "description": "全市场主力净额排行契约。当前仅提供 synthetic 样例。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "交易日"
+        },
+        {
+          "name": "rank",
+          "type": "number",
+          "description": "排名"
+        },
+        {
+          "name": "code",
+          "type": "string",
+          "description": "股票代码"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "股票名称"
+        },
+        {
+          "name": "net",
+          "type": "number",
+          "description": "主力净额",
+          "unit": "元"
+        },
+        {
+          "name": "buy",
+          "type": "number",
+          "description": "主力买入",
+          "unit": "元"
+        },
+        {
+          "name": "sell",
+          "type": "number",
+          "description": "主力卖出",
+          "unit": "元"
+        }
+      ],
+      "key": "date|rank",
+      "key_description": "交易日 + 排名",
+      "defaultParams": {
+        "limit": 100
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
     }
   ],
   "providers": [
+    {
+      "id": "imf",
+      "name": "International Monetary Fund IMF DataMapper",
+      "kind": "external",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/imf/LICENSE.md",
+      "capabilities": [
+        "macro"
+      ],
+      "blockers": [],
+      "terms_url": null
+    },
     {
       "id": "synthetic",
       "name": "合成样例",
@@ -9145,6 +9438,12 @@
         "futuresKline",
         "futuresSpot",
         "fxSpot",
+        "bigOrder",
+        "bigOrderFlow",
+        "bigOrderQueue",
+        "bigOrderHistory",
+        "bigOrderSplit",
+        "bigOrderRank",
         "usSpot"
       ],
       "blockers": [],
@@ -9966,6 +10265,7 @@
     },
     "macro": {
       "enabled_providers": [
+        "imf",
         "synthetic",
         "akshare",
         "worldbank",
@@ -10688,6 +10988,42 @@
       "enabled_providers": [
         "synthetic",
         "sina_us"
+      ],
+      "disabled_providers": []
+    },
+    "bigOrder": {
+      "enabled_providers": [
+        "synthetic"
+      ],
+      "disabled_providers": []
+    },
+    "bigOrderFlow": {
+      "enabled_providers": [
+        "synthetic"
+      ],
+      "disabled_providers": []
+    },
+    "bigOrderQueue": {
+      "enabled_providers": [
+        "synthetic"
+      ],
+      "disabled_providers": []
+    },
+    "bigOrderHistory": {
+      "enabled_providers": [
+        "synthetic"
+      ],
+      "disabled_providers": []
+    },
+    "bigOrderSplit": {
+      "enabled_providers": [
+        "synthetic"
+      ],
+      "disabled_providers": []
+    },
+    "bigOrderRank": {
+      "enabled_providers": [
+        "synthetic"
       ],
       "disabled_providers": []
     }

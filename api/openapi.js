@@ -1,5 +1,7 @@
 "use strict";
 
+const { batchSchema, profileFields } = require("../src/query_batch");
+
 /**
  * OpenAPI 3.1 规范生成器（零依赖）。
  * 从 src/catalog.js 与数据访问契约生成，供 /api/v1/openapi.json 与 docs/api/openapi.json 使用。
@@ -119,6 +121,7 @@ function buildOpenApiSpec() {
         "已配置 synthetic（data_status=sample）、AKShare（data_status=open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，provider 样例取数端点仍返回合成样例。AKShare 数据仅限学术研究、不可商用，不得公开或再分发；World Bank 数据须署名；BIS 数据须注明 BIS 来源；ECB 数据须署名 `European Central Bank (ECB), EXR`；Eurostat 数据须注明 Eurostat 来源。",
         "仅为学术研究数据整理，不构成投资建议。",
         "写归档操作不在本 API 内，请使用受控的运维 CLI 或后台管理端。",
+        "除 health 与 openapi.json 外，REST 和 POST /mcp 按客户端 socket IP 使用滑动窗口限流，默认每 IP 每分钟 600 次。成功响应包含 X-RateLimit-Limit、X-RateLimit-Remaining、X-RateLimit-Reset，超限返回 429 RATE_LIMITED 与 Retry-After。",
       ].join(" "),
     },
     servers: [{ url: "http://127.0.0.1:8787", description: "默认本地回环服务（仅监听回环地址）" }],
@@ -304,6 +307,24 @@ function buildOpenApiSpec() {
           },
         },
       },
+      "/api/v1/batch": {
+        post: {
+          operationId: "queryBatch",
+          summary: "只读批量查询归档与实时数据，按输入顺序逐项返回",
+          requestBody: { required: true, content: { "application/json": { schema: batchSchema } } },
+          responses: {
+            200: { description: "批次已处理，逐项检查 ok", content: { "application/json": { schema: {
+              type: "object", required: ["ok", "total", "failed", "results"],
+              properties: { ok: { type: "boolean" }, total: { type: "integer" }, failed: { type: "integer" },
+                results: { type: "array", items: { type: "object", required: ["ok"], properties: { ok: { type: "boolean" } } } } },
+            } } } },
+            400: { $ref: "#/components/responses/BadRequest" },
+            401: { $ref: "#/components/responses/Unauthorized" },
+            413: { description: "请求体超过 1 MiB" },
+            415: { description: "需要 application/json" },
+          },
+        },
+      },
       "/api/v1/realtime/{capability}": {
         get: {
           operationId: "fetchRealtimeData",
@@ -312,6 +333,7 @@ function buildOpenApiSpec() {
           description: "仅对 config/realtime_policy.json 中列出的实时能力开放。只使用 open-licensed provider，按 config/source_policy.json 的 order 自动切换，不使用 synthetic 样例，不写归档。并发策略：按能力配置的短 TTL 内存缓存 + 同参数在途合并（singleflight）+ 上游并发信号量/有界排队（满或超时返回 503 REALTIME_BUSY）+ 失败时在 stale_ms 窗口内返回最近一次成功快照（meta.cache=\"stale\"、meta.stale=true、meta.upstream_error）。响应 meta 含 fetched_at/expires_at/ttl_ms/stale_ms/cached/cache/coalesced/fallback_used/attempts 等。",
           parameters: [
             { name: "capability", in: "path", required: true, schema: { type: "string", enum: realtimeIds } },
+            { name: "fields", in: "query", explode: false, schema: profileFields },
             { $ref: "#/components/parameters/CodeQuery" },
             { $ref: "#/components/parameters/ProviderLimitQuery" },
             { $ref: "#/components/parameters/CategoryQuery" },
@@ -457,7 +479,7 @@ function buildOpenApiSpec() {
           content: jsonContent("#/components/schemas/Error"),
         },
         MethodNotAllowed: {
-          description: "方法不允许（本 API 只读，仅支持 GET）",
+          description: "方法不允许，请参阅 Allow 响应头",
           content: jsonContent("#/components/schemas/Error"),
         },
         InternalError: {

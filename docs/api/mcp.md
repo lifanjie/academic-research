@@ -64,6 +64,21 @@ npm run mcp
 | `limit` | integer | `100` | 1–500 |
 | `offset` | integer | `0` | 偏移量 |
 
+#### `query_batch`
+
+批量查询归档与实时数据。`queries` 必须包含 1–20 项，每项使用 `mode`（`archive` 或 `realtime`）、`capability` 和可选的 `params`。`companyProfile` 实时项可附 `fields`，读取 `code`、`founded_date`、`listed_date` 这组固定字段。重复项只执行一次，结果仍按输入顺序返回，单项错误不会取消其他项。
+
+```json
+{
+  "queries": [
+    { "mode": "archive", "capability": "quote", "params": { "limit": 5 } },
+    { "mode": "realtime", "capability": "companyProfile", "params": { "code": "sh600519" }, "fields": ["code", "listed_date"] }
+  ]
+}
+```
+
+返回 `{ "ok": true, "total": 2, "failed": 0, "results": [...] }`，最多并行处理 4 个不同查询。
+
 #### `fetch_provider_data`
 
 直接调用当前合规 provider（当前仅 `synthetic`，不访问网络）。参数：
@@ -86,6 +101,7 @@ npm run mcp
 |---|---|---|
 | `capability` | string（必填） | 实时能力 id（枚举来自 `config/realtime_policy.json`） |
 | `params` | object（可选） | 能力参数对象（字符串/数字/布尔标量），如 `{"code":"sh600519","limit":50}`、`{"period":"5"}`；省略时使用实时策略默认参数 |
+| `fields` | string[]（可选） | 仅 `companyProfile`，可选固定字段 `code`、`founded_date`、`listed_date`；命中持久化缓存时只返回这些字段 |
 
 并发策略与 HTTP `GET /api/v1/realtime/{capability}` 完全一致（同一 `RealtimeGateway`）：短 TTL 内存缓存、同 `(capability, params)` 在途合并（`meta.cache="coalesced"`）、上游并发信号量/有界队列（满/超时返回 `REALTIME_BUSY`）、上游失败时在 `stale_ms` 内返回最近一次成功快照（`meta.cache="stale"`、`meta.stale=true`、`meta.upstream_error`）。成功响应 `structuredContent` 含 `ok=true, mode="realtime", capability, params, source, provider, data, meta`；错误转为 `isError=true` 的 tool error（`structuredContent.error.code` 如 `REALTIME_NOT_SUPPORTED`、`REALTIME_UPSTREAM_FAILED`、`REALTIME_BUSY`、`INVALID_PARAM`）。该工具注解 `openWorldHint=true`（会访问开放许可上游），其余工具仍为 `openWorldHint=false`。HTTP 导出下载不通过 MCP 提供（大文本请用 `GET /api/v1/archive/export`）。
 

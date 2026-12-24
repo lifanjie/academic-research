@@ -81,7 +81,7 @@ test("unified keys: key generated in 8766 works on 8787 REST/export/realtime/MCP
     // --- same key works on both 8787 instances (independent ApiKeyStore instances) + every access form ---
     r = await req(a1, "GET", "/api/v1/catalog", { headers: { "X-API-Key": key } });
     assert.equal(r.status, 200);
-    assert.equal(r.data.capabilities.length, 110);
+    assert.equal(r.data.capabilities.length, 116);
 
     r = await req(a2, "GET", "/api/v1/archive/quote?latest=true&limit=500", { headers: { Authorization: `Bearer ${key}` } });
     assert.equal(r.status, 200);
@@ -104,7 +104,7 @@ test("unified keys: key generated in 8766 works on 8787 REST/export/realtime/MCP
     // MCP Streamable HTTP on both instances uses the same key (Bearer or X-API-Key)
     r = await req(a1, "POST", "/mcp", { body: { jsonrpc: "2.0", id: 1, method: "tools/list" }, headers: { Authorization: `Bearer ${key}` } });
     assert.equal(r.status, 200);
-    assert.equal(r.data.result.tools.length, 7);
+    assert.equal(r.data.result.tools.length, 8);
     assert.ok(r.data.result.tools.some((t) => t.name === "fetch_realtime_data"));
     r = await req(a2, "POST", "/mcp", { body: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "query_archive", arguments: { capability: "quote" } } }, headers: { "X-API-Key": key } });
     assert.equal(r.status, 200);

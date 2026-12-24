@@ -16,12 +16,12 @@ const { Aggregator } = require("../index.js");
 test("source registry lists registered external sources with their compliance status", () => {
   const result = inspectSources();
   assert.equal(result.ok, true);
-  assert.equal(result.summary.total, 41);
-  assert.equal(result.summary.enabled, 33);
+  assert.equal(result.summary.total, 42);
+  assert.equal(result.summary.enabled, 34);
   assert.equal(result.summary.pending_authorization, 0);
   assert.equal(result.summary.blocked, 0);
   assert.equal(result.summary.excluded, 8);
-  assert.equal(result.summary.requested_external, 40);
+  assert.equal(result.summary.requested_external, 41);
   const ids = result.sources.map((s) => s.id);
   for (const id of [
     "eastmoney", "sina_finance", "tencent_finance", "baostock", "statcan", "akshare_announcement_cninfo", "akshare_topshareholders_sina", "akshare_lhb_sina", "tushare",
@@ -33,7 +33,7 @@ test("source registry lists registered external sources with their compliance st
   const synthetic = result.sources.find((s) => s.id === "synthetic");
   assert.equal(synthetic.status, "enabled");
   assert.equal(synthetic.kind, "synthetic");
-  for (const source of result.sources.filter((s) => s.kind === "external" && s.id !== "tushare" && s.id !== "baostock" && s.id !== "easyquotation" && s.id !== "akshare" && s.id !== "akshare_sina" && s.id !== "akshare_em" && s.id !== "akshare_csindex" && s.id !== "akshare_news_ths" && s.id !== "akshare_dividend_cninfo" && s.id !== "akshare_shareholder_cninfo" && s.id !== "akshare_sector_sina" && s.id !== "worldbank" && s.id !== "bis" && s.id !== "ecb" && s.id !== "eurostat" && s.id !== "oecd" && s.id !== "boe" && s.id !== "treasury" && s.id !== "boc" && s.id !== "rba" && s.id !== "snb" && s.id !== "boj" && s.id !== "fed" && s.id !== "norges" && s.id !== "statcan" && s.id !== "akshare_announcement_cninfo" && s.id !== "akshare_topshareholders_sina" && s.id !== "akshare_lhb_sina" && s.id !== "sina_fx" && s.id !== "eastmoney_minute" && s.id !== "sina_us" && s.id !== "eastmoney_fundflow" && s.id !== "tencent_fundflow")) {
+  for (const source of result.sources.filter((s) => s.kind === "external" && s.id !== "tushare" && s.id !== "baostock" && s.id !== "easyquotation" && s.id !== "akshare" && s.id !== "akshare_sina" && s.id !== "akshare_em" && s.id !== "akshare_csindex" && s.id !== "akshare_news_ths" && s.id !== "akshare_dividend_cninfo" && s.id !== "akshare_shareholder_cninfo" && s.id !== "akshare_sector_sina" && s.id !== "worldbank" && s.id !== "bis" && s.id !== "ecb" && s.id !== "eurostat" && s.id !== "oecd" && s.id !== "boe" && s.id !== "treasury" && s.id !== "boc" && s.id !== "rba" && s.id !== "snb" && s.id !== "boj" && s.id !== "fed" && s.id !== "norges" && s.id !== "statcan" && s.id !== "imf" && s.id !== "akshare_announcement_cninfo" && s.id !== "akshare_topshareholders_sina" && s.id !== "akshare_lhb_sina" && s.id !== "sina_fx" && s.id !== "eastmoney_minute" && s.id !== "sina_us" && s.id !== "eastmoney_fundflow" && s.id !== "tencent_fundflow")) {
     assert.notEqual(source.status, "enabled");
     assert.equal(source.authorization, null);
     assert.equal(source.authorization_ref, null);
@@ -302,8 +302,8 @@ test("ops sources command exposes source registry as JSON", () => {
   assert.equal(r.status, 0, r.stderr);
   const parsed = JSON.parse(r.stdout);
   assert.equal(parsed.ok, true);
-  assert.equal(parsed.summary.requested_external, 40);
-  assert.equal(parsed.summary.enabled, 33);
+  assert.equal(parsed.summary.requested_external, 41);
+  assert.equal(parsed.summary.enabled, 34);
   assert.equal(parsed.summary.pending_authorization, 0);
   assert.equal(parsed.summary.excluded, 8);
   assert.equal(parsed.sources.find((s) => s.id === "tushare").status, "excluded");

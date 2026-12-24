@@ -27,6 +27,22 @@ function sha256(text) {
   return crypto.createHash("sha256").update(text).digest("hex");
 }
 
+async function archiveFingerprints(opts) {
+  const o = opts || {};
+  const f = o.fetchImpl || fetch;
+  const base = normalizeBase(o.base);
+  const headers = { accept: "application/json" };
+  if (o.apiKey) headers["x-api-key"] = String(o.apiKey);
+  const r = await withTimeout(f(base + "/api/v1/catalog", { headers }), o.timeoutMs, "catalog");
+  if (!r.ok) throw new Error(`catalog 请求失败：HTTP ${r.status}`);
+  const j = await r.json();
+  const caps = Array.isArray(j && j.capabilities) ? j.capabilities : [];
+  return Object.fromEntries(caps.filter((c) => c && c.id).map((c) => [String(c.id), {
+    total_records: Number(c.archive && c.archive.total_records) || 0,
+    last_archived_at: c.archive && c.archive.last_archived_at ? String(c.archive.last_archived_at) : null,
+  }]));
+}
+
 function normalizeBase(base) {
   return String(base || "http://127.0.0.1:8787").replace(/\/+$/, "");
 }
@@ -69,13 +85,37 @@ async function pullMirror(opts) {
   const f = o.fetchImpl || fetch;
   const latest = o.latest !== false;
   const timeoutMs = Number.isInteger(o.timeoutMs) && o.timeoutMs > 0 ? o.timeoutMs : 180000;
+  const incremental = o.incremental === true;
   let caps = Array.isArray(o.capabilities) ? o.capabilities.map((c) => String(c).trim()).filter(Boolean) : [];
   if (o.all && caps.length === 0) caps = await listArchivedCapabilities({ base, apiKey: o.apiKey, fetchImpl: f, timeoutMs });
   caps = Array.from(new Set(caps));
   if (caps.length === 0) throw new Error("未指定 capabilities（或用 all:true 拉取全部有归档记录的能力）");
 
+  let previous = null;
+  let fingerprints = null;
+  if (incremental) {
+    try { previous = JSON.parse(fs.readFileSync(path.join(outDir, MIRROR_MANIFEST), "utf8")); } catch (err) { previous = null; }
+    fingerprints = await archiveFingerprints({ base, apiKey: o.apiKey, fetchImpl: f, timeoutMs });
+  }
+
   const fetched = [];
+  const reused = [];
   for (const cap of caps) {
+    const old = previous && previous.base === base && previous.latest === latest &&
+      previous.source_fingerprints && previous.source_fingerprints[cap];
+    const current = fingerprints && fingerprints[cap];
+    const oldFile = previous && Array.isArray(previous.files) ? previous.files.find((x) => x.capability === cap) : null;
+    if (incremental && old && current && JSON.stringify(old) === JSON.stringify(current) && oldFile && oldFile.file) {
+      const target = path.join(outDir, oldFile.file);
+      try {
+        const text = fs.readFileSync(target, "utf8");
+        const rows = text.split("\n").filter(Boolean).length;
+        if (Buffer.byteLength(text, "utf8") === oldFile.bytes && rows === oldFile.rows && sha256(text) === oldFile.sha256) {
+          reused.push({ ...oldFile, latest });
+          continue;
+        }
+      } catch (err) { /* damaged or missing local file: fetch it again */ }
+    }
     const url = `${base}/api/v1/archive/export?format=jsonl&capability=${encodeURIComponent(cap)}&latest=${latest ? "true" : "false"}`;
     const headers = { accept: "application/x-ndjson" };
     if (o.apiKey) headers["x-api-key"] = String(o.apiKey);
@@ -110,18 +150,23 @@ async function pullMirror(opts) {
 
   fs.mkdirSync(outDir, { recursive: true });
   const files = [];
+  const byCapability = new Map(reused.map((x) => [x.capability, x]));
   for (const item of fetched) {
     const target = path.join(outDir, item.file);
     const tmp = path.join(outDir, `.${item.file}.${process.pid}.tmp`);
     fs.writeFileSync(tmp, item.text, "utf8");
     fs.renameSync(tmp, target);
-    files.push({ capability: item.capability, file: item.file, rows: item.rows, bytes: item.bytes, sha256: item.sha256, latest });
+    byCapability.set(item.capability, { capability: item.capability, file: item.file, rows: item.rows, bytes: item.bytes, sha256: item.sha256, latest });
   }
+  for (const cap of caps) if (byCapability.has(cap)) files.push(byCapability.get(cap));
   const manifest = {
     version: MIRROR_VERSION,
     generated_at: new Date().toISOString(),
     base,
     latest,
+    incremental,
+    source_fingerprints: Object.fromEntries(caps.map((cap) => [cap, fingerprints && fingerprints[cap] ? fingerprints[cap] :
+      (previous && previous.source_fingerprints && previous.source_fingerprints[cap]) || null])),
     capabilities: files.map((x) => x.capability),
     files,
     total_rows: files.reduce((a, x) => a + x.rows, 0),

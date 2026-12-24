@@ -140,3 +140,27 @@ test("history mirror: --all picks only archived capabilities; failures/truncatio
     for (const d of [dir1, dir2, dir3]) fs.rmSync(d, { recursive: true, force: true });
   }
 });
+
+test("history mirror: incremental pull reuses verified unchanged files and refetches tampering", async () => {
+  const server = await startServer();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "academic-mirror-incremental-"));
+  let exports = 0;
+  const fetchImpl = async (url, init) => {
+    if (String(url).includes("/api/v1/archive/export")) exports += 1;
+    return fetch(url, init);
+  };
+  try {
+    await HM.pullMirror({ base, apiKey: KEY, outDir: dir, capabilities: ["quote", "kline"], incremental: true, fetchImpl });
+    assert.equal(exports, 2);
+    await HM.pullMirror({ base, apiKey: KEY, outDir: dir, capabilities: ["quote", "kline"], incremental: true, fetchImpl });
+    assert.equal(exports, 2, "unchanged capability files should be reused");
+    fs.appendFileSync(path.join(dir, "quote.jsonl"), "{\"tampered\":true}\n");
+    await HM.pullMirror({ base, apiKey: KEY, outDir: dir, capabilities: ["quote", "kline"], incremental: true, fetchImpl });
+    assert.equal(exports, 3, "tampered file should be downloaded again");
+    assert.equal(HM.verifyMirror(dir).ok, true);
+  } finally {
+    await new Promise((r) => server.close(r));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

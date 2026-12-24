@@ -1,0 +1,9 @@
+.git
+.cache
+.workbuddy
+node_modules
+logs/*.jsonl
+logs/*.json
+reports
+test
+*.tmp
