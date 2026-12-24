@@ -121,3 +121,15 @@ catalog 能力数仍为 **116**；AKShare 声明能力 **106 → 110**；剩余 
 4. `bigOrderRank` 的 `date` 为抓取时刻北京时间日期（源不返回交易日），非交易日/盘前运行时可能标成当天而非最近交易日；`net/buy/sell` 受源端亿/万 2 位小数字符串精度限制。
 5. 本机 8787 数据 API 进程（PID 6292，`--require-key --port 8787`）仍运行旧代码，新加的 realtime 能力需重启该进程后才会通过 HTTP 暴露（未在本轮重启，避免中断正在使用的密钥门禁服务）。
 6. 尚未接入 DSH 展示层（本轮只完成 academic-research 数据源/能力/归档/文档/测试）。
+
+### 第 8 轮实网复验成功（2026-12-24 13:41:30）
+
+- 12:57:33 触发限流后，按源端提示等待约 44 分钟（桥接冷却 12:51:08 已过，仍刻意等到 13:41:30）后单次执行 `fetch bigOrderHistory --params '{"code":"sh600519","limit":5}' --json` → `ok=true` / source=akshare / 5 行 / 1.51s：
+  - 2026-12-23 net=265207472
+  - 2026-12-22 net=208204736
+  - 2026-12-21 net=130758384
+  - 2026-12-18 net=-148344848
+  - 2026-12-17 net=-167061728
+  - `buy`/`sell` 均为 null（降级字段，符合设计）
+- 归档：`aggregate bigOrderHistory --source akshare --params '{"code":"sh600519","limit":5}'` → ok=true / records=5 / conflicts=0 / file `bigOrderHistory/2026-12-24.jsonl` / batch `batch-20261224T054146663Z-6152a53b`。
+- 此前“实网待复验/无归档记录”的表述以本节为准（已解决）；东财接口在等待足够长时间后恢复，验证了“不短间隔重试、不绕过限流”的策略有效。
