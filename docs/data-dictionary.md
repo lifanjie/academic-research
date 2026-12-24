@@ -247,6 +247,7 @@
 |---|---|---|---|
 | `time` | string | - | 发布时间（ISO 8601，+08:00） |
 | `title` | string | - | 资讯标题 |
+| `summary` | string | - | 资讯摘要（来源只提供摘要时，供下游作为正文摘要展示） |
 | `source` | string | - | 资讯来源标识 |
 | `url` | string | - | 原文链接 |
 

@@ -300,6 +300,7 @@ const CAPABILITY_CATALOG = [
     fields: [
       field("time", "string", "发布时间（ISO 8601，+08:00）"),
       field("title", "string", "资讯标题"),
+      field("summary", "string", "资讯摘要（来源只提供摘要时，供下游作为正文摘要展示）"),
       field("source", "string", "资讯来源标识"),
       field("url", "string", "原文链接"),
     ],

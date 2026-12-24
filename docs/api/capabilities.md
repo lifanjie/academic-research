@@ -18,7 +18,7 @@
 | `fundFlowMinute` | 分钟资金流 | 资金面 | 6 | `code|time` | `{"code":"sh600519","limit":500}` |
 | `fundFlowBatch` | 资金流批量快照 | 资金面 | 6 | `code` | `{"codes":"sh600519,sz000001"}` |
 | `lhb` | 龙虎榜 | 资金面 | 20 | `date|code` | `{}` |
-| `news` | 资讯 | 资讯 | 4 | `time|title` | `{"limit":5}` |
+| `news` | 资讯 | 资讯 | 5 | `time|title` | `{"limit":5}` |
 | `macro` | 宏观指标 | 宏观 | 4 | `indicator|period` | `{}` |
 | `tradeCalendar` | 交易日历 | 市场日历 | 6 | `date` | `{}` |
 | `technical` | 技术指标 | 技术面 | 58 | `code|date` | `{"code":"sh600519","count":5}` |
@@ -523,6 +523,7 @@ A 股个股实时资金流批量快照（东方财富 push2 ulist.np 的 f62/f18
 |---|---|---|---|
 | `time` | string | - | 发布时间（ISO 8601，+08:00） |
 | `title` | string | - | 资讯标题 |
+| `summary` | string | - | 资讯摘要（来源只提供摘要时，供下游作为正文摘要展示） |
 | `source` | string | - | 资讯来源标识 |
 | `url` | string | - | 原文链接 |
 

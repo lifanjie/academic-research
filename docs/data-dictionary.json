@@ -905,6 +905,11 @@
           "description": "资讯标题"
         },
         {
+          "name": "summary",
+          "type": "string",
+          "description": "资讯摘要（来源只提供摘要时，供下游作为正文摘要展示）"
+        },
+        {
           "name": "source",
           "type": "string",
           "description": "资讯来源标识"

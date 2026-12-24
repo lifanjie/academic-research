@@ -163,12 +163,12 @@ class SyntheticProvider extends DataProvider {
     if (capability === "news") {
       const limit = clampInt(p.limit, 1, 50, 5);
       const rows = [
-        { time: "2026-12-15T21:00:00+08:00", title: "示例资讯一（合成样例）", source: "sample", url: "https://example.invalid/news1" },
-        { time: "2026-12-15T20:30:00+08:00", title: "示例资讯二（合成样例）", source: "sample", url: "https://example.invalid/news2" },
+        { time: "2026-12-15T21:00:00+08:00", title: "示例资讯一（合成样例）", summary: "合成摘要一", source: "sample", url: "https://example.invalid/news1" },
+        { time: "2026-12-15T20:30:00+08:00", title: "示例资讯二（合成样例）", summary: "合成摘要二", source: "sample", url: "https://example.invalid/news2" },
       ].slice(0, limit);
       return {
         source: this.name,
-        data: { count: rows.length, fields: ["time", "title", "source", "url"], units: { time: "ISO8601 +08:00" }, rows },
+        data: { count: rows.length, fields: ["time", "title", "summary", "source", "url"], units: { time: "ISO8601 +08:00" }, rows },
         meta: { data_status: "sample", disclaimer: DISCLAIMER },
       };
     }
