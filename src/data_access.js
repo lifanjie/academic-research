@@ -150,6 +150,26 @@ function dedupeLatest(rows) {
  */
 const ARCHIVE_VIEW_CACHE_MAX = 16;
 const archiveViewCache = new Map();
+// 进程内只读缓存观测计数（供 /api/v1/metrics；不改变查询语义）。
+const archiveMetrics = {
+  view_builds: 0, view_reuses: 0,
+  capability_loads: 0, capability_load_ms: 0,
+  query_cache_hits: 0, query_cache_misses: 0,
+};
+
+function getArchiveMetrics() {
+  return {
+    ...archiveMetrics,
+    views_cached: archiveViewCache.size,
+    view_cache_max: ARCHIVE_VIEW_CACHE_MAX,
+  };
+}
+
+function resetArchiveMetrics() {
+  archiveMetrics.view_builds = 0; archiveMetrics.view_reuses = 0;
+  archiveMetrics.capability_loads = 0; archiveMetrics.capability_load_ms = 0;
+  archiveMetrics.query_cache_hits = 0; archiveMetrics.query_cache_misses = 0;
+}
 
 function manifestFingerprint(dir) {
   const manifestPath = path.join(dir, "manifest.json");
@@ -165,7 +185,11 @@ function getArchiveView(dataDir) {
   const dir = path.resolve(dataDir);
   const fp = manifestFingerprint(dir);
   const cached = archiveViewCache.get(dir);
-  if (cached && cached.stamp === fp.stamp) return cached;
+  if (cached && cached.stamp === fp.stamp) {
+    archiveMetrics.view_reuses += 1;
+    return cached;
+  }
+  archiveMetrics.view_builds += 1;
   let view;
   if (fp.exists) {
     const archive = new LocalArchive(dir, { readOnly: true });
@@ -188,7 +212,10 @@ function getArchiveView(dataDir) {
 function readCachedCapability(view, capability) {
   if (!view.archive) return [];
   if (view.caps.has(capability)) return view.caps.get(capability);
+  const started = process.hrtime.bigint();
   const rows = view.archive.read(capability);
+  archiveMetrics.capability_loads += 1;
+  archiveMetrics.capability_load_ms += Number(process.hrtime.bigint() - started) / 1e6;
   view.caps.set(capability, rows);
   return rows;
 }
@@ -198,13 +225,8 @@ function clearArchiveCache() {
   archiveViewCache.clear();
 }
 
-/**
- * 查询本地归档（只读）。
- * @param {string} dataDir
- * @param {{capability?: string, source?: string, data_status?: string, authorization?: string,
- *          q?: string, latest?: boolean, order?: string, limit?: number, offset?: number}} [query]
- */
-function queryArchive(dataDir, query) {
+/** 校验并规范化归档查询参数（queryArchive / queryArchiveAsync 共用，保持报错与默认值一致）。 */
+function parseArchiveQuery(query) {
   const q = query || {};
   const capability = q.capability ? String(q.capability).trim() : "";
   if (capability && !CAPABILITY_IDS.includes(capability)) {
@@ -224,7 +246,18 @@ function queryArchive(dataDir, query) {
   }
   const limit = toInteger(q.limit, 100, 1, 500, "limit");
   const offset = toInteger(q.offset, 0, 0, 1000000000, "offset");
+  return { capability, source, dataStatus, authorization, keyword, latest, order, limit, offset };
+}
 
+/**
+ * 查询本地归档（只读；JSONL + 进程内只读视图缓存；同步，不依赖 DuckDB）。
+ * @param {string} dataDir
+ * @param {{capability?: string, source?: string, data_status?: string, authorization?: string,
+ *          q?: string, latest?: boolean, order?: string, limit?: number, offset?: number}} [query]
+ */
+function queryArchive(dataDir, query) {
+  const parsed = parseArchiveQuery(query);
+  const { capability, source, dataStatus, authorization, keyword, latest, order, limit, offset } = parsed;
   const view = getArchiveView(dataDir);
   const stats = {
     dir: path.resolve(dataDir),
@@ -237,9 +270,11 @@ function queryArchive(dataDir, query) {
   const queries = view.queries ||= new Map();
   let result = queries.get(key);
   if (result) {
+    archiveMetrics.query_cache_hits += 1;
     queries.delete(key);
     queries.set(key, result);
   } else {
+    archiveMetrics.query_cache_misses += 1;
     const manifestCaps = Object.keys(stats.capabilities || {});
     const capsToRead = capability ? [capability] : Array.from(new Set([...CAPABILITY_IDS, ...manifestCaps]));
     const all = [];
@@ -319,6 +354,36 @@ function queryArchive(dataDir, query) {
   };
 }
 
+/**
+ * 归档查询的异步入口：当 DuckDB 派生读模型可用且与当前 manifest 指纹一致时由读模型提供结果
+ * （响应 meta.read_model 标记 engine=duckdb），否则自动回退 queryArchive（JSONL 视图）。
+ * 校验规则、返回结构（除 meta.read_model 这一附加字段）与 queryArchive 一致；读模型异常绝不外抛。
+ */
+async function queryArchiveAsync(dataDir, query) {
+  const parsed = parseArchiveQuery(query);
+  try {
+    // 延迟加载：避免每次启动/测试都加载原生模块。
+    const readModel = require("./read_model");
+    if (!readModel.readModelEnabled()) return queryArchive(dataDir, query);
+    const modelDir = process.env.ACADEMIC_READ_MODEL_DIR || undefined;
+    const meta = readArchiveMeta(dataDir);
+    const result = await readModel.queryReadModel(dataDir, parsed, {
+      // 与 queryArchive 的 archive 字段保持完全一致（dir/exists/updated_at/capabilities）。
+      meta: { dir: meta.dir, exists: meta.exists, updated_at: meta.updated_at || null, capabilities: meta.capabilities || {} },
+      apiVersion: API_VERSION, disclaimer: DISCLAIMER, modelDir,
+    });
+    if (result) return result;
+  } catch (err) {
+    try { require("./read_model").recordReadModelError(err); } catch (e) { /* ignore */ }
+  }
+  return queryArchive(dataDir, query);
+}
+
+/** 读模型观测指标（供 /api/v1/metrics；任何加载失败都静默返回 null）。 */
+function getReadModelMetrics() {
+  try { return require("./read_model").getReadModelMetrics(); } catch (err) { return null; }
+}
+
 const EXPORT_COLUMNS = [
   "archived_at", "capability", "key", "source", "authorization", "authorization_ref",
   "data_status", "schema_version", "batch_id", "params", "value",
@@ -338,13 +403,33 @@ function csvEscape(value) {
  * @param {object} query 与 queryArchive 相同（limit/offset 被忽略，由本函数分页）
  * @param {{format?: "jsonl"|"csv", maxRows?: number}} [options]
  */
-function exportArchive(dataDir, query, options) {
+function exportOptions(options) {
   const opts = options || {};
   const format = opts.format === undefined ? "jsonl" : opts.format;
   if (format !== "jsonl" && format !== "csv") {
     throw new DataAccessError("INVALID_PARAM", "format 只支持 jsonl / csv", 400);
   }
   const maxRows = Number.isInteger(opts.maxRows) && opts.maxRows > 0 ? opts.maxRows : 200000;
+  return { format, maxRows };
+}
+
+function buildExportResult(format, rows, total, truncated) {
+  let body;
+  let contentType;
+  if (format === "csv") {
+    contentType = "text/csv; charset=utf-8";
+    const lines = [EXPORT_COLUMNS.join(",")];
+    for (const r of rows) lines.push(EXPORT_COLUMNS.map((c) => csvEscape(r[c])).join(","));
+    body = lines.join("\n") + "\n";
+  } else {
+    contentType = "application/x-ndjson; charset=utf-8";
+    body = rows.map((r) => JSON.stringify(r)).join("\n") + (rows.length ? "\n" : "");
+  }
+  return { format, count: rows.length, total, truncated, body, contentType };
+}
+
+function exportArchive(dataDir, query, options) {
+  const { format, maxRows } = exportOptions(options);
   const baseQuery = Object.assign({}, query || {});
   const rows = [];
   let total = 0;
@@ -362,18 +447,30 @@ function exportArchive(dataDir, query, options) {
     if (offset >= page.total) break;
     if (rows.length >= maxRows) { truncated = true; break; }
   }
-  let body;
-  let contentType;
-  if (format === "csv") {
-    contentType = "text/csv; charset=utf-8";
-    const lines = [EXPORT_COLUMNS.join(",")];
-    for (const r of rows) lines.push(EXPORT_COLUMNS.map((c) => csvEscape(r[c])).join(","));
-    body = lines.join("\n") + "\n";
-  } else {
-    contentType = "application/x-ndjson; charset=utf-8";
-    body = rows.map((r) => JSON.stringify(r)).join("\n") + (rows.length ? "\n" : "");
+  return buildExportResult(format, rows, total, truncated);
+}
+
+/** exportArchive 的异步版本：分页走 queryArchiveAsync（DuckDB 读模型可用时），输出格式与上限语义一致。 */
+async function exportArchiveAsync(dataDir, query, options) {
+  const { format, maxRows } = exportOptions(options);
+  const baseQuery = Object.assign({}, query || {});
+  const rows = [];
+  let total = 0;
+  let offset = 0;
+  let truncated = false;
+  for (;;) {
+    const page = await queryArchiveAsync(dataDir, Object.assign({}, baseQuery, { limit: 500, offset }));
+    if (offset === 0) total = page.total;
+    if (!page.items.length) break;
+    for (const item of page.items) {
+      if (rows.length >= maxRows) { truncated = true; break; }
+      rows.push(item);
+    }
+    offset += page.items.length;
+    if (offset >= page.total) break;
+    if (rows.length >= maxRows) { truncated = true; break; }
   }
-  return { format, count: rows.length, total, truncated, body, contentType };
+  return buildExportResult(format, rows, total, truncated);
 }
 
 // 保留原 domain，按查询主题合并历史目录中的同义分类。
@@ -674,8 +771,13 @@ module.exports = {
   DataAccessError,
   readArchiveMeta,
   queryArchive,
+  queryArchiveAsync,
   exportArchive,
+  exportArchiveAsync,
   clearArchiveCache,
+  getArchiveMetrics,
+  resetArchiveMetrics,
+  getReadModelMetrics,
   catalogPayload, CATEGORIES,
   fetchProviderData,
   statusPayload,

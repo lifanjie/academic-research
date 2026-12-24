@@ -5,7 +5,10 @@
     "default_ttl_ms": 10000,
     "default_stale_ms": 300000,
     "max_entries": 512,
-    "shared_wait_ms": 30000
+    "shared_wait_ms": 30000,
+    "gc_interval_ms": 300000,
+    "max_disk_bytes": 1073741824,
+    "gc_grace_ms": 600000
   },
   "upstream": {
     "max_concurrency": 4,
@@ -23,7 +26,6 @@
     "marginTrading": { "ttl_ms": 3600000, "stale_ms": 7200000 },
     "institutionalResearch": { "ttl_ms": 3600000, "stale_ms": 7200000 },
     "institutionalResearchObjects": { "ttl_ms": 3600000, "stale_ms": 7200000 },
-    "blockTrade": { "ttl_ms": 3600000, "stale_ms": 7200000 },
     "restrictedRelease": { "ttl_ms": 3600000, "stale_ms": 7200000 },
     "finance": { "ttl_ms": 300000, "stale_ms": 900000 },
     "technical": { "ttl_ms": 60000, "stale_ms": 900000 },

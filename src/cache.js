@@ -3,6 +3,10 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const {
+  maybeSweepProviderCache, envNonNegativeInt,
+  DEFAULT_PROVIDER_MAX_BYTES, DEFAULT_GC_INTERVAL_MS,
+} = require("./cache_gc");
 
 function stableStringify(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -84,6 +88,15 @@ class FileCache {
       try { fs.unlinkSync(tmp); } catch (cleanupErr) { /* ignore cleanup failure */ }
       throw err;
     }
+    // 写后按节流触发 provider 缓存 TTL-GC 与容量上限（只清派生缓存；失败不影响本次写入）。
+    try {
+      maybeSweepProviderCache(this.cacheDir, {
+        now,
+        maxBytes: envNonNegativeInt("ACADEMIC_PROVIDER_CACHE_MAX_BYTES", DEFAULT_PROVIDER_MAX_BYTES),
+        graceMs: 0,
+        intervalMs: envNonNegativeInt("ACADEMIC_CACHE_GC_INTERVAL_MS", DEFAULT_GC_INTERVAL_MS),
+      });
+    } catch (err) { /* ignore maintenance failure */ }
     return record;
   }
 

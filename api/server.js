@@ -21,14 +21,17 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const cluster = require("cluster");
+const zlib = require("zlib");
 const { URL } = require("url");
 
 const {
   API_VERSION, DISCLAIMER, DataAccessError,
-  queryArchive, exportArchive, catalogPayload, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
+  queryArchiveAsync, exportArchiveAsync, catalogPayload, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
+  getArchiveMetrics,
 } = require("../src/data_access");
 const { CAPABILITY_IDS } = require("../src/catalog");
 const { RealtimeGateway } = require("../src/realtime_gateway");
+const { scanRealtimeCache, scanProviderCache } = require("../src/cache_gc");
 const { ApiKeyStore } = require("../src/api_keys");
 const { createCallLogger, DEFAULT_CALL_LOG_PATH } = require("../src/call_log");
 const { IpRateLimiter } = require("../src/ip_rate_limiter");
@@ -40,6 +43,7 @@ const ROOT = path.resolve(__dirname, "..");
 const DEFAULT_DATA_DIR = path.join(ROOT, "data");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const MAX_MCP_BODY = 1024 * 1024;
+const GZIP_MIN_BYTES = 1024;
 const SERVICE_NAME = "academic-research-data-api";
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -97,10 +101,49 @@ function tokenMatches(headerValue, expected) {
   return crypto.timingSafeEqual(sha256Buf(m[1]), sha256Buf(expected));
 }
 
+function acceptsGzip(req) {
+  const ae = req && req.headers && req.headers["accept-encoding"];
+  return typeof ae === "string" && /(?:^|,|\s)gzip(?:\s*;|\s*,|\s*$)/i.test(ae);
+}
+
+function appendVary(headers, value) {
+  const prev = headers.Vary || headers.vary;
+  if (!prev) return { ...headers, Vary: value };
+  const parts = String(prev).split(",").map((s) => s.trim().toLowerCase());
+  if (parts.includes(value.toLowerCase())) return headers;
+  return { ...headers, Vary: String(prev) + ", " + value };
+}
+
+/**
+ * 统一响应发送：≥1 KiB 的可压缩响应带 `Vary: Accept-Encoding`，客户端声明 gzip 时压缩
+ * （`Content-Encoding: gzip`，`Content-Length` 为压缩后字节数）。小响应/不支持压缩的保持原样。
+ */
+function sendBody(res, status, headers, raw, options) {
+  const o = options || {};
+  const source = Buffer.isBuffer(raw) ? raw : Buffer.from(String(raw), "utf8");
+  let body = source;
+  let h = Object.assign({}, headers);
+  const threshold = o.threshold === undefined ? GZIP_MIN_BYTES : o.threshold;
+  if (o.compress !== false && source.length >= threshold) {
+    h = appendVary(h, "Accept-Encoding");
+    if (acceptsGzip(res._afReq)) {
+      try {
+        body = zlib.gzipSync(source, { level: 6 });
+        h["Content-Encoding"] = "gzip";
+        if (res._afHttpMetrics) res._afHttpMetrics.gzip_responses += 1;
+      } catch (err) {
+        body = source; // 压缩失败则退回 identity，不丢响应
+      }
+    }
+  }
+  h["Content-Length"] = String(body.length);
+  res.writeHead(status, h);
+  res.end(body);
+}
+
 function writeJson(res, status, payload, extraHeaders) {
   const raw = Buffer.from(JSON.stringify(payload), "utf8");
-  res.writeHead(status, Object.assign({}, JSON_HEADERS, { "Content-Length": raw.length }, extraHeaders || {}));
-  res.end(raw);
+  sendBody(res, status, Object.assign({}, JSON_HEADERS, extraHeaders || {}), raw);
 }
 
 function writeError(res, status, code, message, details, extraHeaders) {
@@ -180,6 +223,16 @@ function createDataApiServer(opts) {
     filePath: options.quotaFile || process.env.ACADEMIC_API_QUOTA_FILE || path.join(ROOT, "logs", "api_quota.jsonl"),
     limit: integerOption(options.dailyQuota === undefined ? process.env.ACADEMIC_API_DAILY_QUOTA : options.dailyQuota, 100000, 0),
   });
+  const providerCacheDir = path.resolve(options.providerCacheDir || process.env.ACADEMIC_CACHE_DIR || path.join(ROOT, ".cache", "provider"));
+  // 进程级 HTTP 观测计数（供 GET /api/v1/metrics 读取；每个 worker 独立计数，响应带 pid 便于区分）。
+  const httpMetrics = {
+    requests_total: 0,
+    status_counts: {},
+    rate_limited: 0,
+    quota_exceeded: 0,
+    auth_failed: 0,
+    gzip_responses: 0,
+  };
   const openApi = buildOpenApiSpec();
   const realtime = options.realtimeGateway || new RealtimeGateway({
     root: ROOT,
@@ -189,6 +242,59 @@ function createDataApiServer(opts) {
   });
 
   const mcpHandler = createMcpHandler({ dataDir, projectRoot: ROOT, realtimeGateway: realtime });
+
+  function metricsPayload() {
+    const now = Date.now();
+    const mem = process.memoryUsage();
+    const gatewayStats = realtime && typeof realtime.statsSnapshot === "function"
+      ? realtime.statsSnapshot()
+      : (realtime && typeof realtime.stats === "object" ? { ...realtime.stats } : null);
+    const realtimeCacheDir = realtime && typeof realtime.sharedCacheDir === "string" ? realtime.sharedCacheDir : "";
+    let readModel = null;
+    try {
+      const rm = require("../src/data_access").getReadModelMetrics;
+      if (typeof rm === "function") readModel = rm();
+    } catch (err) { readModel = null; }
+    return {
+      ok: true,
+      api_version: API_VERSION,
+      generated_at: new Date(now).toISOString(),
+      disclaimer: DISCLAIMER,
+      process: {
+        pid: process.pid,
+        worker_id: cluster.isWorker && cluster.worker ? cluster.worker.id : null,
+        workers_configured: workerCount,
+        uptime_s: Math.round(process.uptime() * 10) / 10,
+        rss_bytes: mem.rss,
+        heap_used_bytes: mem.heapUsed,
+        heap_total_bytes: mem.heapTotal,
+        external_bytes: mem.external,
+      },
+      http: {
+        requests_total: httpMetrics.requests_total,
+        status_counts: { ...httpMetrics.status_counts },
+        rate_limited: httpMetrics.rate_limited,
+        quota_exceeded: httpMetrics.quota_exceeded,
+        auth_failed: httpMetrics.auth_failed,
+        gzip_responses: httpMetrics.gzip_responses,
+      },
+      rate_limit: {
+        configured_per_minute: configuredRateLimit,
+        effective_per_minute: effectiveRateLimit,
+        worker_count: workerCount,
+        window_ms: rateLimiter.windowMs,
+        ...rateLimiter.stats(),
+      },
+      quota: { limit_per_day: dailyQuota.limit },
+      realtime: gatewayStats,
+      archive: getArchiveMetrics(),
+      read_model: readModel,
+      cache: {
+        realtime: scanRealtimeCache(realtimeCacheDir, { now }),
+        provider: scanProviderCache(providerCacheDir, { now }),
+      },
+    };
+  }
 
   function presentedKey(req) {
     const xKey = req.headers["x-api-key"];
@@ -236,9 +342,10 @@ function createDataApiServer(opts) {
 
   async function readAuthenticatedJson(req, res) {
     const principal = requireAuth(req, res);
-    if (!principal) return;
+    if (!principal) { httpMetrics.auth_failed += 1; return; }
     const quota = dailyQuota.check(principal.id);
     if (!quota.allowed) {
+      httpMetrics.quota_exceeded += 1;
       writeError(res, 429, "DAILY_QUOTA_EXCEEDED", "已超过每日调用额度", { limit: quota.limit, used: quota.used, reset_at: new Date(quota.resetAt).toISOString() }, { "Retry-After": String(Math.max(1, Math.ceil((quota.resetAt - Date.now()) / 1000))) });
       return;
     }
@@ -362,12 +469,13 @@ function createDataApiServer(opts) {
       return;
     }
 
-    // health/openapi 用于探活和客户端发现，保持可用。其余 REST 与 MCP 按 socket IP 限制。
-    if (pathname !== "/api/v1/health" && pathname !== "/api/v1/openapi.json") {
+    // health/openapi 用于探活和客户端发现，metrics 用于运维观测（仍要求鉴权、不计每日额度），三者不受 per-IP 限流。
+    if (pathname !== "/api/v1/health" && pathname !== "/api/v1/openapi.json" && pathname !== "/api/v1/metrics") {
       const decision = rateLimiter.check(clientIp(req));
       const headers = rateHeaders(decision);
       for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
       if (!decision.allowed) {
+        httpMetrics.rate_limited += 1;
         logMeta.error_code = "RATE_LIMITED";
         writeError(res, 429, "RATE_LIMITED", "请求频率超过该 IP 的限制，请稍后重试", {
           limit: decision.limit, window_ms: rateLimiter.windowMs, retry_after_ms: decision.retryAfterMs,
@@ -436,9 +544,15 @@ function createDataApiServer(opts) {
       return;
     }
     const principal = requireAuth(req, res);
-    if (!principal) return;
+    if (!principal) { httpMetrics.auth_failed += 1; return; }
+    if (pathname === "/api/v1/metrics") {
+      logMeta.action = "GET /api/v1/metrics";
+      writeJson(res, 200, metricsPayload());
+      return;
+    }
     const quota = dailyQuota.check(principal.id);
     if (!quota.allowed) {
+      httpMetrics.quota_exceeded += 1;
       writeError(res, 429, "DAILY_QUOTA_EXCEEDED", "已超过每日调用额度", { limit: quota.limit, used: quota.used, reset_at: new Date(quota.resetAt).toISOString() }, { "Retry-After": String(Math.max(1, Math.ceil((quota.resetAt - Date.now()) / 1000))) });
       return;
     }
@@ -460,7 +574,7 @@ function createDataApiServer(opts) {
       return;
     }
     if (pathname === "/api/v1/archive") {
-      const result = queryArchive(dataDir, archiveQueryFromSearch(parsed.searchParams));
+      const result = await queryArchiveAsync(dataDir, archiveQueryFromSearch(parsed.searchParams));
       writeJson(res, 200, result);
       return;
     }
@@ -471,19 +585,17 @@ function createDataApiServer(opts) {
         writeError(res, 400, "INVALID_PARAM", "format 只支持 jsonl / csv");
         return;
       }
-      const out = exportArchive(dataDir, archiveQueryFromSearch(parsed.searchParams), { format });
+      const out = await exportArchiveAsync(dataDir, archiveQueryFromSearch(parsed.searchParams), { format });
       const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.(\d{3})Z$/, "Z");
       const capPart = (parsed.searchParams.get("capability") || "archive").replace(/[^A-Za-z0-9_-]/g, "_");
       const filename = `academic-${capPart}-${stamp}.${format}`;
       const raw = Buffer.from(out.body, "utf8");
-      res.writeHead(200, Object.assign({}, JSON_HEADERS, {
+      sendBody(res, 200, Object.assign({}, JSON_HEADERS, {
         "Content-Type": out.contentType,
-        "Content-Length": raw.length,
         "Content-Disposition": `attachment; filename="${filename}"`,
         "X-Export-Rows": String(out.count),
         "X-Export-Truncated": String(out.truncated),
-      }));
-      res.end(raw);
+      }), raw);
       return;
     }
     const archiveMatch = /^\/api\/v1\/archive\/([^/]+)$/.exec(pathname);
@@ -493,7 +605,7 @@ function createDataApiServer(opts) {
         writeError(res, 404, "CAPABILITY_NOT_FOUND", `未知 capability：${capability}`, { allowed: CAPABILITY_IDS });
         return;
       }
-      const result = queryArchive(dataDir, archiveQueryFromSearch(parsed.searchParams, capability));
+      const result = await queryArchiveAsync(dataDir, archiveQueryFromSearch(parsed.searchParams, capability));
       writeJson(res, 200, result);
       return;
     }
@@ -529,6 +641,13 @@ function createDataApiServer(opts) {
   }
 
   const server = http.createServer((req, res) => {
+    res._afReq = req;
+    res._afHttpMetrics = httpMetrics;
+    httpMetrics.requests_total += 1;
+    res.on("finish", () => {
+      const k = String(res.statusCode);
+      httpMetrics.status_counts[k] = (httpMetrics.status_counts[k] || 0) + 1;
+    });
     handle(req, res).catch((err) => {
       if (res.headersSent) {
         try { res.end(); } catch (e) { /* ignore */ }

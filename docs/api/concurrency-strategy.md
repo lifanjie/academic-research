@@ -2,6 +2,8 @@
 
 本项目把「查历史（本地归档）」与「查实时（开放许可上游最新快照）」拆成两条独立路径，分别采用不同的并发与降级策略：历史查询是 CPU/IO 型的本地只读访问（缓存 + 多进程）；实时查询是延迟/限流型的上游访问（短 TTL 缓存 + 在途合并 + 上游并发上限 + stale 降级）。
 
+> 本文按时间记录各项能力的落地过程；面向容量规划、缓存治理与验收指标的汇总策略见 [数据查询效率优化与缓存策略（大并发 + 历史持久化）](../query-efficiency-cache-strategy.md)（2026-12-24）。
+
 | 维度 | 历史数据（本地归档） | 实时数据（开放许可上游） |
 |---|---|---|
 | 入口 | `GET /api/v1/archive`、`/api/v1/archive/{capability}`、`/api/v1/archive/export` | `GET /api/v1/realtime/{capability}` |
@@ -614,6 +616,26 @@ curl.exe -H "Authorization: Bearer afk_<your-key>" -o quote.csv "http://127.0.0.
 - **PASS4 默认 TTL 6h 过期 + 注入上游失败（回源失败兜底）**：`ACADEMIC_KLINE_CACHE_TTL_MS=21600000`，注入 `http.get` 立即 `ECONNREFUSED`（**不触真实网络**）；263 请求 / 并发 16 → `ok=263/263, items=2628, badShape=0`；wall **1487ms** ≈ 177 rps；p50 96ms / p95 212ms / p99 218ms / max 223ms；`stat: fetches=2223, fetchOk=0, fetchFail=2223, diskHits=405（TTL 内）, staleHits=2223` —— 已过期的 2223 只全部走“回源失败 → 用磁盘旧数据（stale）”兜底仍返回 200，数据未丢失（此时 405 只仍在 TTL 内：第 38 轮刷新 2 只 + 最近批次）。
 - **解读**：① 本地命中路径（内存/磁盘）在单进程内可达 **数百~数千 rps、p99 ≤ 80ms（磁盘）/ ≤ 25ms（内存）**，完全不占上游；② 冷启动首次批量读盘约 0.98s 覆盖全池（≈100MB JSON 解析）；③ 默认 TTL 6h 过期后每次读取会先尝试回源（8787 realtime kline → AKShare），失败才回退 stale；若上游慢/限流，延迟会显著高于本地命中（PASS4 的 96ms 是注入的立即失败；真实上游每只约 2s 量级）→ 如需纯本地读为主，建议按需调大 `ACADEMIC_KLINE_CACHE_TTL_MS`（上限 30 天）或定期 `--pool --only-stale` 刷新；④ 本基准为**模块级、单进程事件循环、内存+磁盘**，不含 D:\dsh HTTP 路由、鉴权、前端渲染与 8008 端到端；也不是 8787 实时网关的压测（后者见第 2.3/2.4 节）。
 - **仍未替换/待做**（不变）：分钟级资金流 `klt=1`、`/api/fx`、`/api/futures`、`/api/uskline`、板块/龙虎榜/公告/新闻、主表 `f62`；`daily_bars_long.js` 底座（仍 640 根日线）。
+
+### 第 11 阶段补充（2026-12-24）· 缓存治理 + 指标 + gzip + DuckDB 读模型 + 4 worker/限流落地
+
+- **共享缓存 TTL-GC / 容量上限**（`src/cache_gc.js` + `src/realtime_gateway.js` + `src/cache.js` + `config/realtime_policy.json`）：
+  - `cache` 新增 `gc_interval_ms=300000`、`max_disk_bytes=1073741824`、`gc_grace_ms=600000`（删除重复的 `blockTrade` 键）；网关启动后约 2 s 首扫 + 每 5 分钟清理：损坏/孤儿（当前 namespace 不可达）→ 超过 `staleUntil+grace` → 超容量按 `storedAt` 最旧淘汰；陈旧 `.lock` 目录与 `.tmp` 文件清理。`sweepSharedCache()` 可手工调用；`statsSnapshot()` 含 `gc_runs/gc_removed_bytes/gc_removed_files/last_gc/cache{...}`。
+  - provider 文件缓存：`FileCache.write` 后按 `ACADEMIC_CACHE_GC_INTERVAL_MS` 节流触发 TTL-GC + `ACADEMIC_PROVIDER_CACHE_MAX_BYTES`（默认 512 MiB）容量限制。
+  - CLI `node tools/cache_gc.js status|run [--dry-run] [--json]`。实测：开工前 `.cache/realtime` 6,332 文件 / 428.21 MiB（6,088 个 / 405.33 MiB 已过期）、provider 110 / 2.22 MiB、`.cache` 446.7 MiB；重启后自动回收，手工 `run` 后 realtime 47 文件 / 3.87 MiB（expired 0）、provider 9 文件 / 174 KB（该次删 3 个过期文件 5,086 字节），`.cache` 合计约 20.6 MiB。证据：`reports/evidence/cache-before-20261224.json`、`cache-gc-run-20261224.json`、`cache-status-after-20261224.json`。
+  - 测试：`test/cache_gc.test.js` 4 项（TTL/孤儿/损坏/陈旧锁与 tmp、grace、容量最旧淘汰、provider TTL+容量+节流、网关 sweep + statsSnapshot）。
+- **观测与压缩**：
+  - 新增 `GET /api/v1/metrics`（需鉴权；**不计入** per-IP 限流与每日额度；每 worker 独立）：`process`、`http`（status_counts/rate_limited/quota_exceeded/auth_failed/gzip_responses）、`rate_limit`（configured/effective/tracked_ips/allowed_total/limited_total）、`quota`、`realtime`（`statsSnapshot()`）、`archive`（view_builds/view_reuses/capability_loads/capability_load_ms/query_cache_hits/misses）、`read_model`（hits/cache_hits/misses/stale/errors/last_query_ms）、`cache.realtime/provider` 只读扫描。OpenAPI 增 `getMetrics`；`test/admin.test.js` REST 端点数 12→13 并断言 metrics 端点。
+  - gzip：`api/server.js` 的 `sendBody` 对 ≥1 KiB 的 JSON 与导出响应按 `Accept-Encoding` 协商 gzip（`Vary: Accept-Encoding`；<1 KiB 不压缩；失败退回 identity）。实测（`reports/evidence/gzip-bench-20261224.json`）：全能力 `archive` 97,273→13,449 B（13.8%）；`quote` 41,343→6,497 B（15.7%）；JSONL 导出 5,527,740→372,056 B（6.7%）；CSV 导出 4,288,885→356,967 B（8.3%）；单请求耗时小幅增加（全能力 3.17→3.44 ms、JSONL 导出 43.74→68.49 ms）。
+  - 测试：`test/http_gzip_metrics.test.js` 3 项。
+- **DuckDB 派生读模型**（`src/read_model.js` + `tools/read_model.js` + `src/data_access.js` + `api/server.js` + `src/query_batch.js` + `mcp/server.js`）：
+  - 引入 `@duckdb/node-api@2.0.1-r.2`（`package.json` + `package-lock.json`；缺失模块或 `ACADEMIC_READMODEL=off` 时自动回退 JSONL）。模型文件位于 `.cache/readmodel`（`ACADEMIC_READ_MODEL_DIR` 可覆盖），版本化文件 + `current.json`（含 manifest 指纹 `mtimeNs:size:ino`）；模型 v2 表：`records`、`latest_cap`、`latest_all`、`cap_counts`、`facets`、`meta`（构建期预去重与预计算，避免查询期窗口排序）。
+  - 新增 `queryArchiveAsync()` / `exportArchiveAsync()`：读模型与当前 manifest 指纹一致时走 SQL（`meta.read_model.engine="duckdb"`），否则自动回退同步 `queryArchive`（JSONL 视图，保持语义与旧接口）。HTTP `/api/v1/archive*`、`/api/v1/archive/export`、批量归档项、MCP `query_archive` 均已走异步入口；`queryArchive` 保留为回退与双跑基线。
+  - CLI：`node tools/read_model.js build|status|verify [--json]`（`package.json` 增 `readmodel:build/status/verify`）。当前模型 `readmodel-cf5ea6a594cc5161-v2.duckdb`：13,381,632 字节 / 9,907 行 / 100 有记录能力；`verify` → **PASS checked=311 failures=0 fallbacks=0**（约 3.3–6.1 s）。未缓存唯一过滤 30 个查询键：DuckDB 253.6 ms vs JSONL 343.7 ms；热查询（结果缓存）约 0.4 ms。读模型路径 HTTP 单进程基准（`reports/evidence/query-bench-duckdb-20261224.json`）：`archive/quote` 717/859/916 rps（并发 1/32/128，p99 2.24/58.23/297.88 ms）、全能力 452/464/454 rps（p99 7.29/96.79/567.71 ms）、batch 20 项 92/97.7/97.6 HTTP rps（约 1,840–1,954 查询/秒）。热路径吞吐相对 JSONL 视图略降（全能力约 20%），换取了更大数据量/唯一过滤键下的 SQL 索引化路径；需更高吞吐时直接加 worker 或 `ACADEMIC_READMODEL=off`。
+  - 测试：`test/read_model.test.js` 2 项（多组查询/sync 逐字段一致、导出逐字节一致、非法参数同报错、verify、归档追加后 stale 自动回退与重建恢复）。
+- **8787 运行配置**：原单进程 PID 18236 已停止；现以 `node api/server.js --require-key --port 8787 --workers 4 --rate-limit-per-minute 60000` 运行（主进程 PID 9784 + 4 worker：13812/2316/10808/6228），仍只监听 `127.0.0.1`、`--require-key` 强制、沿用 `logs/api_keys.json`；`/api/v1/health` ok（capabilities=127）；4 worker 下每 worker 限流预算 15000 次/分钟/IP（聚合 ≈ 60000）；重启后 `logs/api_calls.jsonl` 正常记录实时请求 200。每日额度仍为默认 100,000/主体/日。
+- **验证**：`npm test` **502/502 通过**（新增 3 个测试文件共 9 项：cache_gc 4、http_gzip_metrics 3、read_model 2）；`npm run api:docs:check`、`npm run data:docs:check` exit 0；`node tools/read_model.js verify` PASS 311/0/0；`node tools/academic_data_ops.js check --json` ok=true errors=0（归档 9,907 条未被本轮写入）。
+- **限制/后续**：DuckDB 读模型需在归档追加后重建（`node tools/read_model.js build`；未重建时自动回退 JSONL 保证正确）；当前读模型结果缓存为进程内 128 条（每 worker 独立）；实时内存缓存仍按条数上限（字节预算待做）；metrics 为每 worker 独立计数（需按 pid 汇总）；导出仍为同步整串（流式化待做）。
 
 ### 第 42 阶段补充（2026-12-20）· `fundFlow` SWR 复验仍被限流 + `daily_bars_long.js`（640 根底座）可替换性盘点
 

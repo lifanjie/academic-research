@@ -195,6 +195,20 @@ function buildOpenApiSpec() {
           },
         },
       },
+      "/api/v1/metrics": {
+        get: {
+          operationId: "getMetrics",
+          tags: ["meta"],
+          summary: "获取进程、限流、实时网关与缓存目录观测指标",
+          description: "只读；需要与数据接口相同的鉴权（API Key / Bearer token）。不计入每 IP 限流与每日额度。每个 worker 进程独立计数（process.pid 区分）。返回 realtime.statsSnapshot()、archive 视图/查询缓存计数、read_model（DuckDB 读模型）命中计数、HTTP 429/503/502 状态计数、限流器计数与 .cache/realtime、.cache/provider 目录扫描。",
+          responses: {
+            200: { description: "指标 JSON（process/http/rate_limit/quota/realtime/archive/read_model/cache）", content: { "application/json": {} } },
+            401: { $ref: "#/components/responses/Unauthorized" },
+            405: { $ref: "#/components/responses/MethodNotAllowed" },
+            500: { $ref: "#/components/responses/InternalError" },
+          },
+        },
+      },
       "/api/v1/sources": {
         get: {
           operationId: "listSources",

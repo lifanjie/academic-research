@@ -23,6 +23,7 @@ const { loadConfiguredProviders } = require("./provider_loader");
 const { SourceRouter, loadSourcePolicy } = require("./source_router");
 const { DEFAULT_PARAMS, CAPABILITY_IDS } = require("./catalog");
 const { DataAccessError } = require("./data_access");
+const { sweepRealtimeCache, DEFAULT_GC_GRACE_MS, DEFAULT_GC_INTERVAL_MS, DEFAULT_REALTIME_MAX_BYTES } = require("./cache_gc");
 
 const REALTIME_DISCLAIMER = "实时/最新快照来自开放许可上游数据源，经短 TTL 缓存与并发限制返回（非逐笔、非交易所官方授权）；数据可能延迟或为最近交易日快照，请以返回的 fetched_at/source 为准；仅供学术研究，不构成投资建议。";
 
@@ -80,6 +81,9 @@ function normalizePolicy(raw) {
       default_stale_ms: intOr(cache.default_stale_ms, 300000, 0),
       max_entries: intOr(cache.max_entries, 512, 1),
       shared_wait_ms: intOr(cache.shared_wait_ms, 30000, 1),
+      gc_interval_ms: intOr(cache.gc_interval_ms, DEFAULT_GC_INTERVAL_MS, 0),
+      max_disk_bytes: intOr(cache.max_disk_bytes, DEFAULT_REALTIME_MAX_BYTES, 0),
+      gc_grace_ms: intOr(cache.gc_grace_ms, DEFAULT_GC_GRACE_MS, 0),
     },
     upstream: {
       max_concurrency: intOr(upstream.max_concurrency, 4, 1),
@@ -186,11 +190,31 @@ class RealtimeGateway {
     }
     this.sharedWaitMs = intOr(options.sharedWaitMs, this.realtimePolicy.cache.shared_wait_ms, 1);
     this.sharedLockStaleMs = intOr(options.sharedLockStaleMs, 30000, 1000);
+    // 共享磁盘缓存的治理：TTL-GC（staleUntil + grace 之后删除）、命名空间孤儿清理、目录容量上限（LRU 按 storedAt）。
+    // gc_interval_ms=0 关闭后台定时器（仍可显式调用 sweepSharedCache()）；actual 扫描在首次延迟与每个周期执行。
+    this.gcIntervalMs = intOr(options.gcIntervalMs, this.realtimePolicy.cache.gc_interval_ms, 0);
+    this.maxDiskBytes = intOr(options.maxDiskBytes, this.realtimePolicy.cache.max_disk_bytes, 0);
+    this.gcGraceMs = intOr(options.gcGraceMs, this.realtimePolicy.cache.gc_grace_ms, 0);
+    this.lastGc = null;
+    this._gcTimers = [];
     this.stats = {
       requests: 0, hits: 0, misses: 0, coalesced: 0, stale_hits: 0, swr_served: 0,
       upstream_ok: 0, upstream_fail: 0, rejected_busy: 0,
       shared_hits: 0, shared_waits: 0, shared_writes: 0, shared_wait_timeouts: 0,
+      gc_runs: 0, gc_removed_bytes: 0, gc_removed_files: 0,
     };
+    if (this.sharedCacheDir && this.gcIntervalMs > 0) {
+      const initialDelay = intOr(options.gcInitialDelayMs, Math.min(this.gcIntervalMs, 2000), 0);
+      const run = () => {
+        try { this.sweepSharedCache(); } catch (err) { /* 缓存治理只是维护动作，失败不影响取数 */ }
+      };
+      const first = setTimeout(run, initialDelay);
+      if (typeof first.unref === "function") first.unref();
+      this._gcTimers.push(first);
+      const timer = setInterval(run, this.gcIntervalMs);
+      if (typeof timer.unref === "function") timer.unref();
+      this._gcTimers.push(timer);
+    }
   }
 
   realtimeCapabilities() {
@@ -289,6 +313,38 @@ class RealtimeGateway {
       const oldest = this.cache.keys().next().value;
       this.cache.delete(oldest);
     }
+  }
+
+  /**
+   * 立即清理共享磁盘缓存：删除超过 staleUntil+gc_grace_ms 的文件、当前命名空间之外的孤儿文件、
+   * 过期锁目录与陈旧临时文件；若总量超过 max_disk_bytes，则按 storedAt 从旧到新淘汰。
+   * 返回清理统计；结果同时记录在 statsSnapshot().last_gc。
+   */
+  sweepSharedCache(options) {
+    if (!this.sharedCacheDir) return null;
+    const o = options || {};
+    const result = sweepRealtimeCache(this.sharedCacheDir, {
+      now: o.now !== undefined ? o.now : this.now(),
+      graceMs: o.graceMs !== undefined ? o.graceMs : this.gcGraceMs,
+      maxBytes: o.maxBytes !== undefined ? o.maxBytes : this.maxDiskBytes,
+      activeNamespace: o.activeNamespace !== undefined ? o.activeNamespace : this.namespace,
+      lockStaleMs: Math.max(this.sharedLockStaleMs * 4, 5 * 60 * 1000),
+      tmpMaxAgeMs: 60 * 60 * 1000,
+      dryRun: o.dryRun === true,
+    });
+    this.lastGc = result;
+    this.stats.gc_runs += 1;
+    this.stats.gc_removed_bytes += result.removed_bytes;
+    this.stats.gc_removed_files += result.removed_files;
+    return result;
+  }
+
+  /** 停止后台 GC 定时器（测试/优雅关闭用）。 */
+  close() {
+    for (const timer of this._gcTimers || []) {
+      try { clearTimeout(timer); clearInterval(timer); } catch (err) { /* ignore */ }
+    }
+    this._gcTimers = [];
   }
 
   _freshResponse(entry, now) {
@@ -698,6 +754,14 @@ class RealtimeGateway {
       max_concurrency: this.maxConcurrency,
       queue_limit: this.queueLimit,
       realtime_capabilities: this.realtimeCapabilities(),
+      cache: {
+        shared_cache_enabled: Boolean(this.sharedCacheDir),
+        max_entries: this.maxCacheEntries,
+        max_disk_bytes: this.maxDiskBytes,
+        gc_interval_ms: this.gcIntervalMs,
+        gc_grace_ms: this.gcGraceMs,
+      },
+      last_gc: this.lastGc,
     };
   }
 }

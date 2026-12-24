@@ -16,7 +16,7 @@ const path = require("path");
 const readline = require("readline");
 
 const {
-  queryArchive, catalogPayload, CATEGORIES, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
+  queryArchiveAsync, catalogPayload, CATEGORIES, fetchProviderData, statusPayload, sourcesPayload, dataDictionaryPayload,
   DataAccessError, API_VERSION,
 } = require("../src/data_access");
 const { CAPABILITY_IDS } = require("../src/catalog");
@@ -208,7 +208,7 @@ function createMcpHandler(options) {
       return catalogPayload(dataDir, args, realtime);
     }
     if (name === "query_archive") {
-      return queryArchive(dataDir, {
+      return await queryArchiveAsync(dataDir, {
         capability: args.capability,
         source: args.source,
         data_status: args.data_status,

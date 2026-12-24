@@ -14,10 +14,12 @@ class IpRateLimiter {
     this.maxIps = Number.isInteger(opts.maxIps) && opts.maxIps > 0 ? opts.maxIps : 10000;
     this.now = opts.now || (() => Date.now());
     this.entries = new Map();
+    this.allowedTotal = 0;
+    this.limitedTotal = 0;
   }
 
   check(ip) {
-    if (this.limit <= 0) return { allowed: true, limited: false };
+    if (this.limit <= 0) { this.allowedTotal += 1; return { allowed: true, limited: false }; }
     const key = String(ip || "unknown");
     const now = this.now();
     let timestamps = this.entries.get(key);
@@ -30,6 +32,7 @@ class IpRateLimiter {
     while (first < timestamps.length && timestamps[first] <= cutoff) first += 1;
     if (first > 0) timestamps.splice(0, first);
     if (timestamps.length >= this.limit) {
+      this.limitedTotal += 1;
       const resetAt = timestamps[0] + this.windowMs;
       return {
         allowed: false, limited: true, limit: this.limit, remaining: 0,
@@ -38,6 +41,7 @@ class IpRateLimiter {
     }
     timestamps.push(now);
     this._trimEntries(now);
+    this.allowedTotal += 1;
     return {
       allowed: true, limited: true, limit: this.limit,
       remaining: Math.max(0, this.limit - timestamps.length),
@@ -58,6 +62,9 @@ class IpRateLimiter {
   }
 
   size() { return this.entries.size; }
+
+  /** 观测计数（供 /api/v1/metrics）：已跟踪 IP 数、放行与拒绝次数。 */
+  stats() { return { tracked_ips: this.entries.size, allowed_total: this.allowedTotal, limited_total: this.limitedTotal }; }
 }
 
 module.exports = { IpRateLimiter };

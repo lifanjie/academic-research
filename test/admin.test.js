@@ -244,7 +244,9 @@ test("admin docs & provenance: HTTP/MCP docs in UI, aggregation sources, call lo
 
     r = await req(base, "GET", "/api/documentation", undefined, { Cookie: cookie });
     assert.equal(r.status, 200);
-    assert.equal(r.data.http.endpoints.length, 12);
+    assert.equal(r.data.http.endpoints.length, 13);
+    const metricsEndpoint = r.data.http.endpoints.find((e) => e.path === "/api/v1/metrics");
+    assert.ok(metricsEndpoint && metricsEndpoint.method === "GET");
     const exportEndpoint = r.data.http.endpoints.find((e) => e.path === "/api/v1/archive/export");
     assert.ok(exportEndpoint && exportEndpoint.method === "GET");
     const realtimeEndpoint = r.data.http.endpoints.find((e) => e.path === "/api/v1/realtime/{capability}");

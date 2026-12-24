@@ -1,6 +1,6 @@
 "use strict";
 
-const { queryArchive, DataAccessError } = require("./data_access");
+const { queryArchiveAsync, DataAccessError } = require("./data_access");
 const MAX_ITEMS = 20;
 const MAX_BYTES = 4 * 1024 * 1024;
 const profileFields = {
@@ -60,7 +60,7 @@ async function queryBatch(dataDir, realtime, input) {
     for (const { mode, capability, params, fields, indices } of pending) {
       let result;
       try {
-        result = mode === "archive" ? queryArchive(dataDir, { ...params, capability })
+        result = mode === "archive" ? await queryArchiveAsync(dataDir, { ...params, capability })
           : await realtime.fetch(capability, params, fields);
       } catch (err) {
         result = err instanceof DataAccessError ? failure(err.code, err.message)

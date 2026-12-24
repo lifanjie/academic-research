@@ -167,6 +167,7 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
 - `total_all`：能力范围内过滤前的条数；`total`：应用筛选（及 `latest` 去重）后的条数。
 - **历史 legacy 记录**可能没有 `schema_version / batch_id / params / authorization_ref`；API 不补造这些字段。
 - 示例中的数值均为合成样例。
+- **DuckDB 派生读模型（可选加速路径）**：`GET /api/v1/archive*`、`POST /api/v1/batch` 的归档项与 MCP `query_archive` 会优先使用 `<project>/.cache/readmodel` 的 DuckDB 读模型（`node tools/read_model.js build` 构建；`verify` 双跑对比）。模型只在 manifest 指纹（`mtimeNs:size:ino`）与当前归档一致时生效，命中时响应 `meta.read_model = { engine: "duckdb", model, fingerprint, built_at, rows }`；模型缺失/过期/出错时自动回退 JSONL 视图（无 `meta.read_model`），查询语义不变。`data/` 仍是唯一事实来源，`.cache/readmodel` 可随时删除重建；`ACADEMIC_READMODEL=off` 可禁用。DuckDB 依赖 `@duckdb/node-api`（`package.json` 已声明；缺失时自动回退）。
 
 ### GET /api/v1/archive/export（历史数据下载到本地）
 
@@ -179,6 +180,26 @@ node api/server.js --workers 4 --require-key --keys-file D:\academic-research\lo
 - 分页参数 `limit` / `offset` 不适用于导出：导出的是当前筛选条件下的**全部匹配记录**（上限 200000 行，超出时截断）。
 - 响应头：`Content-Disposition: attachment; filename="academic-<capability|archive>-<UTC时间>.jsonl|csv"`、`X-Export-Rows: <行数>`、`X-Export-Truncated: true|false`。
 - 需要有效 API Key（`--require-key` 或配置静态 token 时；`X-API-Key` 或 `Authorization: Bearer <key>`）；复用归档只读视图缓存；只返回文本，不写归档、不在服务端写文件。客户端示例：`curl.exe -H "X-API-Key: <key>" -OJ "http://127.0.0.1:8787/api/v1/archive/export?capability=quote&latest=true&format=jsonl"`。
+
+### GET /api/v1/metrics（运维观测；需要鉴权）
+
+- 只读；鉴权方式与其它数据接口相同（统一 API Key 或 Bearer token）。**不计入**每 IP 限流与每日额度（避免监控请求消耗额度），但无效凭据仍返回 401。
+- 每个 worker 独立计数（`process.pid` / `process.worker_id` 区分；`workers_configured` 为配置的 worker 数）。
+- 返回结构：
+  - `process`：pid、worker_id、workers_configured、uptime_s、rss_bytes、heap_used_bytes、heap_total_bytes、external_bytes
+  - `http`：`requests_total`、`status_counts`（如 `"200"`/`"429"`/`"503"`/`"502"`）、`rate_limited`、`quota_exceeded`、`auth_failed`、`gzip_responses`
+  - `rate_limit`：configured_per_minute、effective_per_minute（多 worker 分摊后的每 worker 限额）、window_ms、tracked_ips、allowed_total、limited_total
+  - `quota`：limit_per_day
+  - `realtime`：`RealtimeGateway.statsSnapshot()`（requests/hits/misses/coalesced/stale_hits/swr_served/upstream_ok/upstream_fail/rejected_busy/shared_hits/shared_waits/shared_writes/shared_wait_timeouts/gc_runs/gc_removed_bytes/gc_removed_files/cache_entries/inflight/active_upstream/queued/max_concurrency/queue_limit/cache{gc 配置}/last_gc）
+  - `archive`：view_builds、view_reuses、capability_loads、capability_load_ms、query_cache_hits、query_cache_misses、views_cached、view_cache_max
+  - `read_model`：enabled、engine、hits、misses、stale（指纹不一致回退次数）、errors、last_error、last_query_ms
+  - `cache.realtime` / `cache.provider`：只读扫描 `files / bytes / fresh / stale / expired / corrupt / lock_dirs / tmp_files`（不修改文件）
+- 示例：`curl.exe -H "X-API-Key: <key>" "http://127.0.0.1:8787/api/v1/metrics"`。
+
+### 响应压缩（gzip）
+
+- 所有 JSON 响应（含 `/api/v1/archive*`、`/api/v1/batch`、`/api/v1/metrics`、`/mcp`、`/api/v1/openapi.json`）与导出响应（JSONL/CSV），当原始大小 ≥ 1 KiB 时带 `Vary: Accept-Encoding`；若请求头 `Accept-Encoding` 含 `gzip` 则返回 `Content-Encoding: gzip`（`Content-Length` 为压缩后字节数），否则返回 identity。小于 1 KiB 的响应（如 `/api/v1/health`）不压缩。
+- 客户端（curl 需 `--compressed`、Node fetch/undici 自动解压、Python requests 自动解压、浏览器自动）需支持 gzip；压缩失败时自动退回 identity。
 
 ### GET /api/v1/realtime/{capability}（实时查询）
 

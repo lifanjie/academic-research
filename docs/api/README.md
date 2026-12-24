@@ -18,6 +18,8 @@
 
 > **历史 vs 实时（并发策略分离）**：历史数据走本地归档 `/api/v1/archive*`（+ 新增 `/api/v1/archive/export` 下载 JSONL/CSV 到本地）；实时数据走 `/api/v1/realtime/{capability}`（短 TTL 缓存 + 同参数在途合并 + 上游并发信号量/有界排队 + 失败时 stale 降级）。详见 [历史 / 实时查询并发策略与本地下载](concurrency-strategy.md)。
 
+> **2026-12-24 增强**：`GET /api/v1/metrics`（需鉴权、不计限流/额度）暴露进程/HTTP 429·503 计数/限流器/实时网关 `statsSnapshot()`/归档缓存/读模型/缓存目录扫描；≥1 KiB 的 JSON 与导出响应支持 `Accept-Encoding: gzip`；`/api/v1/archive*` 在 DuckDB 派生读模型（`.cache/readmodel`，`meta.read_model.engine="duckdb"`）与当前归档指纹一致时走 SQL 路径，否则自动回退 JSONL 视图（详见 [HTTP API](http-api.md) 与 `docs/query-efficiency-cache-strategy.md` §10）。
+
 ## 快速开始
 
 ```powershell
@@ -70,6 +72,7 @@ MCP stdio 客户端配置（字段名因客户端而异）：
 - [外部系统接入指南（客户端示例、错误处理、自检清单）](external-integration.md)
 - [统一 API Key 体系（8766 后台 + 8787 数据 API）](admin-access-keys.md)
 - [历史 / 实时查询并发策略与本地下载](concurrency-strategy.md)
+- [数据查询效率优化与缓存策略（大并发 + 历史持久化汇总）](../query-efficiency-cache-strategy.md)
 - [OpenAPI 3.1 规范（机器可读）](openapi.json)
 - [数据能力参考（自动生成）](capabilities.md)
 - 数据架构与质量规则：[../data-architecture.md](../data-architecture.md)
