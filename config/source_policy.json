@@ -53,6 +53,12 @@
     "fundFlow": [
       "akshare"
     ],
+    "bigOrderFlow": [
+      "akshare"
+    ],
+    "bigOrder": [
+      "akshare"
+    ],
     "sector": [
       "akshare",
       "akshare_sector_sina"

@@ -1,15 +1,13 @@
 "use strict";
 
-const { ProviderError } = require("./provider");
+const { DataProvider, ProviderError } = require("./provider");
 
 const IMF_URL = "https://www.imf.org/external/datamapper/api/v1";
 
-class IMFProvider {
+class IMFProvider extends DataProvider {
   constructor(options) {
     const opts = options || {};
-    this.name = opts.name || "imf";
-    this.authorization = "open-licensed";
-    this.authorizationRef = "licenses/imf/LICENSE.md";
+    super({ name: opts.name || "imf", authorization: "open-licensed", authorizationRef: "licenses/imf/LICENSE.md" });
     this.baseUrl = opts.baseUrl || IMF_URL;
     this.fetchImpl = opts.fetchImpl || globalThis.fetch;
   }

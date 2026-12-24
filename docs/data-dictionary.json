@@ -9570,6 +9570,8 @@
         "news",
         "sector",
         "sectorFundFlow",
+        "bigOrder",
+        "bigOrderFlow",
         "hot",
         "tradeCalendar",
         "technical",
@@ -10993,13 +10995,15 @@
     },
     "bigOrder": {
       "enabled_providers": [
-        "synthetic"
+        "synthetic",
+        "akshare"
       ],
       "disabled_providers": []
     },
     "bigOrderFlow": {
       "enabled_providers": [
-        "synthetic"
+        "synthetic",
+        "akshare"
       ],
       "disabled_providers": []
     },

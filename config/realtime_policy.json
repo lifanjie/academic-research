@@ -223,6 +223,21 @@
       "params": {
         "codes": "usAAPL,usNVDA"
       }
+    },
+    "bigOrderFlow": {
+      "ttl_ms": 15000,
+      "stale_ms": 120000,
+      "params": {
+        "code": "sz300308",
+        "limit": 200
+      }
+    },
+    "bigOrder": {
+      "ttl_ms": 15000,
+      "stale_ms": 120000,
+      "params": {
+        "code": "sz300308"
+      }
     }
   }
 }

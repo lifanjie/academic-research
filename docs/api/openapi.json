@@ -645,7 +645,9 @@
                 "futuresKline",
                 "futuresSpot",
                 "fxSpot",
-                "usSpot"
+                "usSpot",
+                "bigOrderFlow",
+                "bigOrder"
               ]
             }
           },

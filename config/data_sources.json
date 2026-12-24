@@ -398,6 +398,8 @@
         "news",
         "sector",
         "sectorFundFlow",
+        "bigOrder",
+        "bigOrderFlow",
         "hot",
         "tradeCalendar",
         "technical",

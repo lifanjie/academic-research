@@ -239,8 +239,8 @@
 | `futuresSpot` | `synthetic`、`akshare` |
 | `fxSpot` | `synthetic`、`sina_fx` |
 | `usSpot` | `synthetic`、`sina_us` |
-| `bigOrder` | `synthetic` |
-| `bigOrderFlow` | `synthetic` |
+| `bigOrder` | `synthetic`、`akshare` |
+| `bigOrderFlow` | `synthetic`、`akshare` |
 | `bigOrderQueue` | `synthetic` |
 | `bigOrderHistory` | `synthetic` |
 | `bigOrderSplit` | `synthetic` |

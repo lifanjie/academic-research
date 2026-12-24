@@ -174,6 +174,8 @@ const ETF_SIZE_FIELDS = ["code", "name", "trade_date", "fund_shares", "nav_basis
 const ETF_PROFILE_FIELDS = ["code", "name", "full_name", "fund_type", "invest_type", "manager", "management_company", "trustee_institution", "establish_date", "establish_size", "management_fee", "custody_fee", "max_subscription_fee", "max_purchase_fee", "max_redemption_fee", "benchmark"];
 const ETF_HOLDINGS_SUMMARY_FIELDS = ["code", "holdings_count", "top10_ratio", "top20_ratio", "total_weight"];
 const SECTOR_FUND_FLOW_FIELDS = ["period", "name", "industry_index", "change_pct", "inflow", "outflow", "net_inflow", "company_count", "leader", "leader_pct", "leader_price"];
+const BIG_ORDER_FLOW_FIELDS = ["code", "time", "price", "volume", "amount", "side"];
+const BIG_ORDER_FIELDS = ["code", "time", "net", "buy", "sell"];
 const INDUSTRY_PE_FIELDS = ["change_date", "industry_classification", "industry_level", "industry_code", "industry_name", "company_count", "included_company_count", "total_market_cap_static", "net_profit_static", "static_pe_weighted", "static_pe_median", "static_pe_arithmetic"];
 const SEARCH_FIELDS = ["code", "name", "type"];
 const STOCK_LIST_FIELDS = ["code", "name", "market", "listedDate", "industry", "sector"];
@@ -499,7 +501,7 @@ const FUND_HOLDINGS_DETAIL_FIELDS = [
 ];
 const BUFFETT_INDEX_FIELDS = ["trade_date", "close", "total_market_value", "gdp"];
 const EQUITY_BOND_SPREAD_FIELDS = ["trade_date", "hs300_index", "equity_bond_spread", "equity_bond_spread_ma"];
-const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "sectorFundFlow", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot"];
+const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function clampInt(value, min, max, fallback) {
@@ -740,6 +742,38 @@ async function deriveTechnical(provider, p, channel) {
   };
 }
 
+/**
+ * 解析同花顺「大单追踪」原始行（akshare stock_fund_flow_big_deal_ths）。
+ * 源列：成交时间 / 股票代码 / 股票简称 / 成交价格 / 成交量 / 成交额 / 大单性质 / 涨跌幅 / 涨跌额。
+ * 单位：成交价格 元；成交量 股（源列为手数×100 后的股数，实测 21800 股×84.29 元≈183.77 万元）；
+ *       成交额 万元 → 转换为元；大单性质 买盘/卖盘（源端大单分档口径，不是交易所逐笔委托）。
+ * 按契约主键 code|time|price|volume 去重；同一秒同价同量的多笔源端大单会被合并为一条（快照窗口内）。
+ */
+function parseThsBigDealRows(rawRows) {
+  const rows = [];
+  const seen = new Set();
+  for (const raw of rawRows || []) {
+    if (!raw) continue;
+    const rawCode = String(raw["股票代码"] === null || raw["股票代码"] === undefined ? "" : raw["股票代码"]).trim().replace(/\.0+$/, "");
+    if (!/^\d{1,6}$/.test(rawCode)) continue;
+    let code;
+    try { code = normalizeCode(rawCode.padStart(6, "0")); } catch (err) { continue; }
+    const time = String(raw["成交时间"] || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(time)) continue;
+    const price = num(raw["成交价格"]);
+    const volume = num(raw["成交量"]);
+    const amountWan = num(raw["成交额"]);
+    if (price === null || volume === null || amountWan === null) continue;
+    const side = String(raw["大单性质"] || "").trim() || null;
+    const key = `${code}|${time}|${price}|${volume}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push({ code, time, price, volume, amount: Math.round(amountWan * 10000 * 100) / 100, side });
+  }
+  rows.sort((a, b) => a.time.localeCompare(b.time) || a.code.localeCompare(b.code) || a.price - b.price || a.volume - b.volume);
+  return rows;
+}
+
 class AKShareProvider extends DataProvider {
   constructor(opts) {
     const options = opts || {};
@@ -783,6 +817,8 @@ class AKShareProvider extends DataProvider {
     if (capability === "news") return this._fetchNews(params || {});
     if (capability === "sector") return this._fetchSector(params || {});
     if (capability === "sectorFundFlow") return this._fetchSectorFundFlow(params || {});
+    if (capability === "bigOrderFlow") return this._fetchBigOrderFlow(params || {});
+    if (capability === "bigOrder") return this._fetchBigOrder(params || {});
     if (capability === "hot") return this._fetchHot(params || {});
     if (capability === "tradeCalendar") return this._fetchTradeCalendar(params || {});
     if (capability === "technical") return deriveTechnical(this, params || {}, "腾讯");
@@ -2366,6 +2402,89 @@ class AKShareProvider extends DataProvider {
         rows: sliced,
       },
       meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；同花顺行业资金流排行，行业归类与资金口径可能与 ashareapi 不同，需按名称关联并核对" },
+    };
+  }
+
+  async _bigDealSnapshot() {
+    let result;
+    try {
+      result = await this._bridge({ action: "big_deal_ths", params: {} });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare big_deal_ths bridge 返回格式不符合预期");
+    }
+    return result.rows;
+  }
+
+  /**
+   * bigOrderFlow：同花顺「大单追踪」逐笔大单成交明细（最新的全市场约 5000 笔快照，按代码过滤）。
+   * 注意：不是交易所 L2 逐笔委托/逐笔成交，也不是 ashareapi 四方向口径；来源为同花顺公开页面的大单分档。
+   */
+  async _fetchBigOrderFlow(p) {
+    const codeFilter = p.code === undefined || p.code === null || p.code === "" ? null : normalizeCode(p.code);
+    const limit = clampInt(p.limit, 1, 5000, 200);
+    const rows = parseThsBigDealRows(await this._bigDealSnapshot()).filter((row) => !codeFilter || row.code === codeFilter);
+    const sliced = rows.slice(-limit);
+    if (!sliced.length) {
+      throw new ProviderError("NO_DATA", `同花顺大单追踪最新快照中未找到 ${codeFilter || "任何代码"} 的大单记录（仅覆盖最新约 5000 笔全市场大单，可能为非交易时段或该股近期无大单）`);
+    }
+    return {
+      source: this.name,
+      data: {
+        code: codeFilter || "all",
+        count: sliced.length,
+        fields: BIG_ORDER_FLOW_FIELDS.slice(),
+        units: { price: "元", volume: "股", amount: "元" },
+        rows: sliced,
+      },
+      meta: {
+        data_status: "open-licensed",
+        disclaimer: DISCLAIMER + "；同花顺大单追踪（AKShare stock_fund_flow_big_deal_ths）最新约 5000 笔全市场大单快照按代码过滤，成交额由万元换算为元、按契约主键去重；大单分档与买卖方向为同花顺口径（买盘/卖盘），不是交易所逐笔委托或官方 L2 数据，不可与 ashareapi 四方向逐笔大单直接等同",
+      },
+    };
+  }
+
+  /**
+   * bigOrder：由同花顺大单追踪最新快照按分钟聚合的派生分钟净额（buy=买盘大单成交额合计，sell=卖盘合计，net=buy-sell）。
+   * 注意：只覆盖该快照（约最新 5000 笔全市场大单）内的时间窗口，不是全天全量分钟序列。
+   */
+  async _fetchBigOrder(p) {
+    const code = normalizeCode(p.code || "sh600519");
+    const limit = clampInt(p.limit, 1, 240, 240);
+    const rows = parseThsBigDealRows(await this._bigDealSnapshot()).filter((row) => row.code === code);
+    const buckets = new Map();
+    for (const row of rows) {
+      const minute = row.time.slice(0, 16);
+      let b = buckets.get(minute);
+      if (!b) { b = { code, time: minute, buy: 0, sell: 0 }; buckets.set(minute, b); }
+      if (row.side === "买盘") b.buy += row.amount;
+      else if (row.side === "卖盘") b.sell += row.amount;
+    }
+    const out = Array.from(buckets.values())
+      .map((b) => ({ code: b.code, time: b.time, net: Math.round((b.buy - b.sell) * 100) / 100, buy: Math.round(b.buy * 100) / 100, sell: Math.round(b.sell * 100) / 100 }))
+      .filter((row) => row.buy !== 0 || row.sell !== 0)
+      .sort((a, b) => a.time.localeCompare(b.time))
+      .slice(-limit);
+    if (!out.length) {
+      throw new ProviderError("NO_DATA", `同花顺大单追踪最新快照中未找到 ${code} 的大单记录（仅覆盖最新约 5000 笔全市场大单，可能为非交易时段或该股近期无大单）`);
+    }
+    return {
+      source: this.name,
+      data: {
+        code,
+        count: out.length,
+        fields: BIG_ORDER_FIELDS.slice(),
+        units: { net: "元", buy: "元", sell: "元" },
+        rows: out,
+      },
+      meta: {
+        data_status: "open-licensed",
+        disclaimer: DISCLAIMER + "；bigOrder 为项目基于同花顺大单追踪最新约 5000 笔全市场快照按分钟聚合的派生值（buy=该分钟买盘大单成交额合计，sell=卖盘合计，net=buy-sell，单位元），仅覆盖快照窗口、不是全天全量分钟序列，非交易所或 ashareapi 官方 L2 数据",
+      },
     };
   }
 
