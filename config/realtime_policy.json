@@ -238,6 +238,13 @@
       "params": {
         "code": "sz300308"
       }
+    },
+    "bigOrderRank": {
+      "ttl_ms": 30000,
+      "stale_ms": 300000,
+      "params": {
+        "limit": 100
+      }
     }
   }
 }

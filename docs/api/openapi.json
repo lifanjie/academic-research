@@ -647,7 +647,8 @@
                 "fxSpot",
                 "usSpot",
                 "bigOrderFlow",
-                "bigOrder"
+                "bigOrder",
+                "bigOrderRank"
               ]
             }
           },

@@ -244,7 +244,7 @@
 | `bigOrderQueue` | `synthetic` |
 | `bigOrderHistory` | `synthetic` |
 | `bigOrderSplit` | `synthetic` |
-| `bigOrderRank` | `synthetic` |
+| `bigOrderRank` | `synthetic`、`akshare` |
 
 ## 归档记录字段
 

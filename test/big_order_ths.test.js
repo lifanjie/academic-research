@@ -74,18 +74,62 @@ test("bigOrder aggregates THS big deals into per-minute buy/sell/net (derived)",
   await assert.rejects(p.fetch("bigOrder", { code: "sz000001" }), (err) => err.code === "NO_DATA");
 });
 
+const RANK_ROWS = [
+  { "序号": 1, "股票代码": "301550", "股票简称": "斯菱智驱", "最新价": 138.92, "涨跌幅": "20.00%", "换手率": "8.53%", "流入资金": "10.59亿", "流出资金": "12.88亿", "净额": "-2.29亿", "成交额": "23.47亿" },
+  { "序号": 2, "股票代码": 2567, "股票简称": "唐人神", "最新价": 3.91, "涨跌幅": "1.00%", "换手率": "3.00%", "流入资金": "3745.79万", "流出资金": "3000.00万", "净额": "745.79万", "成交额": "5.14亿" },
+  { "序号": 3, "股票代码": "600519", "股票简称": "贵州茅台", "最新价": 1524.42, "涨跌幅": "-0.74%", "换手率": "0.30%", "流入资金": 550000000, "流出资金": 400000000, "净额": 150000000, "成交额": "23.47亿" },
+  { "序号": 4, "股票代码": "000001", "股票简称": "坏行", "流入资金": "n/a", "流出资金": "1亿", "净额": "n/a" },
+];
+
+test("bigOrderRank ranks THS individual fund-flow snapshot by net, converts 亿/万 to 元", async () => {
+  const requests = [];
+  const p = new AKShareProvider({
+    bridge: async (req) => { requests.push(req); return { ok: true, rows: RANK_ROWS }; },
+    now: () => Date.UTC(2026, 11, 24, 4, 30),
+  });
+  const res = await p.fetch("bigOrderRank", { limit: 10 });
+  assert.equal(requests[0].action, "fund_flow_individual_ths");
+  assert.equal(requests[0].params.symbol, "即时");
+  assert.equal(res.data.date, "2026-12-24");
+  assert.equal(res.data.sort, "net_in");
+  assert.equal(res.data.universe, 3, "invalid net row is skipped and codes are deduped");
+  assert.equal(res.data.count, 3);
+  assert.deepEqual(res.data.fields, ["date", "rank", "code", "name", "net", "buy", "sell"]);
+  assert.deepEqual(res.data.rows.map((r) => [r.rank, r.code, r.net]), [
+    [1, "sh600519", 150000000],
+    [2, "sz002567", 7457900],
+    [3, "sz301550", -229000000],
+  ]);
+  assert.equal(res.data.rows[1].buy, 37457900);
+  assert.equal(res.data.rows[1].sell, 30000000);
+  assert.equal(res.data.rows[2].buy, 1059000000);
+  assert.equal(res.data.rows[2].sell, 1288000000);
+  assert.equal(res.data.rows[0].date, "2026-12-24");
+  assert.equal(res.meta.data_status, "open-licensed");
+  assert.match(res.meta.disclaimer, /非东财\/ashareapi 主力净额口径/);
+
+  const asc = await p.fetch("bigOrderRank", { sort: "net_out", limit: 2 });
+  assert.deepEqual(asc.data.rows.map((r) => [r.rank, r.code]), [[1, "sz301550"], [2, "sz002567"]]);
+  await assert.rejects(p.fetch("bigOrderRank", { sort: "gain" }), (err) => err.code === "INVALID_PARAM");
+});
+
 test("config/policy: bigOrderFlow and bigOrder route to akshare and are exposed by realtime policy", () => {
   const policy = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "source_policy.json"), "utf8"));
   assert.deepEqual(policy.order.bigOrderFlow, ["akshare"]);
   assert.deepEqual(policy.order.bigOrder, ["akshare"]);
+  assert.deepEqual(policy.order.bigOrderRank, ["akshare"]);
   assert.equal(policy.crosscheck.bigOrderFlow, undefined, "single source: no crosscheck");
   const realtime = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "realtime_policy.json"), "utf8"));
   assert.equal(realtime.capabilities.bigOrderFlow.ttl_ms, 15000);
   assert.equal(realtime.capabilities.bigOrderFlow.params.code, "sz300308");
   assert.equal(realtime.capabilities.bigOrder.params.code, "sz300308");
+  assert.equal(realtime.capabilities.bigOrderRank.ttl_ms, 30000);
+  assert.equal(realtime.capabilities.bigOrderRank.params.limit, 100);
   const sources = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "data_sources.json"), "utf8"));
   const ak = sources.sources.find((s) => s.id === "akshare");
   assert.ok(ak.capabilities.includes("bigOrderFlow"));
   assert.ok(ak.capabilities.includes("bigOrder"));
+  assert.ok(ak.capabilities.includes("bigOrderRank"));
   assert.ok(new AKShareProvider({ bridge: async () => ({ ok: true, rows: [] }) }).capabilities().includes("bigOrderFlow"));
+  assert.ok(new AKShareProvider({ bridge: async () => ({ ok: true, rows: [] }) }).capabilities().includes("bigOrderRank"));
 });
