@@ -81,7 +81,7 @@ test("data API: health, openapi, catalog, provider, status and archive query sem
     r = await request(base, "GET", "/api/v1/sources");
     assert.equal(r.status, 200);
     assert.equal(r.data.ok, true);
-    assert.equal(r.data.summary.enabled, 34);
+    assert.equal(r.data.summary.enabled, 35);
     assert.ok(r.data.sources.some((s) => s.id === "eurostat" && s.status === "enabled"));
     const akshare = r.data.sources.find((s) => s.id === "akshare");
     assert.ok(akshare);

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-23",
+  "updated_at": "2026-12-24",
   "policy": "只允许 synthetic 或 open-licensed（必须有项目内许可文件 authorization_ref）。外部数据源在取得并保存许可/授权条款、确认使用范围并完成 Provider 实现与测试之前，保持 enabled=false；不得抓取未授权站点、绕过访问控制或限流。用户 2026-12-21 决定：排除所有需要申请或另行授权的外部数据源，仅使用免费公开数据源；新源不得要求申请、付费或另行授权，除非用户另行明确决定。",
   "sources": [
     {
@@ -14,6 +14,19 @@
       "authorization_ref": "licenses/imf/LICENSE.md",
       "provider_module": "src/imf_provider.js",
       "provider_class": "IMFProvider",
+      "capabilities": ["macro"]
+    },
+    {
+      "id": "bundesbank",
+      "name": "Deutsche Bundesbank SDMX REST",
+      "kind": "external",
+      "category": "macro",
+      "access": "公开 HTTPS SDMX REST API，无 API Key，按序列串行请求",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/bundesbank/LICENSE.md",
+      "provider_module": "src/bundesbank_provider.js",
+      "provider_class": "BundesbankProvider",
       "capabilities": ["macro"]
     },
     {

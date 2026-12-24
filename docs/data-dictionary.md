@@ -2538,6 +2538,7 @@
 | id | 名称 | kind | enabled | authorization | 能力 |
 |---|---|---|---|---|---|
 | `imf` | International Monetary Fund IMF DataMapper | external | 是 | open-licensed | `macro` |
+| `bundesbank` | Deutsche Bundesbank SDMX REST | external | 是 | open-licensed | `macro` |
 | `synthetic` | 合成样例 | synthetic | 是 | synthetic | `quote`、`kline`、`hot`、`finance`、`sector`、`sectorFundFlow`、`fundFlow`、`fundFlowMinute`、`fundFlowBatch`、`lhb`、`news`、`macro`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`institutionalResearchObjects`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`indexMembership`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`institutionRatingSummary`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`、`indexList`、`etfKlineHistory`、`minute`、`sectorList`、`flash`、`search`、`stockList`、`industryPe`、`financeSheet`、`financeRatios`、`etfPcf`、`financeIndicator`、`etfThsSpot`、`etfSize`、`etfProfile`、`etfHoldingsSummary`、`financeKeyIndicator`、`usKline`、`futuresKline`、`futuresSpot`、`fxSpot`、`bigOrder`、`bigOrderFlow`、`bigOrderQueue`、`bigOrderHistory`、`bigOrderSplit`、`bigOrderRank`、`usSpot` |
 | `eastmoney` | 东方财富 | external | 否 | - | `quote`、`kline`、`finance`、`fundFlow`、`lhb`、`sector`、`hot`、`news` |
 | `sina_finance` | 新浪财经 | external | 否 | - | `quote`、`kline`、`news`、`hot` |
@@ -2595,7 +2596,7 @@
 | `fundFlowBatch` | `synthetic`、`eastmoney_fundflow`、`tencent_fundflow` | - |
 | `lhb` | `synthetic`、`akshare`、`akshare_lhb_sina` | `eastmoney`、`tushare`、`sse`、`szse` |
 | `news` | `synthetic`、`akshare`、`akshare_news_ths` | `eastmoney`、`sina_finance` |
-| `macro` | `imf`、`synthetic`、`akshare`、`worldbank`、`bis`、`ecb`、`eurostat`、`oecd`、`boe`、`treasury`、`boc`、`rba`、`snb`、`boj`、`fed`、`norges`、`statcan` | `nbs`、`pbc` |
+| `macro` | `imf`、`bundesbank`、`synthetic`、`akshare`、`worldbank`、`bis`、`ecb`、`eurostat`、`oecd`、`boe`、`treasury`、`boc`、`rba`、`snb`、`boj`、`fed`、`norges`、`statcan` | `nbs`、`pbc` |
 | `tradeCalendar` | `synthetic`、`baostock`、`akshare` | - |
 | `technical` | `synthetic`、`baostock`、`akshare`、`akshare_sina` | - |
 | `shareholderCount` | `synthetic`、`akshare`、`akshare_shareholder_cninfo` | - |

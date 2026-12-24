@@ -9322,6 +9322,19 @@
       "terms_url": null
     },
     {
+      "id": "bundesbank",
+      "name": "Deutsche Bundesbank SDMX REST",
+      "kind": "external",
+      "enabled": true,
+      "authorization": "open-licensed",
+      "authorization_ref": "licenses/bundesbank/LICENSE.md",
+      "capabilities": [
+        "macro"
+      ],
+      "blockers": [],
+      "terms_url": null
+    },
+    {
       "id": "synthetic",
       "name": "合成样例",
       "kind": "synthetic",
@@ -10270,6 +10283,7 @@
     "macro": {
       "enabled_providers": [
         "imf",
+        "bundesbank",
         "synthetic",
         "akshare",
         "worldbank",
