@@ -86,9 +86,17 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
 - [ ] 发布前后 `dashboard.service` / `zhidaapi-site.service` 仍 active；nginx 配置有备份 `nginx-dashboard.conf.bak-academic-<ts>`；
 - [ ] 证据写入 `reports/evidence/deploy-<ts>.json`（release.js 输出）与 `reports/evidence/deploy-status-<ts>.json`。
 
-## 5. 首次上线实况（2026-12-24，将随实际执行更新）
+## 5. 首次上线实况（2026-12-24，已执行并验证）
 
-见 `reports/evidence/deploy-20261224.json`、`reports/evidence/deploy-status-20261224.json` 与 `docs/query-efficiency-cache-strategy.md` 的最终记录；`data/` 归档在本地与生产逐字节同源（发布包含 `data/`，`check` 两边均须 9,907 条 / errors 0）。
+- **发布包**：`academic-research-0.4.0-a4b5dc2-20261224-173552.tar.gz`（commit `a4b5dc2`，2,374,496 字节，sha256 `6559781e6c64b6a134568005402315e5653ccc6103bf10cc77c214f4c70b6bd4`）；本地门禁 `npm test` 512/512、`api:docs:check`、`data:docs:check` 均 exit 0；scp 后远端 `sha256sum -c` OK。
+- **首次部署（fresh install，无旧版本备份）**：全量解压 code + `data/` + `logs/`；`npm ci --omit=dev` 安装 4 个包（含 `@duckdb/node-api` Linux 绑定，4 s）。
+- **生产归档校验**：`check` → `ok=true, errors=0, records=9907, capabilities=100, files=127, legacy=53, v2=9854`；生产 `data/manifest.json` sha256 = `65faa11ae767a7a32bb1555896f3c227b9899904ff217ee4abac0060c57354c3`，与本地完全一致（未重新下载，随发布包推送）。
+- **生产读模型**：`readmodel-3aac61cf99abbb83-v2.duckdb`，version=2，9,907 行；`verify PASS checked=311 failures=0 fallbacks=0 duration_ms≈5995`。
+- **服务与路由**：`academic-research-api.service` active/enabled，MainPID 230607，4 个 worker；nginx 配置备份 `/etc/nginx/conf.d/nginx-dashboard.conf.bak-academic-20261224-173553`，`location /academic-api/` 已添加并 `nginx -t` + reload；本机 health 200，公网 `https://lifanjie.cn/academic-api/api/v1/health` 200，无 Key 访问 `/api/v1/metrics` 401。
+- **服务端冒烟（`deploy/prod_smoke.js`）**：`ok=true`，`failures=[]`；归档 `quote latest limit=5` → 200 / total=23 / returned=5 / `meta.read_model.engine=duckdb` / 弱 ETag `W/"e23909cb4a130dea8b2f2276"` / `cache-control=no-cache`；带 `If-None-Match` → 304 空体；导出 JSONL → `transfer-encoding=chunked`、`content-length=null`、`X-Export-Rows=23` 与正文 23 行一致；`/api/v1/metrics` 默认 → `aggregate.workers=4`、`workers.length=4`、`collection.complete=true`、`aggregate.http.requests_total=7`；`?local=1` 无 aggregate（pid 230616）。临时冒烟 Key 已撤销（生产 keys 文件 active=1/11）。
+- **密钥与邻接服务**：生产 `logs/api_keys.json` 权限 600，明文 `key` 字段计数 0（只有哈希/前缀）；`dashboard.service`、`zhidaapi-site.service` 仍 active；`https://lifanjie.cn/` 302、`/zhidaapi/` 200（未受影响）。
+- **证据文件**：`reports/evidence/deploy-20261224.json`（发布返回）、`reports/evidence/deploy-status-20261224.json`（status 只读复核）、`reports/evidence/deploy-prod-verify-20261224.txt`（数据哈希/权限/邻接服务/公网探测）、`reports/evidence/full-history-download-20261224.json`（本地全量下载 100 能力 / 9,907 行 / verify ok）。
+- **后续发布注意**：后续执行 `node tools/release.js deploy` 默认**保留**生产 `data/` 与 `logs/`（只覆盖代码与 deploy 文件），若要再次把本地归档同步覆盖生产需显式 `--sync-data`（会先备份到 `/opt/academic-research-backup-<ts>`）；回滚用 `node tools/release.js rollback`（首次部署无备份，回滚前需先有备份）。
 
 ## 6. 注意与后续
 

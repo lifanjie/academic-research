@@ -2,6 +2,8 @@
 
 机构版目标按每 IP 每分钟 600 次、每日 100,000 次、最多 50 个白名单 IP 设计。服务默认只监听回环地址，生产环境应放在反向代理或容器网络后，并显式启用非回环监听。
 
+> 阿里云 ECS（`47.116.72.228`，`/opt/academic-research`，systemd + nginx `/academic-api/`）的实际发布流程、数据推送与回滚见 [`aliyun-production-release.md`](aliyun-production-release.md)。
+
 **高并发查询推荐配置（2026-12-24 起）**：历史查询为 CPU 型，建议 `--workers 4`（不超过物理核数）；单 IP 默认 600 次/分钟 ≈ 10 rps，会远低于多 worker 的查询吞吐，面向高并发研究客户端时应显式提高 `ACADEMIC_API_RATE_LIMIT_PER_MINUTE`（本机在线实例使用 60000 次/分钟，约 1000 rps；多 worker 时每 worker 分得 `floor(值/workers)`）。每日额度仍由 `ACADEMIC_API_DAILY_QUOTA` 控制（默认 100,000/主体/日）。生产变更前先按 `reports/evidence/query-bench-20261224.cjs` 做只读压测。
 
 ## Docker Compose
