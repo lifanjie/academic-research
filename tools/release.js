@@ -263,6 +263,12 @@ echo "[8/8] smoke"
 node deploy/prod_smoke.js > /tmp/academic-smoke-$TS.json || { echo "prod_smoke failed"; cat /tmp/academic-smoke-$TS.json; exit 24; }
 cat /tmp/academic-smoke-$TS.json
 echo
+if [ -f deploy/prod_python_smoke.js ]; then
+  echo "[python-smoke] AKShare/BaoStock bridge (non-blocking; 1 upstream call each)"
+  AKSHARE_PYTHON=/opt/academic-research-venv/bin/python BAOSTOCK_PYTHON=/opt/academic-research-venv/bin/python node deploy/prod_python_smoke.js > /tmp/academic-python-smoke-$TS.json 2>/tmp/academic-python-smoke-$TS.err || true
+  cat /tmp/academic-python-smoke-$TS.json 2>/dev/null || true
+  echo
+fi
 echo "local_health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/v1/health)"
 echo "public_health=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-api/api/v1/health)"
 echo "public_metrics_no_key=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-api/api/v1/metrics)"
@@ -292,6 +298,8 @@ if [ -d /opt/academic-research ]; then
   echo "dir_size=$(du -sh . | cut -f1) data_size=$(du -sh data 2>/dev/null | cut -f1)"
   echo "readmodel=$(node tools/read_model.js status --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s.replace(/^\\uFEFF/,"").trim());console.log(JSON.stringify({fresh:j.fresh,version:j.model&&j.model.version,file:j.model&&j.model.file,rows:j.model&&j.model.rows,engine:j.engine_available}))}catch(e){console.log("parse_error")}})')"
   echo "cache=$(node tools/cache_gc.js status --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s.replace(/^\\uFEFF/,"").trim());console.log(JSON.stringify({realtime_files:j.realtime.files,realtime_bytes:j.realtime.bytes,realtime_expired:j.realtime.expired_files,provider_files:j.provider.files}))}catch(e){console.log("parse_error")}})')"
+  echo "python=$(/opt/academic-research-venv/bin/python -c 'import sys,akshare,baostock;print(sys.version.split()[0], \"akshare\", akshare.__version__, \"baostock\", getattr(baostock,\"__version__\",\"?\"))' 2>&1 | tail -1)"
+  echo "python_env_in_unit=$(systemctl cat academic-research-api 2>/dev/null | grep -cE 'AKSHARE_PYTHON|BAOSTOCK_PYTHON')"
   echo "backups=$(ls -d /opt/academic-research-backup-* 2>/dev/null | tail -3 | tr '\\n' ',')"
 fi
 echo "mem=$(free -m | sed -n 2p)"

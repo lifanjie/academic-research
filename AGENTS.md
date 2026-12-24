@@ -11,7 +11,8 @@
 - **发布流程**：先提交 git（发布包绑定干净 HEAD 与 sha256）→ `node tools/release.js deploy`（本地门禁、构建含 `data/` 归档与 `logs/api_keys.json` 哈希库的发布包、scp + 远端 sha256 校验、备份、解压、`npm ci --omit=dev`、归档 `check`、生产机重建并 `verify` DuckDB 读模型、systemd/nginx、`deploy/prod_smoke.js` 一次性 Key 冒烟）→ `node tools/release.js status` 复核；回滚 `node tools/release.js rollback`；参见 `docs/aliyun-production-release.md` 与 `tools/release.js`。
 - **数据推送策略**：本地 `data/` 是事实来源，随发布包推送避免生产重复下载（首次部署全量解压）；后续发布默认保留生产 `data/` 与 `logs/`，仅显式 `--sync-data` 才用本地数据覆盖（覆盖前自动备份 `/opt/academic-research-backup-<ts>`）。`.cache/readmodel` 不可跨机复制，必须在生产机 `node tools/read_model.js build` 并 `verify`。
 - **全量历史下载**：`node tools/download_full_history.js --out .cache/history-full --latest false --json`（全部快照；默认通过进程内临时只读 API 下载并逐文件 sha256 校验；`--base` 可对远程 API，Key 用 `--api-key-file`/环境变量、不打印）。
-- **安全红线不变**：不打印/不写报告 API Key 明文；`data/`、`logs/`、`releases/` 不入 git；生产 API 必须保持 `--require-key` 与回环监听；SSH 仅使用已信任主机密钥（不绕过 known_hosts 警告）；open-licensed 数据仍受原许可约束，不得公开或再分发。生产暂未部署 8766 后台与 Python `akshare`/`baostock`（实时上游端点需另行安装后启用；归档/读模型/指标/MCP 不受影响）。
+- **生产 Python 运行时（2026-12-24 已安装）**：专用 venv `/opt/academic-research-venv`（项目目录外，发布/回滚不覆盖），Python 3.13.3 + `akshare==1.20.81` + `baostock==0.9.3`；systemd 单元 `deploy/academic-research-api.service` 设置 `AKSHARE_PYTHON`/`BAOSTOCK_PYTHON` 指向该 venv；冒烟 `node deploy/prod_python_smoke.js`（版本导入 + AKShare `hist_tx`/BaoStock `kline_history` 各 1 次只读调用）通过。实时上游仍受各自限流/预算约束，不重试不绕过；8766 管理后台仍未部署。
+- **安全红线不变**：不打印/不写报告 API Key 明文；`data/`、`logs/`、`releases/` 不入 git；生产 API 必须保持 `--require-key` 与回环监听；SSH 仅使用已信任主机密钥（不绕过 known_hosts 警告）；open-licensed 数据仍受原许可约束，不得公开或再分发。
 
 ## 1. 项目结构与真相来源
 

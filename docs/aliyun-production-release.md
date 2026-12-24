@@ -10,15 +10,15 @@
 | 生产主机 | `47.116.72.228`（阿里云 ECS，Alibaba Cloud Linux 3，主机名 `iZuf6ev6e814cg6n9p9yncZ`） |
 | 登录方式 | 本地开发机 SSH 密钥（`ssh -o BatchMode=yes root@47.116.72.228`），不使用/不打印密码 |
 | 规格 | 2 核 / 约 7.5 GiB 可用内存 / 40 GiB 盘（约 26 GiB 空闲） |
-| 运行时 | Node v22.13.1（`/usr/local/bin/node`）、npm 10.9.2；Python 3.13.3（**未安装 akshare/baostock**，实时上游桥不可用；归档/读模型/指标不受影响） |
+| 运行时 | Node v22.13.1（`/usr/local/bin/node`）、npm 10.9.2；Python 3.13.3（`/usr/local/bin/python3`）+ 专用 venv `/opt/academic-research-venv`：**akshare 1.20.81、baostock 0.9.3** 已安装（systemd 单元设置 `AKSHARE_PYTHON`/`BAOSTOCK_PYTHON` 指向该 venv，实时上游桥可用） |
 | 已有服务 | `dashboard.service`（`/opt/dashboard`，127.0.0.1:8008）、`zhidaapi-site.service`（`/opt/zhidaapi`，127.0.0.1:8765）、nginx（80/443，`https://lifanjie.cn/`） |
 | 本项目目录 | `/opt/academic-research`（代码 + `data/` + `logs/` + `.cache/`；新增） |
-| systemd 单元 | `academic-research-api.service`（`deploy/academic-research-api.service`，`Restart=always`，`NODE_OPTIONS=--max-old-space-size=768`，4 worker，`--require-key`，仅监听回环 `127.0.0.1:8787`） |
+| systemd 单元 | `academic-research-api.service`（`deploy/academic-research-api.service`，`Restart=always`，`NODE_OPTIONS=--max-old-space-size=768`，`AKSHARE_PYTHON=/opt/academic-research-venv/bin/python`、`BAOSTOCK_PYTHON=/opt/academic-research-venv/bin/python`，4 worker，`--require-key`，仅监听回环 `127.0.0.1:8787`） |
 | 反向代理 | `/etc/nginx/conf.d/nginx-dashboard.conf` 内 `location /academic-api/ { proxy_pass http://127.0.0.1:8787/; ... }`（幂等添加；HTTPS `https://lifanjie.cn/academic-api/...`，去掉前缀转给 API） |
 | API 鉴权 | `--require-key`：除 `/api/v1/health`、`/api/v1/openapi.json` 外都需要 API Key（`X-API-Key` 或 `Authorization: Bearer`）；`/api/v1/metrics` 也需要 Key。生产使用 `logs/api_keys.json` 哈希库（首次部署随本地 `logs/api_keys.json` 推送，只含哈希/前缀、无明文；后续发布默认保留生产 logs）。**不要**把该文件提交到 git 或公开 |
 | 端口 | 8787 由 systemd 监听回环；外网只经 nginx 443 的 `/academic-api/`；8766 管理后台未部署（如需管理 Key，可后续增补；当前可用本地脚本/ApiKeyStore 写入） |
 
-> 实时能力说明：生产未安装 `akshare`/`baostock` Python 包，`/api/v1/realtime/*` 若要真实取数需按 `docs/data-sources-akshare.md` 安装 Python 依赖；当前发布范围是历史归档查询（DuckDB 读模型）、导出、批量、指标与 MCP HTTP。静态 `synthetic` 数据仅为样例，归档中 open-licensed 数据仍受原许可约束（仅本人非商业学术研究、不得公开再分发）；生产 API 必须保持 `--require-key`，不得开放匿名访问归档。
+> 实时能力说明：生产已安装 `akshare`/`baostock`（见 §7），`/api/v1/realtime/*` 可通过开放许可上游取数（受各上游限流/冷却约束，不重试不绕过；失败按策略返回 stale 或 502）。历史归档查询（DuckDB 读模型）、导出、批量、指标与 MCP HTTP 始终可用。静态 `synthetic` 数据仅为样例，归档中 open-licensed 数据仍受原许可约束（仅本人非商业学术研究、不得公开再分发）；生产 API 必须保持 `--require-key`，不得开放匿名访问归档。
 
 ## 2. 本地全量历史数据下载
 
@@ -68,7 +68,7 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
 6. `node tools/read_model.js build`（在**生产机**重建 DuckDB 模型——本地 `.cache/readmodel` 的 manifest 指纹含 inode/mtime，不可直接复用）与 `node tools/read_model.js verify`（必须 PASS、0 失败、0 回退）；
 7. 安装 `/etc/systemd/system/academic-research-api.service`（来自 `deploy/`），`daemon-reload`、`enable`、`restart`，`systemctl is-active` 必须 active；
 8. nginx：若 `/etc/nginx/conf.d/nginx-dashboard.conf` 无 `location /academic-api/`，备份后运行 `node deploy/nginx-add-academic.js` 插入并 `nginx -t`（失败自动回滚配置）→ `systemctl reload nginx`；
-9. 服务端冒烟 `node deploy/prod_smoke.js`：临时生成一次性 API Key（仅内存，不打印）→ 验证 health 200、无 Key 归档/指标 401、归档查询 200 且 `meta.read_model.engine=duckdb`、弱 ETag 与 304、流式导出（无 Content-Length、行数匹配 `X-Export-Rows`）、`/api/v1/metrics` 默认多 worker 聚合 `aggregate.workers=4` 且 `collection.complete=true`、`?local=1` 无 aggregate → 立即撤销该临时 Key；
+9. 服务端冒烟 `node deploy/prod_smoke.js`：临时生成一次性 API Key（仅内存，不打印）→ 验证 health 200、无 Key 归档/指标 401、归档查询 200 且 `meta.read_model.engine=duckdb`、弱 ETag 与 304、流式导出（无 Content-Length、行数匹配 `X-Export-Rows`）、`/api/v1/metrics` 默认多 worker 聚合 `aggregate.workers=4` 且 `collection.complete=true`、`?local=1` 无 aggregate → 立即撤销该临时 Key；随后执行 `deploy/prod_python_smoke.js`（非阻塞信息项）验证 akshare/baostock 导入与各一个 bridge 只读 action；
 10. 打印 `local_health`/`public_health`（经 nginx 443 的 `/academic-api/api/v1/health` 应为 200）、`public_metrics_no_key`（应为 401）、`service=enabled/active`、`workers=4`、`release_backup=...`、`ACADEMIC_RELEASE_OK`。
 
 **回滚**：`node tools/release.js rollback` 停止服务 → 当前目录改名 `/opt/academic-research-failed-<ts>` → `cp -a` 最近备份回 `/opt/academic-research` → 重启并检查 health（打印 `ROLLBACK_OK`）。首次部署前不存在旧版本，故首次发布失败时可直接停止并移除新单元/nginx location（保留备份与发布包用于排查）。
@@ -102,5 +102,24 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
 
 - 发布包包含 `data/`（归档）与 `logs/api_keys.json`（仅哈希/前缀），因此 `releases/` 必须保持在 `.gitignore` 中、不得提交或公开；发布包与备份仅存放在本机/生产机受控目录。
 - `--sync-data` 会用本地 `data/` 覆盖生产归档（用于把本地数据同步到生产）；执行前务必确认生产没有比本地更新的追加记录，备份会保留在 `/opt/academic-research-backup-<ts>`。
-- 生产未部署 8766 管理后台与 Python 数据源运行时；启用 `realtime` 端点或 8766 需另按 `docs/production-deployment.md` 与 `docs/data-sources-akshare.md` 增补。
+- 生产 Python 数据源运行时已安装（§7）；8766 管理后台仍未部署（如需管理 Key，可后续增补）。
 - 发布脚本使用已信任的 SSH 主机密钥（不跳过 known_hosts 校验）；若主机密钥变化，先与用户确认，不绕过警告。
+
+## 7. 生产 Python 数据源运行时（2026-12-24 安装并验证）
+
+- **位置**：专用 venv `/opt/academic-research-venv`（位于项目目录之外，发布/回滚代码不覆盖它；磁盘占用约 320 MB）。
+- **版本**：Python 3.13.3；`akshare==1.20.81`（与本地一致）；`baostock==0.9.3`（与本地一致）。pip 源为阿里云内网镜像（`mirrors.cloud.aliyuncs.com`）；依赖含 pandas 3.1.2 / numpy 2.5.5 / lxml 6.2.1 / requests 2.34.2 / beautifulsoup4 4.15.0 / curl_cffi 0.17.1 / mini-racer 0.14.1 等。
+- **安装命令（等价）**：
+  ```bash
+  python3 -m venv /opt/academic-research-venv
+  /opt/academic-research-venv/bin/python -m pip install --upgrade pip
+  /opt/academic-research-venv/bin/python -m pip install akshare==1.20.81 baostock==0.9.3
+  ```
+- **服务接线**：`deploy/academic-research-api.service` 增加
+  `Environment=AKSHARE_PYTHON=/opt/academic-research-venv/bin/python` 与
+  `Environment=BAOSTOCK_PYTHON=/opt/academic-research-venv/bin/python`；通过 `node tools/release.js deploy` 重新发布后 `systemctl cat academic-research-api` 可见（也可临时 `systemctl edit` 但应保持 repo 模板为真相来源）。
+- **验证证据**：
+  - 安装日志 `reports/evidence/prod-python-install-20261224.txt`：`pip_exit=0`，`akshare 1.20.81` / `baostock_import ok`（Python 3.13.3），venv 320M。
+  - Bridge 冒烟 `reports/evidence/prod-python-smoke-20261224.json`（`deploy/prod_python_smoke.js`）：`ok=true, failures=[]`；`akshare_bridge`（`hist_tx`，sh600519 2026-11-20..2026-12-19）`ok=true, rows=21`；`baostock_bridge`（`kline_history`，sh.600519 同日线前复权）`ok=true, rows=21`；版本探测 python 3.13.3、akshare 1.20.81、baostock 模块自报 `00.9.30`（pip 显示 0.9.3）。
+  - 之后发布流程中 `deploy/prod_python_smoke.js` 作为非阻塞信息项执行；服务健康/归档/读模型/指标仍以 `deploy/prod_smoke.js` 为准。
+- **注意**：实时上游受 AKShare/BaoStock 自身限流、交易日与网络可达性影响（不重试不绕过；`akshare_bridge` 串行 + 限流冷却，`baostock` 串行 + 每日预算），冒烟只各调用 1 次；实时端点首次调用为上游延迟（AKShare 全市场快照可达十余秒），网关按 TTL/singleflight/SWR/stale 策略处理。

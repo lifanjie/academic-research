@@ -13,7 +13,8 @@ description: 在数据聚焦项目（D:\academic-research，学术研究数据�
 - **发布命令**：`git commit`（干净 HEAD）→ `node tools/release.js deploy`（自动：本地 `npm test`/docs 检查 → 构建 `releases/*.tar.gz` + sha256 manifest（含 `data/` 归档与 `logs/api_keys.json` 哈希库）→ scp + 远端 sha256 → 备份 → 解压 → `npm ci --omit=dev` → `academic_data_ops.js check` → 生产机 `read_model build` + `verify` → systemd/nginx → `deploy/prod_smoke.js` 一次性 Key 冒烟）→ `node tools/release.js status` 复核；回滚 `node tools/release.js rollback`。详见 `docs/aliyun-production-release.md`。
 - **数据推送**：首次发布（生产无 data/manifest.json）随包解压本地 `data/`（避免生产重复下载）；后续发布默认保留生产 `data/` 与 `logs/`，只有明确需要以本地覆盖生产时用 `--sync-data`（覆盖前自动备份 `/opt/academic-research-backup-<ts>`）。生产 `.cache/readmodel` 必须在生产机重建（指纹含本机 inode/mtime）。
 - **全量历史下载**：`node tools/download_full_history.js --out .cache/history-full --latest false --json`（全部 append-only 快照；HTTP 导出 + `mirror_manifest.json` sha256 校验；行数须等于归档 manifest 记录数）。远程 API 用 `--base` + `--api-key-file`/`ACADEMIC_API_KEY`（不打印 Key）。
-- **安全**：`data/`、`logs/`、`releases/` 不入 git；不打印/不写报告 API Key 明文；生产 API 必须 `--require-key` 且仅回环监听；SSH 只用已信任主机密钥，不绕过 known_hosts 警告；生产未装 Python akshare/baostock（实时上游端点需另装，归档/读模型/指标/MCP 不受影响）。
+- **生产 Python 运行时**：`/opt/academic-research-venv`（项目目录外）已装 Python 3.13.3 + akshare 1.20.81 + baostock 0.9.3；systemd 单元设置 `AKSHARE_PYTHON`/`BAOSTOCK_PYTHON` 指向它；冒烟 `node deploy/prod_python_smoke.js`（各 1 次只读 bridge 调用，非阻塞信息项）。实时上游仍受限流/预算约束，不重试不绕过；8766 后台未部署。
+- **安全**：`data/`、`logs/`、`releases/` 不入 git；不打印/不写报告 API Key 明文；生产 API 必须 `--require-key` 且仅回环监听；SSH 只用已信任主机密钥，不绕过 known_hosts 警告；实时上游端点依赖上述 venv（不装则 502）。
 
 ## 0. 每次开工固定动作
 
