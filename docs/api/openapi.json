@@ -648,7 +648,8 @@
                 "usSpot",
                 "bigOrderFlow",
                 "bigOrder",
-                "bigOrderRank"
+                "bigOrderRank",
+                "bigOrderHistory"
               ]
             }
           },

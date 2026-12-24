@@ -118,6 +118,7 @@ test("config/policy: bigOrderFlow and bigOrder route to akshare and are exposed 
   assert.deepEqual(policy.order.bigOrderFlow, ["akshare"]);
   assert.deepEqual(policy.order.bigOrder, ["akshare"]);
   assert.deepEqual(policy.order.bigOrderRank, ["akshare"]);
+  assert.deepEqual(policy.order.bigOrderHistory, ["akshare"]);
   assert.equal(policy.crosscheck.bigOrderFlow, undefined, "single source: no crosscheck");
   const realtime = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "realtime_policy.json"), "utf8"));
   assert.equal(realtime.capabilities.bigOrderFlow.ttl_ms, 15000);
@@ -125,11 +126,47 @@ test("config/policy: bigOrderFlow and bigOrder route to akshare and are exposed 
   assert.equal(realtime.capabilities.bigOrder.params.code, "sz300308");
   assert.equal(realtime.capabilities.bigOrderRank.ttl_ms, 30000);
   assert.equal(realtime.capabilities.bigOrderRank.params.limit, 100);
+  assert.equal(realtime.capabilities.bigOrderHistory.ttl_ms, 60000);
+  assert.equal(realtime.capabilities.bigOrderHistory.params.code, "sh600519");
+  assert.equal(realtime.capabilities.bigOrderHistory.params.limit, 100);
   const sources = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "data_sources.json"), "utf8"));
   const ak = sources.sources.find((s) => s.id === "akshare");
   assert.ok(ak.capabilities.includes("bigOrderFlow"));
   assert.ok(ak.capabilities.includes("bigOrder"));
   assert.ok(ak.capabilities.includes("bigOrderRank"));
+  assert.ok(ak.capabilities.includes("bigOrderHistory"));
   assert.ok(new AKShareProvider({ bridge: async () => ({ ok: true, rows: [] }) }).capabilities().includes("bigOrderFlow"));
   assert.ok(new AKShareProvider({ bridge: async () => ({ ok: true, rows: [] }) }).capabilities().includes("bigOrderRank"));
+  assert.ok(new AKShareProvider({ bridge: async () => ({ ok: true, rows: [] }) }).capabilities().includes("bigOrderHistory"));
+});
+
+test("bigOrderHistory degrades to daily 大单净流入-净额 via existing fund_flow_individual action", async () => {
+  const requests = [];
+  const p = new AKShareProvider({ bridge: async (req) => {
+    requests.push(req);
+    return { ok: true, rows: [
+      { "日期": "2026-12-24", "大单净流入-净额": 1234567.5, "主力净流入-净额": 9999 },
+      { "日期": "2026-12-23", "大单净流入-净额": -2345678.25 },
+      { "日期": "2026-12-24", "大单净流入-净额": 111 },
+      { "日期": "bad", "大单净流入-净额": 5 },
+      { "日期": "2026-12-22", "大单净流入-净额": null },
+    ] };
+  } });
+  const res = await p.fetch("bigOrderHistory", { code: "600519", limit: 10 });
+  assert.equal(requests[0].action, "fund_flow_individual");
+  assert.deepEqual(requests[0].params, { symbol: "600519", market: "sh" });
+  assert.deepEqual(res.data.fields, ["code", "date", "net", "buy", "sell"]);
+  assert.equal(res.data.count, 2);
+  assert.deepEqual(res.data.rows, [
+    { code: "sh600519", date: "2026-12-24", net: 1234567.5, buy: null, sell: null },
+    { code: "sh600519", date: "2026-12-23", net: -2345678.25, buy: null, sell: null },
+  ]);
+  assert.equal(res.meta.data_status, "open-licensed");
+  assert.match(res.meta.disclaimer, /仅 net=「大单净流入-净额」/);
+  const lim = await p.fetch("bigOrderHistory", { code: "sh600519", limit: 1 });
+  assert.equal(lim.data.count, 1);
+  assert.equal(lim.data.rows[0].date, "2026-12-24", "limit keeps the most recent date (descending)");
+  await assert.rejects(p.fetch("bigOrderHistory", { code: "bad" }), (err) => err.code === "INVALID_PARAM");
+  const empty = new AKShareProvider({ bridge: async () => ({ ok: true, rows: [{ "日期": "2026-12-24", "大单净流入-净额": null }] }) });
+  await assert.rejects(empty.fetch("bigOrderHistory", { code: "sh600519" }), (err) => err.code === "NO_DATA");
 });

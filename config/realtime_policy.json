@@ -245,6 +245,14 @@
       "params": {
         "limit": 100
       }
+    },
+    "bigOrderHistory": {
+      "ttl_ms": 60000,
+      "stale_ms": 600000,
+      "params": {
+        "code": "sh600519",
+        "limit": 100
+      }
     }
   }
 }

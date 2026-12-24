@@ -2,17 +2,25 @@
 
 ## 结论
 
-`bigOrderFlow`（逐笔大单成交明细）、`bigOrder`（分钟级大单净额，项目派生）、`bigOrderRank`（全市场净额排行，项目按净额重排）从 **synthetic-only 升级为 AKShare 真实源**，均经 `scripts/akshare_bridge.py` 白名单 action 调用 AKShare 1.20.81 的同花顺公开页面（无 API Key、无需申请）：
+`bigOrderFlow`（逐笔大单成交明细）、`bigOrder`（分钟级大单净额，项目派生）、`bigOrderRank`（全市场净额排行，项目按净额重排）、`bigOrderHistory`（逐日大单净额，东财降级源）从 **synthetic-only 升级为真实源**，均经 `scripts/akshare_bridge.py` 白名单 action 调用 AKShare 1.20.81 的公开数据接口（无 API Key、无需申请）：
 
 | 能力 | bridge action | AKShare 函数 | 源 |
 |---|---|---|---|
 | `bigOrderFlow` | `big_deal_ths` | `stock_fund_flow_big_deal_ths()` | 同花顺大单追踪 `https://data.10jqka.com.cn/funds/ddzz` |
 | `bigOrder` | `big_deal_ths`（同上，按分钟聚合） | `stock_fund_flow_big_deal_ths()` | 同上（派生） |
 | `bigOrderRank` | `fund_flow_individual_ths` | `stock_fund_flow_individual_ths(symbol="即时")` | 同花顺个股资金流 `https://data.10jqka.com.cn/funds/ggzjl/` |
+| `bigOrderHistory` | `fund_flow_individual`（已有 action，与 `fundFlow` 共用） | `stock_fund_flow_individual_hist_em(symbol, market)` | 东方财富历史个股资金流（datacenter 接口，受东财作用域限流冷却约束） |
 
-catalog 能力数仍为 **116**；AKShare 声明能力 **106 → 109**；剩余 3 个 L2 契约（`bigOrderQueue` / `bigOrderHistory` / `bigOrderSplit`）仍只有 synthetic 样例。
+catalog 能力数仍为 **116**；AKShare 声明能力 **106 → 110**；剩余 2 个 L2 契约（`bigOrderQueue` / `bigOrderSplit`）仍只有 synthetic 样例。
 
 **重要边界**：同花顺大单追踪是公开页面的大单分档快照（最新约 5000 笔全市场大单），个股资金流是约 5200 只沪深京个股的即时快照；二者**都不是交易所逐笔委托/逐笔成交，也不是 ashareapi 的 L2 官方数据**。本项目不宣称交易所或 L2 官方授权，数据仅用于本人非商业学术研究、本地缓存/归档、不公开不再分发（许可与数据声明见 `licenses/akshare/LICENSE.md`）。
+
+## 来源与口径三：东财历史个股资金流（bigOrderHistory，降级实现）
+
+- 复用已有 `fundFlow` 能力的 bridge action `fund_flow_individual`（`ak.stock_fund_flow_individual_hist_em(symbol, market)`，属东财作用域，沿用桥接的东财串行/冷却约束；冷却期内返回 `AKSHARE_RATE_LIMITED`，不重试、不绕过限流）。
+- **只映射 `net`**：源列「大单净流入-净额」（元，正=净流入，负=净流出）→ `net`；`buy` / `sell` 源端不提供 → `null`（降级字段，与 BaoStock 降级备份的处理一致）。
+- 字段（与 catalog 一致）：`code, date, net, buy, sell`；`date` 为 `YYYY-MM-DD`；按日期**倒序**（最新在前），`limit` 取最近 N 个交易日（1–100，默认 100）；按日期去重，无效日期或 `大单净流入-净额` 为空的行跳过。
+- 口径警示：东财「大单净流入-净额」按东财单笔金额分档口径统计，与 ashareapi L2 历史大单净额（逐笔大单口径）可能不同，不可直接横比；meta.disclaimer 显式标注。
 
 ## 来源与口径一：同花顺大单追踪（bigOrderFlow / bigOrder）
 
@@ -77,11 +85,11 @@ catalog 能力数仍为 **116**；AKShare 声明能力 **106 → 109**；剩余 
 ## 变更清单
 
 - `scripts/akshare_bridge.py`：新增白名单 action `big_deal_ths`（`call_big_deal_ths` → `ak.stock_fund_flow_big_deal_ths()`）与 `fund_flow_individual_ths`（`call_fund_flow_individual_ths` → `ak.stock_fund_flow_individual_ths(symbol=...)`，仅允许 即时/3日排行/5日排行/10日排行/20日排行）；均不属于东财作用域，沿用统一串行队列与最小间隔（不绕过源端限流）。
-- `src/akshare_provider.js`：`CAPABILITIES` 增加 `bigOrder`、`bigOrderFlow`、`bigOrderRank`；新增 `parseThsBigDealRows`、`parseCnAmount`、`_bigDealSnapshot`、`_fetchBigOrderFlow`、`_fetchBigOrder`、`_fetchBigOrderRank`。
-- `config/data_sources.json`：`akshare.capabilities` 增加 `bigOrder`、`bigOrderFlow`、`bigOrderRank`。
-- `config/source_policy.json`：`order.bigOrderFlow=["akshare"]`、`order.bigOrder=["akshare"]`、`order.bigOrderRank=["akshare"]`（单源，不配置 crosscheck）。
-- `config/realtime_policy.json`：`bigOrderFlow`（ttl 15s / stale 120s，params `{code:"sz300308", limit:200}`）、`bigOrder`（ttl 15s / stale 120s，params `{code:"sz300308"}`）、`bigOrderRank`（ttl 30s / stale 300s，params `{limit:100}`）。
-- `test/big_order_ths.test.js`：5 项（映射/单位/去重/limit；NO_DATA/INVALID_PARAM；派生分钟聚合；bigOrderRank 排序/单位解析/日期/sort 参数；策略与能力声明）。
+- `src/akshare_provider.js`：`CAPABILITIES` 增加 `bigOrder`、`bigOrderFlow`、`bigOrderRank`、`bigOrderHistory`；新增 `parseThsBigDealRows`、`parseCnAmount`、`_bigDealSnapshot`、`_fetchBigOrderFlow`、`_fetchBigOrder`、`_fetchBigOrderRank`、`_fetchBigOrderHistory`。
+- `config/data_sources.json`：`akshare.capabilities` 增加 `bigOrder`、`bigOrderFlow`、`bigOrderRank`、`bigOrderHistory`。
+- `config/source_policy.json`：`order.bigOrderFlow=["akshare"]`、`order.bigOrder=["akshare"]`、`order.bigOrderRank=["akshare"]`、`order.bigOrderHistory=["akshare"]`（单源，不配置 crosscheck）。
+- `config/realtime_policy.json`：`bigOrderFlow`（ttl 15s / stale 120s，params `{code:"sz300308", limit:200}`）、`bigOrder`（ttl 15s / stale 120s，params `{code:"sz300308"}`）、`bigOrderRank`（ttl 30s / stale 300s，params `{limit:100}`）、`bigOrderHistory`（ttl 60s / stale 600s，params `{code:"sh600519", limit:100}`）。
+- `test/big_order_ths.test.js`：6 项（映射/单位/去重/limit；NO_DATA/INVALID_PARAM；派生分钟聚合；bigOrderRank 排序/单位解析/日期/sort 参数；bigOrderHistory 降级映射；策略与能力声明）。
 - `docs/api/*`、`docs/data-dictionary.*`：已通过 `npm run api:docs`、`npm run data:docs` 重新生成。
 - 顺带修复（上一轮提交）：`src/imf_provider.js` 的 `IMFProvider` 未继承 `DataProvider`，导致 `provider_loader` 加载全部已启用源时 `fetch`/`aggregate` CLI 报 `PROVIDER_LOAD_FAILED: imf: Provider 必须继承 DataProvider`；已改为 `extends DataProvider` 并在 `test/imf_provider.test.js` 增加加载器门禁回归测试（`loadConfiguredProviders().ok === true`）。
 
@@ -97,9 +105,15 @@ catalog 能力数仍为 **116**；AKShare 声明能力 **106 → 109**；剩余 
 - `node tools/academic_data_ops.js check --json`：exit 0，`ok=true`，archive `capabilities=93, files=119, manifest_records=9845, parsed_records=9845, schema_v2=9792, legacy=53, duplicate_snapshots=2722, errors=0`；provider checks **116**。
 - `npm test`：**471/471 通过**；`npm run api:docs:check`、`npm run data:docs:check` 均 exit 0。
 
+### 第 3 轮补充：bigOrderHistory（东财降级源）
+
+- 实网（2026-12-24 12:41:04，冷却到期后单次尝试）：`node tools/academic_data_ops.js fetch bigOrderHistory --params '{"code":"sh600519","limit":5}' --json` → `ok=false` / `ALL_SOURCES_FAILED akshare:AKSHARE_RATE_LIMITED`；错误明细 `Push2RateLimitError: 东方财富 push2 行情服务器断开了连接…当前 IP 被临时限流`，桥接已进入 eastmoney 冷却（约 300s，至 12:46:05），按源提示**停止重试**。因此本轮**未取得 bigOrderHistory 实网行、未写入其归档**；`stock_fund_flow_individual_hist_em` 的列名映射与已在线运行的 `fundFlow` 能力（`_fetchFundFlow`）共用同一 action 与同一列「大单净流入-净额」，并由 6 项 mock 单测锁定。
+- `npm test`：**472/472 通过**（新增 bigOrderHistory 1 项）。
+
 ## 未完成 / 限制
 
-1. `bigOrderQueue`（挂单撤单队列）、`bigOrderHistory`（100 日历史大单）、`bigOrderSplit`（主动/被动四分解）仍只有 synthetic 样例；同花顺大单追踪/个股资金流不提供这些字段（无委托队列、无四方向拆分、无逐日历史），需另找合规公开源。东方财富历史个股资金流 action `fund_flow_individual` 已存在但 2026-12-24 12:30 实测仍在 `AKSHARE_RATE_LIMITED` 冷却中，本轮未基于它新增能力。
+1. `bigOrderQueue`（挂单撤单队列）、`bigOrderSplit`（主动/被动四分解）仍只有 synthetic 样例；同花顺大单追踪/个股资金流与东财历史个股资金流均不提供委托队列或四方向拆分字段，需另找合规公开源。
+1.1 `bigOrderHistory` 为降级实现：仅 `net=东财「大单净流入-净额」` 有值，`buy` / `sell` 为 `null`；口径与 ashareapi L2 历史大单净额可能不同；东财 datacenter 接口受 IP 限流影响，冷却期间（`AKSHARE_RATE_LIMITED`）不会返回数据，桥接不重试、不绕过限流。
 2. 同花顺大单追踪只保留最新约 5000 笔全市场快照，**无法回溯**；`bigOrder` 只覆盖快照窗口内分钟桶、不是全天全量序列。
 3. 口径差异：同花顺大单为「买盘/卖盘」分档（ashareapi 为「主动买/被动买/主动卖/被动卖」四方向）；同花顺个股资金流「净额」不等于东财「主力净额」。均不可直接逐字段等同。
 4. `bigOrderRank` 的 `date` 为抓取时刻北京时间日期（源不返回交易日），非交易日/盘前运行时可能标成当天而非最近交易日；`net/buy/sell` 受源端亿/万 2 位小数字符串精度限制。

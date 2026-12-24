@@ -9573,6 +9573,7 @@
         "bigOrder",
         "bigOrderFlow",
         "bigOrderRank",
+        "bigOrderHistory",
         "hot",
         "tradeCalendar",
         "technical",
@@ -11016,7 +11017,8 @@
     },
     "bigOrderHistory": {
       "enabled_providers": [
-        "synthetic"
+        "synthetic",
+        "akshare"
       ],
       "disabled_providers": []
     },

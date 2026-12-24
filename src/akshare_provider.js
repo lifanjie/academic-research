@@ -177,6 +177,7 @@ const SECTOR_FUND_FLOW_FIELDS = ["period", "name", "industry_index", "change_pct
 const BIG_ORDER_FLOW_FIELDS = ["code", "time", "price", "volume", "amount", "side"];
 const BIG_ORDER_FIELDS = ["code", "time", "net", "buy", "sell"];
 const BIG_ORDER_RANK_FIELDS = ["date", "rank", "code", "name", "net", "buy", "sell"];
+const BIG_ORDER_HISTORY_FIELDS = ["code", "date", "net", "buy", "sell"];
 const INDUSTRY_PE_FIELDS = ["change_date", "industry_classification", "industry_level", "industry_code", "industry_name", "company_count", "included_company_count", "total_market_cap_static", "net_profit_static", "static_pe_weighted", "static_pe_median", "static_pe_arithmetic"];
 const SEARCH_FIELDS = ["code", "name", "type"];
 const STOCK_LIST_FIELDS = ["code", "name", "market", "listedDate", "industry", "sector"];
@@ -502,7 +503,7 @@ const FUND_HOLDINGS_DETAIL_FIELDS = [
 ];
 const BUFFETT_INDEX_FIELDS = ["trade_date", "close", "total_market_value", "gdp"];
 const EQUITY_BOND_SPREAD_FIELDS = ["trade_date", "hs300_index", "equity_bond_spread", "equity_bond_spread_ma"];
-const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot"];
+const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "bigOrderHistory", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function clampInt(value, min, max, fallback) {
@@ -837,6 +838,7 @@ class AKShareProvider extends DataProvider {
     if (capability === "bigOrderFlow") return this._fetchBigOrderFlow(params || {});
     if (capability === "bigOrder") return this._fetchBigOrder(params || {});
     if (capability === "bigOrderRank") return this._fetchBigOrderRank(params || {});
+    if (capability === "bigOrderHistory") return this._fetchBigOrderHistory(params || {});
     if (capability === "hot") return this._fetchHot(params || {});
     if (capability === "tradeCalendar") return this._fetchTradeCalendar(params || {});
     if (capability === "technical") return deriveTechnical(this, params || {}, "腾讯");
@@ -2573,6 +2575,60 @@ class AKShareProvider extends DataProvider {
       meta: {
         data_status: "open-licensed",
         disclaimer: DISCLAIMER + "；bigOrderRank 为同花顺个股资金流即时全市场快照（AKShare stock_fund_flow_individual_ths，约 5200 只沪深京个股）经项目按「净额」重排并生成 rank 的派生排行：buy=流入资金、sell=流出资金、net=净额（元，同花顺口径，非东财/ashareapi 主力净额口径，不可直接横比）；源端金额字符串仅保留亿/万 2 位小数，buy−sell 与 net 可能存在舍入差；date 为抓取时刻的北京时间日期（源不返回交易日）",
+      },
+    };
+  }
+
+  /**
+   * bigOrderHistory：逐日「大单净额」历史（降级实现：仅 net 有值）。
+   * 复用已有 fundFlow 能力的东财 action `fund_flow_individual`（AKShare stock_fund_flow_individual_hist_em）：
+   *   net = 源列「大单净流入-净额」（元，正=净流入负=净流出）；buy/sell 源端不提供 → null；
+   * 源返回按日期倒序（最新在前），limit 取最近 N 个交易日（1–100，默认 100）。
+   * 该 action 属东财作用域：受 AKShare 桥接的东财串行/冷却约束，不重试、不绕过限流。
+   */
+  async _fetchBigOrderHistory(p) {
+    const code = normalizeCode(p.code || "sh600519");
+    const market = code.slice(0, 2);
+    const symbol = code.slice(2);
+    const limit = clampInt(p.limit, 1, 100, 100);
+    let result;
+    try {
+      result = await this._bridge({ action: "fund_flow_individual", params: { symbol, market } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare bigOrderHistory（fund_flow_individual）bridge 返回格式不符合预期");
+    }
+    const byDate = new Map();
+    for (const row of result.rows) {
+      if (!row) continue;
+      const date = String(row["日期"] || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || byDate.has(date)) continue;
+      const net = num(row["大单净流入-净额"]);
+      if (net === null) continue;
+      byDate.set(date, { code, date, net, buy: null, sell: null });
+    }
+    const rows = Array.from(byDate.values())
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, limit);
+    if (!rows.length) {
+      throw new ProviderError("NO_DATA", `未找到 ${code} 的逐日大单净额记录（源端可能未返回「大单净流入-净额」列或该股无历史资金流数据）`);
+    }
+    return {
+      source: this.name,
+      data: {
+        code,
+        count: rows.length,
+        fields: BIG_ORDER_HISTORY_FIELDS.slice(),
+        units: { net: "元" },
+        rows,
+      },
+      meta: {
+        data_status: "open-licensed",
+        disclaimer: DISCLAIMER + "；bigOrderHistory 为降级实现：复用东财历史个股资金流（AKShare stock_fund_flow_individual_hist_em，action fund_flow_individual），仅 net=「大单净流入-净额」（元，逐日，最新在前，最多 100 个交易日），buy/sell 源端不提供为 null；大单口径与 ashareapi L2 历史大单净额可能不同，不可直接横比",
       },
     };
   }

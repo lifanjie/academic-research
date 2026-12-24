@@ -62,6 +62,9 @@
     "bigOrderRank": [
       "akshare"
     ],
+    "bigOrderHistory": [
+      "akshare"
+    ],
     "sector": [
       "akshare",
       "akshare_sector_sina"

@@ -242,7 +242,7 @@
 | `bigOrder` | `synthetic`、`akshare` |
 | `bigOrderFlow` | `synthetic`、`akshare` |
 | `bigOrderQueue` | `synthetic` |
-| `bigOrderHistory` | `synthetic` |
+| `bigOrderHistory` | `synthetic`、`akshare` |
 | `bigOrderSplit` | `synthetic` |
 | `bigOrderRank` | `synthetic`、`akshare` |
 

@@ -401,6 +401,7 @@
         "bigOrder",
         "bigOrderFlow",
         "bigOrderRank",
+        "bigOrderHistory",
         "hot",
         "tradeCalendar",
         "technical",
