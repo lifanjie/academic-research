@@ -202,3 +202,17 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
 - 保留不变：归档记录字段、`licenses/`、`config/data_sources.json` 的来源/许可元数据、`/api/v1/sources` 来源清单、各 Provider `DISCLAIMER`（含必需署名/许可条款）、`src/catalog.js` 描述及记录级 `attribution`。
 - 验证：`npm test` **512/512 pass**；`api:docs:check`、`data:docs:check` 通过；`academic_data_ops.js check` ok=true / errors=0 / 9,907 条；发布包 `academic-research-0.4.0-3b9f4e5-20261224-224802.tar.gz`（sha256 `8d035718f99840969533817b208edb443fec6e409677637c0906f6b30af93362`），备份 `/opt/academic-research-backup-20261224-224803`；`prod_smoke`、`prod_admin_smoke`、`python-smoke` 均 `ok=true`；服务 active（API/admin），本机与公网 health 200。
 - 生产运行时核对（`reports/evidence/r9-branding-verify.json`，`ok=true`）：`/api/v1/health` service=`academic-research`；`/api/v1/status` project.name=`academic-research` 且 disclaimer 以 `academic-research 数据：` 开头；OpenAPI `info.title=academic-research`、summary 含 academic-research、info 无上游清单；MCP initialize `serverInfo.name=academic-research`、instructions 以 `academic-research` 开头且无上游清单；后台 `/` 标题/品牌为 `academic-research`、`/api/health` service=`academic-research`；记录级字段保留：`quote` 归档返回 `source=akshare_sina, authorization=open-licensed, authorization_ref=licenses/akshare/LICENSE.md, data_status=open-licensed`，`macro` 归档返回 `source=bcb, attribution="Banco Central do Brasil (BCB), SGS", authorization_ref=licenses/bcb/LICENSE.md`，实时 `quote` 返回 `source=akshare` 且 `meta.disclaimer="AKShare 数据来源；仅为学术研究数据整理，不构成投资建议。许可与数据声明：licenses/akshare/LICENSE.md"`。
+
+## 12. 接口返回隐藏上游 Provider 声明（2026-12-24）
+
+- 需求：接口返回信息隐藏类似 `AKShare 数据来源；仅为学术研究数据整理，不构成投资建议。许可与数据声明：licenses/akshare/LICENSE.md` 的上游 Provider 专属声明。
+- 实现（commit `65b86ec`，`src/realtime_gateway.js`）：
+  - 引入 `data_access.js` 的通用 `DISCLAIMER`；`REALTIME_DISCLAIMER` 改为同一通用声明（`academic-research 数据：仅为学术研究数据整理，不构成投资建议；归档可能包含合成样例（data_status=sample）与开放许可来源（open-licensed），不代表真实行情、财务或新闻；请以每条记录的 data_status/authorization/authorization_ref 为准。`）。
+  - 实时响应新的 envelope、内存/共享缓存命中（`_freshResponse`）、stale 降级、SWR 旧值、coalesced 合并返回 **统一覆盖 `meta.disclaimer` 为通用声明**，不再透传上游 `res.meta.disclaimer`；旧缓存即使仍含旧文案，输出也会被覆盖为通用声明。
+  - Provider 内部 `DISCLAIMER`、归档记录行内 `attribution`、`source`/`authorization_ref` 与 `licenses/` 许可文件保持不变（许可归属/合规证据仍保留）；合成样例 provider 的 `data_status=sample` 与合成样例免责声明保持不变。
+  - 测试更新 `test/realtime_export_api.test.js`：断言外部 API 的实时响应（miss 与 cache hit）返回通用 `DISCLAIMER`，不透传上游测试声明。
+- 验证：`npm test` **512/512 pass**；`api:docs:check`、`data:docs:check` 通过；发布 `academic-research-0.4.0-65b86ec-20261224-231923.tar.gz`（sha256 `97e22515275916e93b8fc1e22a395e238e0f6e6c01516725f07fb928405b9c5d`），备份 `/opt/academic-research-backup-20261224-231924`；`prod_smoke` / `prod_admin_smoke` / `python-smoke` 均 `ok=true`；API/管理后台 active。
+- 生产运行时核对（`reports/evidence/r10-disclaimer-verify.json`，`ok=true`）：
+  - `GET /api/v1/realtime/quote?code=sh600519&limit=2` 首次（cache=miss）与第二次（cache=hit）`meta.disclaimer` 均为通用 `academic-research` 声明，`has_upstream_declaration=false`（无 AKShare/World Bank/BIS 等上游声明或 `licenses/akshare/LICENSE.md` 路径）。
+  - MCP `fetch_realtime_data(quote)`：返回内容包含通用声明，无上游声明、无 `licenses/akshare/LICENSE.md`。
+  - `GET /api/v1/archive/quote?latest=true&limit=1`：`meta.disclaimer` 为通用声明；记录级 `source=akshare_sina`、`authorization_ref=licenses/akshare/LICENSE.md` 保留。
