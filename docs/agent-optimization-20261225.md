@@ -1,6 +1,6 @@
 # 数据聚焦 agent 自身优化结果（2026-12-25）
 
-> 结论：完成本轮方案的全部本地目标——运行手册从会被截断的 204,700 B 压缩为 16,819 B 完整核心手册；开工体检文本输出从约 30 万字节降到 16.2 KB / 0.7 KB；skill、persona、bundle README 与实测基线对齐；新增 7 项防回归测试；未改归档、未发布生产。
+> 结论：完成本轮方案的全部本地目标——运行手册从会被截断的 204,700 B 压缩为 16,819 B 完整核心手册；开工体检文本输出从约 30 万字节降到 16.2 KB / 0.7 KB；skill、persona、bundle README 与实测基线对齐；新增 7 项防回归测试；未改归档。随后按用户 2026-12-25 后续指令已提交（`d126ee3`）并上线生产（见 §6）。
 > 声明：仅为学术研究数据整理，不构成投资建议。
 
 ## 1. 方案与执行范围
@@ -91,7 +91,18 @@ git diff --check
 ## 5. 未验证、限制与下一步
 
 - **新会话行为未验证**：persona、skill 与 `plan-mode` 在既有会话保持创建时版本；本轮只验证了文件内容、YAML 可解析、preset 插件列表与测试，没有新建会话实际走一遍「plan-mode 提交方案 → 用户批准 → 执行」。建议下一轮新开「数据聚焦」会话做一次冒烟并记录结果；正式验收前不要把新 persona 的实际会话表现写成已验证。
-- **未提交、未推送、未发布**：本轮改动留在工作区，未 `git commit`、未 `git push`、未执行 `release.js deploy`；因此生产环境仍是上一版，生产未受本轮影响。如用户要上线，请先确认提交范围（特别确认 `cordis.patch.yml` 中预存的 `plan-mode` 组一并提交），再按 `docs/aliyun-production-release.md` 发布并复核。
+- **本轮结束时的状态与后续动作**：本轮（本地优化轮）结束时改动尚未提交/发布；随后用户明确指令「提交代码，然后上线」，已完成提交与生产发布，详见 §6。仍未执行 `git push`（用户未要求）。
 - 测试基线会随未来新增测试变化；本报告与运行手册只把 525 作为 2026-12-25 核验快照，后续以当次 `npm test` 与 `check --json` 为准。
 - `status`/`check` 的默认文本告警折叠是行为改进：日常摘要保留总数、分类、样例和其他告警，需要逐条证据时用 `--all-warnings`；机器消费继续用 `--json`（结构未改）。
 - 未启用任何定时任务、未改 `data/` 或外部来源、未新增依赖。
+
+## 6. 提交与生产上线（2026-12-25 13:27，用户后续明确指令）
+
+- **提交**：`d126ee3 feat(agent): slim runbook, summarize health output and refresh data-focus preset`（13 个文件，含保留的 `cordis.patch.yml` `plan-mode` 组；提交前 `npm test` 525/525、`api:docs:check`、`data:docs:check`、`check --json` 均通过）。未 `git push`。
+- **发布**：`node tools/release.js deploy` **exit 0**；发布包 `academic-research-0.4.0-d126ee3-20261225-132741.tar.gz`（2,420,816 字节，sha256 `88e45dd77e03c632a1f5a812b3fbcc5ff12fd7fde7018d8ee8c51c7af8b2cceb`），上传后远端 sha256 校验一致；备份 `/opt/academic-research-backup-20261225-132741`（138M）；保留生产 `data/` 与 `logs/`（未用 `--sync-data` 覆盖）。
+- **远端门禁**：`npm ci --omit=dev` 成功（node v22.13.1 / npm 10.9.2）；归档 `check=true, errors=0, records=9907, capabilities=100, files=127, legacy=53, v2=9854`；DuckDB 读模型 `reused=true`（`readmodel-3aac61cf99abbb83-v2.duckdb`，rows 9907，version 2，engine duckdb），`verify PASS checked=311 failures=0 fallbacks=0`。
+- **服务**：`academic-research-api.service` 与 `academic-research-admin.service` 均 active/enabled；API 4 worker；nginx `/academic-api/` 与 `/academic-admin/` 路由已存在；`admin.env` 保持 600 未打印。
+- **冒烟与公网**：`deploy/prod_smoke.js` `ok=true`（health 200、无 Key archive/metrics 401、archive 200/duckdb、ETag 304、流式导出 23 行、metrics 4 worker 聚合完整）；`deploy/prod_python_smoke.js` `ok=true`（Python 3.13.3 / akshare 1.20.81 / baostock 0.9.3，两个 bridge 只读调用各 21 行）；`deploy/prod_admin_smoke.js` `ok=true`（登录 Cookie HttpOnly/Secure/SameSite=Strict、CSRF、登出 401）。`local_health=200`、`public_health=200`、`public_metrics_no_key=401`、`public_admin_html=200`、`public_admin_api_no_cookie=401`；`ACADEMIC_RELEASE_OK`。
+- **发布后复核**：`node tools/release.js status --json` **exit 0**、`ok=true`：service/admin active，local/public health 200，`workers=4`，readmodel fresh=true/version=2/rows=9907/engine=true，`duckdb=2.0.1-r.2 native-ok`，`admin_env_perm=600`。`node tools/release.js verify-data --json` **exit 0**、`ok=true`：本地/生产 manifest sha256 均为 `65faa11a…54c3`，127 文件无缺失/内容不匹配/多余；远端 `admin_audit.jsonl` 因冒烟登录追加至 27,106 字节（append-only 日志保留），`aggregation_log.jsonl` 103,823 字节未重置。
+- **证据**：`reports/evidence/deploy-20261225-132741.json`（deploy 完整 JSON）、`reports/evidence/deploy-status-20261225-132741.json`（status --json）、`reports/evidence/verify-data-20261225-132741.json`（verify-data --json）；`reports/` 已被 gitignore，属于本地证据。
+- **说明**：本节及 `docs/aliyun-production-release.md` 的发布记录是上线后的文档留痕，单独 docs-only 提交；生产运行包绑定的是 `d126ee3`，未重发第二次发布。
