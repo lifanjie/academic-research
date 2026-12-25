@@ -36,7 +36,7 @@
 - 每次写入生成新的版本目录 `data-lake/parquet/<dataset>/v0001-<hash8>/year=YYYY/part-000.parquet`，并写临时 manifest 后原子重命名。**已有版本文件不改写**；内容未变（content_hash 相同）则复用 active version（`written=false`，幂等）。
 - manifest 的 `datasets.<name>.files` 只列 active version 的文件；`versions[]` 保留历史版本供审计/复现。`verifyLake` 检查**所有历史版本文件**的字节数/sha256/行数，以及 active 数据集主键唯一性与 active rows。
 - 数据修订或补充会产生新版本；要复现旧研究，可固定 manifest `snapshot_id` / 旧版本文件 hash；本阶段不提供自动删除旧版本（磁盘增长需后续 compaction/retention 策略）。
-- 行级 `fetched_at` 保留抓取时间；`fundamentals_pit` 要求 `announcement_date <= as_of`，公告日缺失不得进入历史截面。2026-12-25 已归档 `disclosureSchedule` 2025-12-31/2026-03-31/2026-06-30/2026-09-30 共 20,770 行真实记录并重抽 `fundamentals_pit`：210 条中公告日非空 **210** 条（最早 2026-04-17、最晚 2026-10-31），`pit_value.sql` 返回 2 行（sh600519 net_margin/roe + 2026-12-17 市盈率(TTM) 23.01）；未匹配到实际披露日的记录仍 fail-closed 排除。
+- 行级 `fetched_at` 保留抓取时间；`fundamentals_pit` 要求 `announcement_date <= as_of`，公告日缺失不得进入历史截面。2026-12-25 已归档 `disclosureSchedule` 2025-12-31/2026-03-31/2026-06-30/2026-09-30 共 20,770 行真实记录；A2 补齐 20 个真实 provider 能力后又加入 `financeSheet` 数据，`fundamentals_pit` 当前 219 条中公告日非空 **219** 条（statement_type=finance/profit）；未匹配到实际披露日的记录仍 fail-closed 排除。
 - 原始日线与复权分离：`bars_daily_raw` 只保存显式 `adjust` 口径；`adj_factors` 单独按交易日保存 hfq/raw 因子；调整视图在 DuckDB SQL 中派生，不复写原始行。
 
 ## 4. 命令

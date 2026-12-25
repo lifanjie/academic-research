@@ -67,12 +67,12 @@
 |---|---|
 | `AGENTS.md` 字节数 | 17,865 B（preset 上限 65,536 B；旧版 204,700 B 会截断） |
 | 体检文本 | `status` 16,209 B / 160 行；`check` 685 B / 9 行（各保留 2,722 条重复快照总数；`--all-warnings` 仍为 308,533 / 282,137 B） |
-| `node tools/academic_data_ops.js check --json` | exit 0，`ok=true`，errors 0；归档 100 能力 / 128 文件 / 30,677 条；v2 30,624 / legacy 53 |
+| `node tools/academic_data_ops.js check --json` | exit 0，`ok=true`，errors 0；归档 120 能力 / 148 文件 / 30,805 条；v2 30,752 / legacy 53 |
 | `node tools/academic_data_ops.js status --json` | catalog 127；sources 44：enabled 36 / excluded 8 / pending 0 / blocked 0 |
 | `npm test` | 539 项全部通过（原 525 + 新增 14：coverage 3、read_model_v3 3、quant_lake 8） |
 | `npm run api:docs:check` / `npm run data:docs:check` / `npm run docs:coverage:check` | exit 0，生成文档/覆盖台账与代码一致 |
-| DuckDB 读模型 | v3：全量构建 9,907 行后真实归档增量至 30,677 行（write_mode=incremental，约 1.4 s，41,431,040 B），`read_model verify` PASS checked=311 failures=0 fallbacks=0；增量刷新/流式导出/后台走 DuckDB 有测试 |
-| 量化湖 | `data-lake`（8 数据集）：instruments 51、trade_calendar 31、bars_daily_raw 5、adj_factors 5、macro_obs 2,020、valuation_daily 60、index_membership 1,200、fundamentals_pit 210（公告日非空 **210**，PIT 查询返回 2 行）；verify/build/query 通过，resume 重跑 0 上游请求；快照 2,633,728 B |
+| DuckDB 读模型 | v3：全量构建 9,907 行后真实归档增量至 30,805 行（write_mode=incremental，约 1.6 s，46,149,632 B），`read_model verify` PASS checked=371 failures=0 fallbacks=0；增量刷新/流式导出/后台走 DuckDB 有测试 |
+| 量化湖 | `data-lake`（8 数据集）：instruments 51、trade_calendar 31、bars_daily_raw 5、adj_factors 5、macro_obs 2,020、valuation_daily 60、index_membership 1,200、fundamentals_pit 219（公告日非空 **219**）；verify/build/query 通过，resume 重跑 0 上游请求 |
 | 数据副作用 | 本轮只读 `data/`；未聚合、未发布生产、未 `git push` |
 
 证据与完整计划见 `docs/agent-optimization-plan-20261225.md` 与 `docs/agent-optimization-20261225.md`。
