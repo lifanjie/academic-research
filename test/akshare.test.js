@@ -3280,6 +3280,33 @@ test("akshare provider maps SSE margin trading detail with defaults and sort", a
   assert.equal(result.data.units.securities_lending_balance, "股");
 });
 
+test("akshare marginTrading market=all merges SSE and SZ detail rows", async () => {
+  const requests = [];
+  const bridge = async (request) => {
+    requests.push(request);
+    if (request.params.market === "sz") return { ok: true, rows: [{
+      "证券代码": "000001", "证券简称": "平安银行", "融资买入额": 86456179,
+      "融资余额": 4037278562, "融券卖出量": 235400, "融券余量": 19427337,
+      "融券余额": 235070778, "融资融券余额": 4272349340,
+    }] };
+    return { ok: true, rows: [{
+      "信用交易日期": "2026-12-23", "标的证券代码": "510050", "标的证券简称": "50ETF",
+      "融资余额": 1423445770, "融资买入额": 54636932, "融资偿还额": 63795336,
+      "融券余量": 13821620, "融券卖出量": 1616200, "融券偿还量": 2180300,
+    }] };
+  };
+  const provider = new AKShareProvider({ bridge });
+  const result = await provider.fetch("marginTrading", { date: "20261223", market: "all", limit: 10 });
+  assert.deepEqual(requests.map((x) => x.params.market), ["sh", "sz"]);
+  const sh = result.data.rows.find((x) => x.code === "sh510050");
+  const sz = result.data.rows.find((x) => x.code === "sz000001");
+  assert.equal(sh.financing_balance, 1423445770);
+  assert.equal(sz.financing_balance, 4037278562);
+  assert.equal(sz.financing_repay, null);
+  assert.equal(sz.securities_lending_balance, 19427337);
+  assert.equal(result.data.fields.length, 9);
+});
+
 test("akshare provider maps SSE margin summary with defaults and sort", async () => {
   const requests = [];
   const bridge = async (request) => {
@@ -3360,14 +3387,29 @@ test("akshare provider maps northbound flow history with defaults and sort", asy
   assert.equal(requests[0].action, "northbound_flow");
   assert.equal(requests[0].params.symbol, "北向资金");
   assert.equal(result.data.count, 2);
-  assert.equal(result.data.fields.length, 13);
+  assert.equal(result.data.fields.length, 14);
   assert.equal(result.data.rows[0].trade_date, "2014-11-18");
   assert.equal(result.data.rows[0].net_buy, 47.1967);
+  assert.equal(result.data.rows[0].deal_amount, 51.6767);
   assert.equal(result.data.rows[0].leading_stock, "厦门国贸");
   assert.equal(result.data.rows[0].benchmark_index, 2456.37);
   assert.equal(result.data.rows[1].trade_date, "2014-11-17");
   assert.equal(result.data.rows[1].leading_stock_code, "601000.SH");
   assert.equal(result.data.units.net_buy, "亿元");
+  assert.equal(result.data.units.deal_amount, "亿元");
+});
+
+test("akshare northboundFlow keeps rows with net_buy=null but valid turnover", async () => {
+  const bridge = async () => ({ ok: true, rows: [{ "日期": "2026-12-23", "当日成交净买额": null,
+    "买入成交额": 700.5, "卖出成交额": 690.25, "历史累计净买额": null, "当日资金流入": null,
+    "当日余额": null, "持股市值": null, "领涨股": null, "领涨股-涨跌幅": null,
+    "沪深300": null, "沪深300-涨跌幅": null, "领涨股-代码": null }] });
+  const provider = new AKShareProvider({ bridge });
+  const result = await provider.fetch("northboundFlow", { limit: 1 });
+  assert.equal(result.data.rows.length, 1);
+  assert.equal(result.data.rows[0].net_buy, null);
+  assert.equal(result.data.rows[0].deal_amount, 1390.75);
+  assert.equal(result.data.fields.includes("deal_amount"), true);
 });
 
 test("akshare provider maps southbound flow history with defaults and sort", async () => {
@@ -3409,9 +3451,10 @@ test("akshare provider maps southbound flow history with defaults and sort", asy
   assert.equal(requests[0].action, "southbound_flow");
   assert.equal(requests[0].params.symbol, "南向资金");
   assert.equal(result.data.count, 2);
-  assert.equal(result.data.fields.length, 13);
+  assert.equal(result.data.fields.length, 14);
   assert.equal(result.data.rows[0].trade_date, "2026-12-16");
   assert.equal(result.data.rows[0].net_buy, 65.0703);
+  assert.equal(result.data.rows[0].deal_amount, 649.4611);
   assert.equal(result.data.rows[0].benchmark_index, 21956.81);
   assert.equal(result.data.rows[0].leading_stock_code, "01956.HK");
   assert.equal(result.data.rows[1].trade_date, "2026-12-15");

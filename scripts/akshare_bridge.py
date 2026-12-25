@@ -1468,8 +1468,14 @@ def call_margin_trading(ak, pd, params):
     date = str(params.get("date") or "20261215")
     if len(date) != 8 or not date.isdigit():
         raise ValueError("margin_trading 需要 YYYYMMDD 的 date")
+    market = str(params.get("market") or "sh").lower()
+    if market not in ("sh", "sz"):
+        raise ValueError("margin_trading 的 market 只支持 sh/sz")
     with contextlib.redirect_stdout(sys.stderr):
-        df = ak.stock_margin_detail_sse(date=date)
+        if market == "sz":
+            df = ak.stock_margin_detail_szse(date=date)
+        else:
+            df = ak.stock_margin_detail_sse(date=date)
     if df is None:
         return {"rows": [], "columns": []}
     columns = [str(c) for c in df.columns]

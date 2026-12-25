@@ -69,10 +69,10 @@
 | `institutionalResearch` | 机构调研统计 | 机构动向 | 10 | `code|reception_date|announcement_date|reception_mode` | `{"date":"20261201","limit":50}` |
 | `institutionalResearchDetail` | 机构调研明细 | 机构动向 | 12 | `code|research_date|announcement_date|institution|reception_mode` | `{"date":"20261201","limit":50}` |
 | `institutionalResearchObjects` | 机构调研对象 | 机构动向 | 9 | `code|research_date|announcement_date` | `{"date":"20261201","limit":50}` |
-| `marginTrading` | 融资融券明细（沪市） | 资金动向 | 9 | `trade_date|code` | `{"date":"20261215","limit":50}` |
+| `marginTrading` | 融资融券明细（沪深，market=sh/sz/all） | 资金动向 | 9 | `trade_date|code` | `{"date":"20261215","limit":50}` |
 | `marginSummary` | 融资融券汇总（沪市） | 资金动向 | 7 | `trade_date` | `{"start_date":"20261201","end_date":"20261215","limit":50}` |
-| `northboundFlow` | 北向资金 | 资金动向 | 13 | `trade_date` | `{"limit":50}` |
-| `southboundFlow` | 南向资金 | 资金动向 | 13 | `trade_date` | `{"limit":50}` |
+| `northboundFlow` | 北向资金 | 资金动向 | 14 | `trade_date` | `{"limit":50}` |
+| `southboundFlow` | 南向资金 | 资金动向 | 14 | `trade_date` | `{"limit":50}` |
 | `northboundHoldings` | 北向持股（个股） | 资金动向 | 9 | `trade_date` | `{"code":"sh600519","limit":50}` |
 | `northboundHoldingsDetail` | 北向持股明细（个股机构） | 资金动向 | 10 | `trade_date|institution` | `{"code":"sh600519","start_date":"20240801","end_date":"20240816","limit":50}` |
 | `etfShares` | ETF 份额（沪市） | ETF | 5 | `trade_date|code` | `{"date":"20261215","limit":50}` |
@@ -1834,9 +1834,9 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 | `research_date` | string | - | 调研日期（YYYY-MM-DD） |
 | `announcement_date` | string | - | 公告日期（YYYY-MM-DD） |
 
-## marginTrading · 融资融券明细（沪市）
+## marginTrading · 融资融券明细（沪深，market=sh/sz/all）
 
-沪市融资融券明细（对应 ashareapi 融资融券方向）：信用交易日期、标的证券代码/简称、融资余额、融资买入额、融资偿还额、融券余量、融券卖出量、融券偿还量；来自 AKShare 上交所融资融券明细接口，默认 2026-12-15、按融资余额倒序、limit=50；上交所数据源单次返回约 2000 行，深交所接口当前连接失败，暂未接入。
+融资融券明细（对应 ashareapi 融资融券方向）：信用交易日期、标的证券代码/简称、融资余额、融资买入额、融资偿还额、融券余量、融券卖出量、融券偿还量；来自 AKShare 上交所 stock_margin_detail_sse 与深交所 stock_margin_detail_szse。market 缺省 sh，可传 sz 或 all（SH+SZ 合并）；按融资余额倒序、limit=50；深市源没有融资偿还额/融券偿还量两列，相应字段为 null，不伪造。
 
 - 域：资金动向
 - 主键：`trade_date|code`（信用交易日期与标的证券代码组合唯一标识一条融资融券明细）
@@ -1876,7 +1876,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 
 ## northboundFlow · 北向资金
 
-北向资金历史流向（对应 ashareapi 北向资金方向）：交易日期、当日成交净买额、买入成交额、卖出成交额、历史累计净买额、当日资金流入、当日余额、持股市值、领涨股/涨跌幅/代码、沪深300及涨跌幅；来自 AKShare 东方财富沪深港通历史数据接口（symbol=北向资金），默认按交易日倒序、limit=50；仅保留当日成交净买额非空的交易日（2024-08 之后北向日度净买额不再披露）；仅北向资金口径。
+北向资金历史流向（对应 ashareapi 北向资金方向）：交易日期、当日成交净买额、买入成交额、卖出成交额、成交额、历史累计净买额、当日资金流入、当日余额、持股市值、领涨股/涨跌幅/代码、沪深300及涨跌幅；来自 AKShare 东方财富沪深港通历史数据接口（symbol=北向资金），默认按交易日倒序、limit=50；2024-08 之后当日成交净买额不再披露时为 null，但保留买入/卖出成交额并可派生 deal_amount=买入成交额+卖出成交额；仅北向资金口径，deal_amount 不是净流入。
 
 - 域：资金动向
 - 主键：`trade_date`（交易日期唯一标识一条北向资金历史流向记录）
@@ -1886,9 +1886,10 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
 | `trade_date` | string | - | 交易日期（YYYY-MM-DD） |
-| `net_buy` | number | 亿元 | 当日成交净买额 |
+| `net_buy` | number | 亿元 | 当日成交净买额（2024-08 后未披露时为 null） |
 | `buy_amount` | number | 亿元 | 买入成交额 |
 | `sell_amount` | number | 亿元 | 卖出成交额 |
+| `deal_amount` | number | 亿元 | 成交额（买入成交额+卖出成交额，派生；不是净流入） |
 | `cumulative_net_buy` | number | 万亿元 | 历史累计净买额（北向资金口径） |
 | `inflow` | number | 亿元 | 当日资金流入 |
 | `balance` | number | 亿元 | 当日余额 |
@@ -1901,7 +1902,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 
 ## southboundFlow · 南向资金
 
-南向资金历史流向（对应 ashareapi 南向资金方向）：交易日期、当日成交净买额、买入成交额、卖出成交额、历史累计净买额、当日资金流入、当日余额、持股市值、领涨股/涨跌幅/代码、基准指数及涨跌幅；来自 AKShare 东方财富沪深港通历史数据接口（symbol=南向资金），默认按交易日倒序、limit=50；仅保留当日成交净买额非空交易日；源基准列名为“沪深300”但南向口径数值为恒生指数，源未标注持股市值币种，使用时须复核单位口径。
+南向资金历史流向（对应 ashareapi 南向资金方向）：交易日期、当日成交净买额、买入成交额、卖出成交额、成交额、历史累计净买额、当日资金流入、当日余额、持股市值、领涨股/涨跌幅/代码、基准指数及涨跌幅；来自 AKShare 东方财富沪深港通历史数据接口（symbol=南向资金），默认按交易日倒序、limit=50；至少净买额或成交额之一非空才保留；源基准列名为“沪深300”但南向口径数值为恒生指数，源未标注持股市值币种，使用时须复核单位口径。
 
 - 域：资金动向
 - 主键：`trade_date`（交易日期唯一标识一条南向资金历史流向记录）
@@ -1914,6 +1915,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 | `net_buy` | number | 亿元 | 当日成交净买额 |
 | `buy_amount` | number | 亿元 | 买入成交额 |
 | `sell_amount` | number | 亿元 | 卖出成交额 |
+| `deal_amount` | number | 亿元 | 成交额（买入成交额+卖出成交额，派生；不是净流入） |
 | `cumulative_net_buy` | number | 万亿元 | 历史累计净买额（南向资金口径） |
 | `inflow` | number | 亿元 | 当日资金流入 |
 | `balance` | number | 亿元 | 当日余额 |

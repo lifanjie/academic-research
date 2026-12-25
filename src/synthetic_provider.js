@@ -2036,14 +2036,14 @@ class SyntheticProvider extends DataProvider {
       const rows = [
         {
           trade_date: "2014-11-17", net_buy: 120.8233, buy_amount: 120.8233,
-          sell_amount: null, cumulative_net_buy: 0.01208233, inflow: 130,
+          sell_amount: null, deal_amount: null, cumulative_net_buy: 0.01208233, inflow: 130,
           balance: null, holding_market_value: 0, leading_stock: "唐山港",
           leading_stock_change_pct: 9.98, benchmark_index: 2474.01,
           benchmark_change_pct: -0.19, leading_stock_code: "601000.SH",
         },
         {
           trade_date: "2014-11-18", net_buy: 47.1967, buy_amount: 49.4367,
-          sell_amount: 2.24, cumulative_net_buy: 0.016802, inflow: 48.45,
+          sell_amount: 2.24, deal_amount: 51.6767, cumulative_net_buy: 0.016802, inflow: 48.45,
           balance: 81.55, holding_market_value: 0, leading_stock: "厦门国贸",
           leading_stock_change_pct: 10.06, benchmark_index: 2456.37,
           benchmark_change_pct: -0.71, leading_stock_code: "600755.SH",
@@ -2054,13 +2054,13 @@ class SyntheticProvider extends DataProvider {
         data: {
           count: rows.length,
           fields: [
-            "trade_date", "net_buy", "buy_amount", "sell_amount",
+            "trade_date", "net_buy", "buy_amount", "sell_amount", "deal_amount",
             "cumulative_net_buy", "inflow", "balance", "holding_market_value",
             "leading_stock", "leading_stock_change_pct", "benchmark_index",
             "benchmark_change_pct", "leading_stock_code",
           ],
           units: {
-            net_buy: "亿元", buy_amount: "亿元", sell_amount: "亿元",
+            net_buy: "亿元", buy_amount: "亿元", sell_amount: "亿元", deal_amount: "亿元",
             cumulative_net_buy: "万亿元", inflow: "亿元", balance: "亿元",
             holding_market_value: "元", leading_stock_change_pct: "%",
             benchmark_change_pct: "%",
@@ -2074,7 +2074,7 @@ class SyntheticProvider extends DataProvider {
       const rows = [
         {
           trade_date: "2026-12-16", net_buy: 65.0703, buy_amount: 357.2657,
-          sell_amount: 292.1954, cumulative_net_buy: 5.56713929,
+          sell_amount: 292.1954, deal_amount: 649.4611, cumulative_net_buy: 5.56713929,
           inflow: null, balance: null, holding_market_value: 0,
           leading_stock: "中科闻歌", leading_stock_change_pct: 37.94,
           benchmark_index: 21956.81, benchmark_change_pct: -0.77,
@@ -2082,7 +2082,7 @@ class SyntheticProvider extends DataProvider {
         },
         {
           trade_date: "2026-12-15", net_buy: 102.772, buy_amount: 403.0023,
-          sell_amount: 300.2303, cumulative_net_buy: 5.56063226,
+          sell_amount: 300.2303, deal_amount: 703.2326, cumulative_net_buy: 5.56063226,
           inflow: null, balance: null, holding_market_value: 10624465405023.8,
           leading_stock: "深圳控股", leading_stock_change_pct: 28.92,
           benchmark_index: 22126.36, benchmark_change_pct: -0.92,
@@ -2094,13 +2094,13 @@ class SyntheticProvider extends DataProvider {
         data: {
           count: rows.length,
           fields: [
-            "trade_date", "net_buy", "buy_amount", "sell_amount",
+            "trade_date", "net_buy", "buy_amount", "sell_amount", "deal_amount",
             "cumulative_net_buy", "inflow", "balance", "holding_market_value",
             "leading_stock", "leading_stock_change_pct", "benchmark_index",
             "benchmark_change_pct", "leading_stock_code",
           ],
           units: {
-            net_buy: "亿元", buy_amount: "亿元", sell_amount: "亿元",
+            net_buy: "亿元", buy_amount: "亿元", sell_amount: "亿元", deal_amount: "亿元",
             cumulative_net_buy: "万亿元", inflow: "亿元", balance: "亿元",
             holding_market_value: "元", leading_stock_change_pct: "%",
             benchmark_change_pct: "%",

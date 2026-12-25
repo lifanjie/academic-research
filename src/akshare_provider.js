@@ -408,7 +408,7 @@ const MARGIN_SUMMARY_FIELDS = [
   "securities_lending_sell", "margin_total_balance",
 ];
 const NORTHBOUND_FLOW_FIELDS = [
-  "trade_date", "net_buy", "buy_amount", "sell_amount",
+  "trade_date", "net_buy", "buy_amount", "sell_amount", "deal_amount",
   "cumulative_net_buy", "inflow", "balance", "holding_market_value",
   "leading_stock", "leading_stock_change_pct", "benchmark_index",
   "benchmark_change_pct", "leading_stock_code",
@@ -7066,47 +7066,55 @@ class AKShareProvider extends DataProvider {
   async _fetchMarginTrading(p) {
     const rawDate = String(p.date || "20261215").replace(/-/g, "");
     if (!/^\d{8}$/.test(rawDate)) throw new ProviderError("INVALID_PARAM", "date 须为 YYYYMMDD 或 YYYY-MM-DD 交易日");
-    const limit = clampInt(p.limit, 1, 3000, 50);
-    let result;
-    try {
-      result = await this._bridge({
-        action: "margin_trading",
-        params: { date: rawDate },
-      });
-    } catch (err) {
-      if (err instanceof ProviderError) throw err;
-      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
-    }
-    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
-      const error = result && result.error ? result.error : {};
-      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare margin_trading bridge 返回格式不符合预期");
-    }
+    const rawMarket = String(p.market || "sh").toLowerCase();
+    if (!["sh", "sz", "all"].includes(rawMarket)) throw new ProviderError("INVALID_PARAM", "market 只支持 sh/sz/all");
+    const limit = clampInt(p.limit, 1, rawMarket === "all" ? 8000 : 3000, 50);
+    const markets = rawMarket === "all" ? ["sh", "sz"] : [rawMarket];
     const textOrNull = (value) => (value === null || value === undefined ? null : String(value).trim());
     const dateOrNull = (value) => {
       const raw = textOrNull(value);
       return raw && /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : raw;
     };
     const rows = [];
-    for (const row of result.rows) {
-      if (!row) continue;
-      let code;
+    for (const market of markets) {
+      let result;
       try {
-        code = normalizeCode(row["标的证券代码"]);
+        result = await this._bridge({
+          action: "margin_trading",
+          params: { date: rawDate, market },
+        });
       } catch (err) {
-        continue;
+        if (err instanceof ProviderError) throw err;
+        throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
       }
-      if (!code || !row["标的证券简称"]) continue;
-      rows.push({
-        trade_date: dateOrNull(row["信用交易日期"]),
-        code,
-        name: textOrNull(row["标的证券简称"]),
-        financing_balance: num(row["融资余额"]),
-        financing_buy: num(row["融资买入额"]),
-        financing_repay: num(row["融资偿还额"]),
-        securities_lending_balance: num(row["融券余量"]),
-        securities_lending_sell: num(row["融券卖出量"]),
-        securities_lending_repay: num(row["融券偿还量"]),
-      });
+      if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+        const error = result && result.error ? result.error : {};
+        throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare margin_trading bridge 返回格式不符合预期");
+      }
+      for (const row of result.rows) {
+        if (!row) continue;
+        const isSz = market === "sz";
+        let code;
+        try {
+          code = normalizeCode(isSz ? row["证券代码"] : row["标的证券代码"]);
+        } catch (err) {
+          continue;
+        }
+        const rawName = isSz ? row["证券简称"] : row["标的证券简称"];
+        if (!code || !rawName) continue;
+        const szDate = rawDate.slice(0, 4) + "-" + rawDate.slice(4, 6) + "-" + rawDate.slice(6);
+        rows.push({
+          trade_date: dateOrNull(isSz ? (row["信用交易日期"] || szDate) : row["信用交易日期"]),
+          code,
+          name: textOrNull(rawName),
+          financing_balance: num(row["融资余额"]),
+          financing_buy: num(row["融资买入额"]),
+          financing_repay: isSz ? null : num(row["融资偿还额"]),
+          securities_lending_balance: num(row["融券余量"]),
+          securities_lending_sell: num(row["融券卖出量"]),
+          securities_lending_repay: isSz ? null : num(row["融券偿还量"]),
+        });
+      }
     }
     rows.sort((a, b) => {
       const byBalance = (b.financing_balance || 0) - (a.financing_balance || 0);
@@ -7230,11 +7238,13 @@ class AKShareProvider extends DataProvider {
       if (!row) continue;
       const date = dateOrNull(row["日期"]);
       if (!date) continue;
+      const buyAmount = num(row["买入成交额"]), sellAmount = num(row["卖出成交额"]);
       const mapped = {
         trade_date: date,
         net_buy: num(row["当日成交净买额"]),
-        buy_amount: num(row["买入成交额"]),
-        sell_amount: num(row["卖出成交额"]),
+        buy_amount: buyAmount,
+        sell_amount: sellAmount,
+        deal_amount: buyAmount === null || sellAmount === null ? null : round6(buyAmount + sellAmount),
         cumulative_net_buy: num(row["历史累计净买额"]),
         inflow: num(row["当日资金流入"]),
         balance: num(row["当日余额"]),
@@ -7245,7 +7255,7 @@ class AKShareProvider extends DataProvider {
         benchmark_change_pct: num(row["沪深300-涨跌幅"]),
         leading_stock_code: textOrNull(row["领涨股-代码"]),
       };
-      if (mapped.net_buy === null) continue;
+      if (mapped.net_buy === null && mapped.deal_amount === null) continue;
       rows.push(mapped);
     }
     rows.sort((a, b) => String(b.trade_date || "").localeCompare(String(a.trade_date || "")));
@@ -7263,7 +7273,7 @@ class AKShareProvider extends DataProvider {
         count: sliced.length,
         fields: NORTHBOUND_FLOW_FIELDS.slice(),
         units: {
-          net_buy: "亿元", buy_amount: "亿元", sell_amount: "亿元",
+          net_buy: "亿元", buy_amount: "亿元", sell_amount: "亿元", deal_amount: "亿元",
           cumulative_net_buy: "万亿元", inflow: "亿元", balance: "亿元",
           holding_market_value: "元", leading_stock_change_pct: "%",
           benchmark_change_pct: "%",
@@ -7300,11 +7310,13 @@ class AKShareProvider extends DataProvider {
       if (!row) continue;
       const date = dateOrNull(row["日期"]);
       if (!date) continue;
+      const buyAmount = num(row["买入成交额"]), sellAmount = num(row["卖出成交额"]);
       const mapped = {
         trade_date: date,
         net_buy: num(row["当日成交净买额"]),
-        buy_amount: num(row["买入成交额"]),
-        sell_amount: num(row["卖出成交额"]),
+        buy_amount: buyAmount,
+        sell_amount: sellAmount,
+        deal_amount: buyAmount === null || sellAmount === null ? null : round6(buyAmount + sellAmount),
         cumulative_net_buy: num(row["历史累计净买额"]),
         inflow: num(row["当日资金流入"]),
         balance: num(row["当日余额"]),
@@ -7315,7 +7327,7 @@ class AKShareProvider extends DataProvider {
         benchmark_change_pct: num(row["沪深300-涨跌幅"]),
         leading_stock_code: textOrNull(row["领涨股-代码"]),
       };
-      if (mapped.net_buy === null) continue;
+      if (mapped.net_buy === null && mapped.deal_amount === null) continue;
       rows.push(mapped);
     }
     rows.sort((a, b) => String(b.trade_date || "").localeCompare(String(a.trade_date || "")));
