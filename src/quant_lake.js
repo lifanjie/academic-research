@@ -58,6 +58,53 @@ const DATASETS = {
       ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
     ],
   },
+  adj_factors: {
+    schemaVersion: 1,
+    keyColumns: ["code", "trade_date", "factor_type", "source"],
+    dateColumn: "trade_date",
+    columns: [
+      ["code", "VARCHAR"], ["trade_date", "DATE"], ["factor", "DOUBLE"], ["factor_type", "VARCHAR"], ["base_adjust", "VARCHAR"],
+      ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"], ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
+  macro_obs: {
+    schemaVersion: 1,
+    keyColumns: ["indicator", "period", "source"],
+    dateColumn: "period",
+    columns: [
+      ["indicator", "VARCHAR"], ["period", "VARCHAR"], ["value", "DOUBLE"], ["unit", "VARCHAR"],
+      ["indicator_name", "VARCHAR"], ["attribution", "VARCHAR"], ["source", "VARCHAR"],
+      ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"], ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
+  valuation_daily: {
+    schemaVersion: 1,
+    keyColumns: ["code", "trade_date", "indicator", "source"],
+    dateColumn: "trade_date",
+    columns: [
+      ["code", "VARCHAR"], ["trade_date", "DATE"], ["indicator", "VARCHAR"], ["value", "DOUBLE"], ["unit", "VARCHAR"],
+      ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"], ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
+  index_membership: {
+    schemaVersion: 1,
+    keyColumns: ["index_code", "snapshot_date", "code", "source"],
+    dateColumn: "snapshot_date",
+    columns: [
+      ["index_code", "VARCHAR"], ["snapshot_date", "DATE"], ["code", "VARCHAR"], ["name", "VARCHAR"], ["weight_pct", "DOUBLE"],
+      ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"], ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
+  fundamentals_pit: {
+    schemaVersion: 1,
+    keyColumns: ["code", "report_period", "metric", "statement_type", "source"],
+    dateColumn: "report_period",
+    columns: [
+      ["code", "VARCHAR"], ["report_period", "DATE"], ["announcement_date", "DATE"], ["metric", "VARCHAR"], ["value", "DOUBLE"],
+      ["unit", "VARCHAR"], ["statement_type", "VARCHAR"], ["source", "VARCHAR"], ["authorization", "VARCHAR"],
+      ["authorization_ref", "VARCHAR"], ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
 };
 
 function defaultLakeDir() {
@@ -449,7 +496,7 @@ async function buildQuantDb(lakeDir, options) {
   return { ...info, path: outPath };
 }
 
-function stripSqlLiterals(sql) {
+function stripSqlCommentsAndLiterals(sql) {
   let out = "";
   let quote = null;
   for (let i = 0; i < sql.length; i++) {
@@ -460,6 +507,14 @@ function stripSqlLiterals(sql) {
         quote = null;
       }
       out += " ";
+    } else if (ch === "-" && sql[i + 1] === "-") {
+      while (i < sql.length && sql[i] !== "\n") i++;
+      out += " ";
+    } else if (ch === "/" && sql[i + 1] === "*") {
+      const end = sql.indexOf("*/", i + 2);
+      if (end < 0) throw new Error("SQL 注释未闭合");
+      i = end + 1;
+      out += " ";
     } else if (ch === "'" || ch === '"') {
       quote = ch;
       out += " ";
@@ -469,13 +524,31 @@ function stripSqlLiterals(sql) {
   return out;
 }
 
+function stripLeadingSqlComments(sql) {
+  let s = String(sql);
+  for (;;) {
+    const t = s.trimStart();
+    if (t.startsWith("--")) {
+      const nl = t.indexOf("\n");
+      if (nl < 0) return "";
+      s = t.slice(nl + 1);
+    } else if (t.startsWith("/*")) {
+      const end = t.indexOf("*/");
+      if (end < 0) throw new Error("SQL 注释未闭合");
+      s = t.slice(end + 2);
+    } else {
+      return t;
+    }
+  }
+}
+
 function validateQuantSql(sql) {
   if (typeof sql !== "string" || !sql.trim()) throw new Error("SQL 不能为空");
-  let q = sql.trim();
+  let q = stripLeadingSqlComments(sql).trim();
   if (q.endsWith(";")) q = q.slice(0, -1).trim();
   if (q.includes(";")) throw new Error("只允许单条 SELECT/WITH 查询");
   if (!/^(select|with)\b/i.test(q)) throw new Error("只允许 SELECT/WITH 只读查询");
-  const stripped = stripSqlLiterals(q);
+  const stripped = stripSqlCommentsAndLiterals(q);
   if (/\b(insert|update|delete|create|drop|alter|attach|detach|copy|export|import|pragma|install|load|call|vacuum|checkpoint|replace|merge|truncate|read_parquet|read_csv|read_csv_auto|read_json|read_json_auto|read_text|read_blob|parquet_scan|glob)\b/i.test(stripped)) {
     throw new Error("查询包含被禁止的写入/外部访问关键字");
   }
@@ -534,6 +607,29 @@ function provenanceFromRecord(rec) {
 function collectFromArchive(dataDir, datasets) {
   const archive = new LocalArchive(dataDir, { readOnly: true });
   const out = {};
+  const isOpen = (rec) => rec.authorization === "open-licensed" && typeof rec.authorization_ref === "string" && rec.authorization_ref.trim();
+  const numOrNull = (v) => {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const isoDate = (v) => {
+    const s = String(v || "").slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+  };
+  const announcementDateOf = (v) => {
+    for (const k of ["announcement_date", "announce_date", "announceDate", "info_pub_date", "publish_date", "pub_date", "notice_date", "公告日期"]) {
+      const d = isoDate(v && v[k]);
+      if (d) return d;
+    }
+    return null;
+  };
+  const collectLatest = (map, key, row, rec) => {
+    const prev = map.get(key);
+    if (!prev || String(rec.archived_at || "") >= String(prev._archived_at || "")) {
+      map.set(key, { ...row, _archived_at: rec.archived_at || "" });
+    }
+  };
   for (const dataset of datasets) {
     if (dataset === "trade_calendar") {
       const byDate = new Map();
@@ -576,6 +672,102 @@ function collectFromArchive(dataDir, datasets) {
       out[dataset] = Array.from(byCode.values()).map(({ _archived_at, ...r }) => r);
     } else if (dataset === "bars_daily_raw") {
       throw new Error("bars_daily_raw 需从 provider 显式 --provider baostock 回填（archive kline 复权口径不显式，不能冒充不复权原始日线）");
+    } else if (dataset === "macro_obs") {
+      const map = new Map();
+      for (const rec of archive.read("macro")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const indicator = String(v.indicator || "").trim();
+        const period = String(v.period || "").trim();
+        if (!indicator || !period) continue;
+        const value = numOrNull(v.value);
+        if (value === null) continue;
+        const key = `${indicator}\u001f${period}\u001f${rec.source}`;
+        collectLatest(map, key, {
+          indicator, period, value, unit: v.unit || null, indicator_name: v.indicator_name || null,
+          attribution: v.attribution || null, ...provenanceFromRecord(rec), revision: 0,
+        }, rec);
+      }
+      out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);
+    } else if (dataset === "valuation_daily") {
+      const map = new Map();
+      for (const rec of archive.read("valuation")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const code = String(v.code || (rec.params && rec.params.code) || String(rec.key || "").split("|")[0] || "").toLowerCase();
+        const tradeDate = isoDate(v.date);
+        const indicator = String(v.indicator || "");
+        const value = numOrNull(v.value);
+        if (!code || !tradeDate || !indicator || value === null) continue;
+        const key = `${code}\u001f${tradeDate}\u001f${indicator}\u001f${rec.source}`;
+        collectLatest(map, key, {
+          code, trade_date: tradeDate, indicator, value, unit: v.unit || null,
+          ...provenanceFromRecord(rec), revision: 0,
+        }, rec);
+      }
+      out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);
+    } else if (dataset === "index_membership") {
+      const map = new Map();
+      for (const rec of archive.read("indexMembership")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const indexCode = String(v.index_code || "");
+        const code = String(v.code || "");
+        const snapshotDate = isoDate(v.trade_date);
+        if (!indexCode || !code || !snapshotDate) continue;
+        const key = `${indexCode}\u001f${snapshotDate}\u001f${code}\u001f${rec.source}`;
+        collectLatest(map, key, {
+          index_code: indexCode, snapshot_date: snapshotDate, code, name: v.name || null,
+          weight_pct: numOrNull(v.weight_pct), ...provenanceFromRecord(rec), revision: 0,
+        }, rec);
+      }
+      for (const rec of archive.read("indexConstituent")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const indexCode = String(v.index_code || "");
+        const code = String(v.code || "");
+        const snapshotDate = isoDate(rec.archived_at);
+        if (!indexCode || !code || !snapshotDate) continue;
+        const key = `${indexCode}\u001f${snapshotDate}\u001f${code}\u001f${rec.source}`;
+        collectLatest(map, key, {
+          index_code: indexCode, snapshot_date: snapshotDate, code, name: v.name || null,
+          weight_pct: numOrNull(v.weight_pct), ...provenanceFromRecord(rec), revision: 0,
+        }, rec);
+      }
+      out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);
+    } else if (dataset === "fundamentals_pit") {
+      const map = new Map();
+      for (const rec of archive.read("finance")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const code = String(v.code || (rec.params && rec.params.code) || String(rec.key || "").split("|")[0] || "").toLowerCase();
+        const reportPeriod = isoDate(v.report_period);
+        const metric = String(v.metric || "");
+        const value = numOrNull(v.value);
+        if (!code || !reportPeriod || !metric || value === null) continue;
+        const statementType = "finance";
+        const key = `${code}\u001f${reportPeriod}\u001f${metric}\u001f${statementType}\u001f${rec.source}`;
+        collectLatest(map, key, {
+          code, report_period: reportPeriod, announcement_date: announcementDateOf(v), metric, value,
+          unit: v.unit || null, statement_type: statementType, ...provenanceFromRecord(rec), revision: 0,
+        }, rec);
+      }
+      for (const rec of archive.read("financeSheet")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const code = String(v.code || (rec.params && rec.params.code) || String(rec.key || "").split("|")[0] || "").toLowerCase();
+        const reportPeriod = isoDate(v.report_date || v.report_period);
+        const metric = String(v.metric_name || "");
+        const value = numOrNull(v.value);
+        if (!code || !reportPeriod || !metric || value === null) continue;
+        const statementType = String(v.statement || "unspecified");
+        const key = `${code}\u001f${reportPeriod}\u001f${metric}\u001f${statementType}\u001f${rec.source}`;
+        collectLatest(map, key, {
+          code, report_period: reportPeriod, announcement_date: announcementDateOf(v), metric, value,
+          unit: v.unit || null, statement_type: statementType, ...provenanceFromRecord(rec), revision: 0,
+        }, rec);
+      }
+      out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);
     } else {
       throw new Error(`暂不支持从 archive 生成 ${dataset}`);
     }
@@ -646,8 +838,66 @@ async function syncBarsFromProvider({ lakeDir, provider, codes, start, end, maxR
   return { ok: errors.length === 0, dataset: "bars_daily_raw", fetched_codes: fetched, skipped_covered: skipped, added_rows: added, active_rows: allRows.length, written: written.written, version: written.version, snapshot_id: written.snapshot_id, stopped_reason: stoppedReason, errors };
 }
 
+/**
+ * 从 provider 派生回填后复权因子（hfq_close / raw_close），与 bars_daily_raw 分离保存，原始日线永不复写。
+ * 与日线相同的 resume/coverage/上游失败即停策略；provider 需实现 fetchAdjustFactorHistory(code, opts)。
+ */
+async function syncAdjFactorsFromProvider({ lakeDir, provider, codes, start, end, maxRequests, resume = false, dryRun = false, now }) {
+  if (!provider || typeof provider.fetchAdjustFactorHistory !== "function") throw new Error("provider 缺少 fetchAdjustFactorHistory(code, options) 方法");
+  const dir = path.resolve(lakeDir || defaultLakeDir());
+  if (!Array.isArray(codes) || !codes.length) throw new Error("需要非空 codes（--universe 或 --codes）");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(start || "")) || !/^\d{4}-\d{2}-\d{2}$/.test(String(end || ""))) throw new Error("start/end 须为 YYYY-MM-DD");
+  if (start > end) throw new Error("start 不能晚于 end");
+  const manifest = loadManifest(dir);
+  const prior = manifest.datasets.adj_factors;
+  const priorRows = await readDatasetRows(dir, "adj_factors", { manifest });
+  const rowsByKey = new Map();
+  for (const r of priorRows) {
+    rowsByKey.set(`${r.code}\u001f${String(r.trade_date).slice(0, 10)}\u001f${r.factor_type}\u001f${r.source}`, r);
+  }
+  const coverage = Array.isArray(prior && prior.coverage) ? prior.coverage.slice() : [];
+  const limit = Number.isInteger(maxRequests) && maxRequests > 0 ? maxRequests : codes.length;
+  let fetched = 0; let skipped = 0; let added = 0; let stoppedReason = null; const errors = [];
+  const newCoverage = [];
+  const fetchAt = nowIso(now);
+  if (dryRun) return { ok: true, dry_run: true, dataset: "adj_factors", requested_codes: codes.length, active_rows: priorRows.length, limit };
+  for (const rawCode of codes) {
+    const code = String(rawCode).trim().toLowerCase();
+    if (!code) continue;
+    if (resume && coverage.some((c) => c.source === provider.name && c.code === code && c.start <= start && c.end >= end)) { skipped += 1; continue; }
+    if (fetched >= limit) { stoppedReason = "MAX_REQUESTS"; break; }
+    let rows;
+    try {
+      rows = await provider.fetchAdjustFactorHistory(code, { start_date: start, end_date: end });
+    } catch (err) {
+      errors.push(`${code}: ${err && err.code ? err.code + " " : ""}${err && err.message ? err.message : String(err)}`);
+      break;
+    }
+    fetched += 1;
+    for (const r of rows || []) {
+      const date = String(r.trade_date || r.date || "").slice(0, 10);
+      const factor = Number(r.factor);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(factor) || factor <= 0) continue;
+      const row = {
+        code, trade_date: date, factor, factor_type: r.factor_type || "hfq", base_adjust: r.base_adjust || "none",
+        source: provider.name, authorization: "open-licensed", authorization_ref: provider.authorizationRef || null,
+        fetched_at: fetchAt, revision: 0,
+      };
+      const key = `${row.code}\u001f${row.trade_date}\u001f${row.factor_type}\u001f${row.source}`;
+      if (!rowsByKey.has(key)) { rowsByKey.set(key, row); added += 1; }
+    }
+    newCoverage.push({ source: provider.name, code, start, end, fetched_at: fetchAt });
+  }
+  const allRows = Array.from(rowsByKey.values());
+  if (allRows.length === 0) {
+    return { ok: errors.length === 0, dataset: "adj_factors", fetched_codes: fetched, skipped_covered: skipped, added_rows: added, active_rows: priorRows.length, written: false, stopped_reason: stoppedReason, errors };
+  }
+  const written = await writeDatasetVersion(dir, "adj_factors", allRows, { manifest, coverage: [...coverage, ...newCoverage], now });
+  return { ok: errors.length === 0, dataset: "adj_factors", fetched_codes: fetched, skipped_covered: skipped, added_rows: added, active_rows: allRows.length, written: written.written, version: written.version, snapshot_id: written.snapshot_id, stopped_reason: stoppedReason, errors };
+}
+
 module.exports = {
   ROOT, LAKE_VERSION, QUANT_SCHEMA_VERSION, DATASETS, defaultLakeDir, manifestPath, loadManifest, saveManifest,
   writeDatasetVersion, readDatasetRows, verifyLake, buildQuantDb, queryQuantDb, validateQuantSql, currentQuantInfo,
-  collectFromArchive, syncBarsFromProvider, normalizeTimestamp,
+  collectFromArchive, syncBarsFromProvider, syncAdjFactorsFromProvider, normalizeTimestamp,
 };

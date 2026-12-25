@@ -108,6 +108,8 @@ test("quant lake: build typed DuckDB snapshot and run restricted read-only SQL",
     assert.deepEqual(q.rows, [{ code: "sh600519", n: 2, max_close: 1510 }, { code: "sz000001", n: 1, max_close: 11.2 }]);
     const cte = await lake.queryQuantDb(lakeDir, "WITH x AS (SELECT code, close FROM bars_daily_raw WHERE close > 100) SELECT COUNT(*) AS n FROM x", {});
     assert.equal(cte.rows[0].n, 2);
+    const commented = await lake.queryQuantDb(lakeDir, "-- leading comment\n/* block */\nSELECT COUNT(*) AS n FROM trade_calendar", {});
+    assert.equal(commented.rows[0].n, 2);
     const limited = await lake.queryQuantDb(lakeDir, "SELECT code FROM bars_daily_raw ORDER BY code", { maxRows: 2 });
     assert.equal(limited.returned, 2);
     assert.equal(limited.truncated, true);
@@ -241,4 +243,99 @@ test("BaoStock fetchDailyHistory keeps explicit adjustflag and raw share units f
   assert.equal(rows[1].close, null);
   await assert.rejects(() => provider.fetchDailyHistory("sh600519", { start_date: "2026-12-25", end_date: "2026-12-24" }), /start_date/);
   await assert.rejects(() => provider.fetchDailyHistory("sh600519", { start_date: "2026-12-24", end_date: "2026-12-25", adjustflag: "9" }), /adjustflag/);
+});
+
+test("quant lake Phase 2 collectors: macro_obs, valuation_daily, index_membership and fundamentals_pit", async () => {
+  const root = tmpRoot("ar-quant-lake-p2-");
+  const lakeDir = path.join(root, "lake");
+  const dataDir = path.join(root, "data");
+  try {
+    const archive = new LocalArchive(dataDir);
+    const base = { source: "test_source", authorization: "open-licensed", authorization_ref: LICENSE_REF, data_status: "open-licensed" };
+    archive.append("macro", [{ ...base, key: "demo:gdp_yoy|2026-09", value: { indicator: "demo:gdp_yoy", period: "2026-09", value: 5.1, unit: "%", indicator_name: "GDP YoY", attribution: "Demo Statistics Office" } }]);
+    archive.append("valuation", [
+      { ...base, key: "sh600519|市盈率(TTM)|2026-12-24", value: { code: "sh600519", indicator: "市盈率(TTM)", date: "2026-12-24", value: 22.5, unit: "倍" } },
+      { ...base, key: "sh600519|市净率|2026-12-24", value: { code: "sh600519", indicator: "市净率", date: "2026-12-24", value: 8.1, unit: "倍" } },
+    ]);
+    archive.append("indexMembership", [{ ...base, key: "2026-12-14|000300|sz000001", value: { trade_date: "2026-12-14", index_code: "000300", code: "sz000001", name: "平安银行" } }]);
+    archive.append("indexConstituent", [{ ...base, key: "sh000300|sz000001", value: { index_code: "sh000300", code: "sz000001", name: "平安银行" } }]);
+    archive.append("finance", [
+      { ...base, key: "sh600519|2025-12-31|roe", value: { report_period: "2025-12-31", metric: "roe", value: 15.2, unit: "%", announcement_date: "2026-03-20" } },
+      { ...base, key: "sh600519|2025-12-31|revenue", value: { report_period: "2025-12-31", metric: "revenue", value: 1000, unit: "元" } },
+    ]);
+    archive.append("financeSheet", [{ ...base, key: "sh600519|2025-12-31|revenue", value: { report_date: "2025-12-31", metric_name: "revenue", value: 1000, statement: "profit", announcement_date: "2026-03-25" } }]);
+
+    const datasets = ["macro_obs", "valuation_daily", "index_membership", "fundamentals_pit"];
+    const collected = lake.collectFromArchive(dataDir, datasets);
+    assert.equal(collected.macro_obs.length, 1);
+    assert.equal(collected.valuation_daily.length, 2);
+    assert.equal(collected.index_membership.length, 2);
+    assert.equal(collected.fundamentals_pit.length, 3);
+    assert.equal(collected.fundamentals_pit.find((r) => r.metric === "roe").announcement_date, "2026-03-20");
+    assert.equal(collected.fundamentals_pit.find((r) => r.metric === "revenue" && r.statement_type === "finance").announcement_date, null);
+    assert.equal(collected.fundamentals_pit.find((r) => r.statement_type === "profit").announcement_date, "2026-03-25");
+
+    for (const dataset of datasets) await lake.writeDatasetVersion(lakeDir, dataset, collected[dataset], {});
+    const info = await lake.buildQuantDb(lakeDir, {});
+    assert.equal(info.datasets.macro_obs.rows, 1);
+    assert.equal(info.datasets.valuation_daily.rows, 2);
+    assert.equal(info.datasets.index_membership.rows, 2);
+    assert.equal(info.datasets.fundamentals_pit.rows, 3);
+    const q = await lake.queryQuantDb(lakeDir, "SELECT metric, announcement_date FROM fundamentals_pit WHERE announcement_date IS NOT NULL AND announcement_date <= DATE '2026-03-22' ORDER BY metric", {});
+    assert.deepEqual(q.rows.map((r) => r.metric), ["roe"]);
+    assert.equal(q.rows[0].announcement_date, "2026-03-20T00:00:00.000Z");
+    const sectorPe = await lake.queryQuantDb(lakeDir, "SELECT indicator, value FROM valuation_daily WHERE code = 'sh600519' AND indicator = '市盈率(TTM)'", {});
+    assert.equal(sectorPe.rows[0].value, 22.5);
+    assert.equal((await lake.verifyLake(lakeDir)).ok, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("quant lake: adj_factors provider sync is resumable and BaoStock derives hfq/raw factor", async () => {
+  const root = tmpRoot("ar-quant-lake-adj-");
+  const lakeDir = path.join(root, "lake");
+  try {
+    const calls = [];
+    const fakeProvider = {
+      name: "baostock", authorizationRef: LICENSE_REF,
+      async fetchAdjustFactorHistory(code, opts) {
+        calls.push(code);
+        return [
+          { code, trade_date: "2026-12-24", factor: 2.0, factor_type: "hfq", base_adjust: "none" },
+          { code, trade_date: "2026-12-25", factor: 2.5, factor_type: "hfq", base_adjust: "none" },
+        ];
+      },
+    };
+    const first = await lake.syncAdjFactorsFromProvider({ lakeDir, provider: fakeProvider, codes: ["sh600519"], start: "2026-12-24", end: "2026-12-25", maxRequests: 1, resume: true });
+    assert.equal(first.ok, true);
+    assert.equal(first.fetched_codes, 1);
+    assert.equal(first.added_rows, 2);
+    assert.equal(first.written, true);
+    const second = await lake.syncAdjFactorsFromProvider({ lakeDir, provider: fakeProvider, codes: ["sh600519"], start: "2026-12-24", end: "2026-12-25", maxRequests: 1, resume: true });
+    assert.equal(second.fetched_codes, 0);
+    assert.equal(second.skipped_covered, 1);
+    assert.equal(second.written, false);
+    assert.equal(calls.length, 1);
+    const rows = await lake.readDatasetRows(lakeDir, "adj_factors");
+    assert.deepEqual(rows.map((r) => [r.trade_date, r.factor]), [["2026-12-24", 2], ["2026-12-25", 2.5]]);
+    assert.equal((await lake.verifyLake(lakeDir)).ok, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+
+  const bridgeCalls = [];
+  const provider = new BaostockProvider({
+    bridge: async (req) => {
+      bridgeCalls.push(req.params.adjustflag);
+      const hfq = req.params.adjustflag === "1";
+      return { ok: true, rows: [
+        { date: "2026-12-24", open: "9", high: "11", low: "8", close: hfq ? "20" : "10", preclose: "9.8", volume: "1000", amount: "10000", adjustflag: req.params.adjustflag, turn: "1", tradestatus: "1", pctChg: "1" },
+        { date: "2026-12-25", open: "10", high: "12", low: "9", close: hfq ? "22" : "11", preclose: "10", volume: "1100", amount: "11000", adjustflag: req.params.adjustflag, turn: "1", tradestatus: "1", pctChg: "1" },
+      ] };
+    },
+  });
+  const factors = await provider.fetchAdjustFactorHistory("sh600519", { start_date: "2026-12-24", end_date: "2026-12-25" });
+  assert.deepEqual(bridgeCalls, ["3", "1"]);
+  assert.deepEqual(factors.map((r) => [r.trade_date, r.factor, r.factor_type]), [["2026-12-24", 2, "hfq"], ["2026-12-25", 2, "hfq"]]);
 });

@@ -258,6 +258,31 @@ class BaostockProvider extends DataProvider {
     return rows;
   }
 
+  /**
+   * 量化湖用：由同区间的后复权（adjustflag=1）与不复权（adjustflag=3）日线收盘价推导
+   * 每个交易日的后复权因子 factor = hfq_close / raw_close。两次调用均走同一受控 bridge；
+   * 原始日线与因子分开保存，不修改/覆盖 bars_daily_raw。
+   */
+  async fetchAdjustFactorHistory(code, options) {
+    const p = Object.assign({}, options || {});
+    const rawRows = await this.fetchDailyHistory(code, { ...p, adjustflag: "3" });
+    const hfqRows = await this.fetchDailyHistory(code, { ...p, adjustflag: "1" });
+    const rawByDate = new Map(rawRows.map((r) => [r.date, r]));
+    const rows = [];
+    for (const h of hfqRows) {
+      const r = rawByDate.get(h.date);
+      if (!r) continue;
+      const rawClose = Number(r.close);
+      const hfqClose = Number(h.close);
+      if (!Number.isFinite(rawClose) || rawClose === 0 || !Number.isFinite(hfqClose) || hfqClose <= 0) continue;
+      rows.push({
+        code: h.code, trade_date: h.date, factor: hfqClose / rawClose, factor_type: "hfq", base_adjust: "none",
+      });
+    }
+    rows.sort((a, b) => a.trade_date.localeCompare(b.trade_date));
+    return rows;
+  }
+
   async _fetchQuote(p) {
     const code = normalizeCode(p.code || "sh600519");
     const limit = clampInt(p.limit, 1, 260, 5);

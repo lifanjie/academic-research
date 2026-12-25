@@ -50,9 +50,9 @@ function parseArgs(argv) {
 
 function help() {
   console.log(`用法：node tools/quant_sync.js <plan|run> [选项]
-  --datasets <a,b,...>      数据集（默认 plan/archive: trade_calendar,instruments；provider: bars_daily_raw）
+  --datasets <a,b,...>      数据集（默认 archive: trade_calendar,instruments,macro_obs,valuation_daily,index_membership,fundamentals_pit；provider: bars_daily_raw）
   --from <archive|provider> 来源（默认 archive）
-  --provider <baostock>     provider 直连回填（仅 bars_daily_raw）
+  --provider <baostock>     provider 直连回填（bars_daily_raw 或 adj_factors）
   --codes / --universe <v>  逗号代码或 smoke（默认 sh600519）
   --codes-file <file>       每行一个代码（# 开头忽略）
   --start / --end <date>    provider 回填日期范围（YYYY-MM-DD，必填）
@@ -88,7 +88,7 @@ async function main(argv) {
   const dataDir = path.resolve(args.flags.dataDir || path.join(lake.ROOT, "data"));
   const from = args.flags.from || "archive";
   if (!["archive", "provider"].includes(from)) throw new Error("--from 只支持 archive / provider");
-  const datasets = (args.flags.datasets || (from === "provider" ? "bars_daily_raw" : "trade_calendar,instruments")).split(",").map((s) => s.trim()).filter(Boolean);
+  const datasets = (args.flags.datasets || (from === "provider" ? "bars_daily_raw" : "trade_calendar,instruments,macro_obs,valuation_daily,index_membership,fundamentals_pit")).split(",").map((s) => s.trim()).filter(Boolean);
   for (const d of datasets) if (!lake.DATASETS[d]) throw new Error(`未知 dataset：${d}`);
   const dryRun = args.cmd === "plan" || args.flags.dryRun === true;
   const manifest = lake.loadManifest(lakeDir);
@@ -111,18 +111,21 @@ async function main(argv) {
     }
     out = { ok: true, command: args.cmd, from, dry_run: dryRun, lake_dir: lakeDir, results };
   } else {
-    if (datasets.length !== 1 || datasets[0] !== "bars_daily_raw") throw new Error("provider 回填当前只支持 --datasets bars_daily_raw");
+    if (datasets.length !== 1 || !["bars_daily_raw", "adj_factors"].includes(datasets[0])) throw new Error("provider 回填当前只支持 --datasets bars_daily_raw 或 adj_factors（一次一个）");
+    const dataset = datasets[0];
     if (args.flags.provider && args.flags.provider !== "baostock") throw new Error("provider 回填当前只支持 baostock（已启用 open-licensed）");
     if (!args.flags.start || !args.flags.end) throw new Error("provider 回填必须提供 --start 与 --end（YYYY-MM-DD）");
     const codes = parseCodes(args.flags);
-    const plan = { command: args.cmd, from, dry_run: dryRun, lake_dir: lakeDir, dataset: "bars_daily_raw", provider: "baostock", codes, start: args.flags.start, end: args.flags.end, max_requests: Number.isInteger(args.flags.maxRequests) && args.flags.maxRequests > 0 ? args.flags.maxRequests : 1, resume: Boolean(args.flags.resume) };
+    const plan = { command: args.cmd, from, dry_run: dryRun, lake_dir: lakeDir, dataset, provider: "baostock", codes, start: args.flags.start, end: args.flags.end, max_requests: Number.isInteger(args.flags.maxRequests) && args.flags.maxRequests > 0 ? args.flags.maxRequests : 1, resume: Boolean(args.flags.resume) };
     if (dryRun) {
-      out = { ok: true, ...plan, active_rows: manifest.datasets.bars_daily_raw?.rows || 0, coverage_entries: (manifest.datasets.bars_daily_raw?.coverage || []).length };
+      out = { ok: true, ...plan, active_rows: manifest.datasets[dataset]?.rows || 0, coverage_entries: (manifest.datasets[dataset]?.coverage || []).length };
     } else {
       // lazy require，避免 plan 模式加载 Python bridge 依赖
       const { BaostockProvider } = require("../src/baostock_provider.js");
       const provider = new BaostockProvider({});
-      const r = await lake.syncBarsFromProvider({ lakeDir, provider, codes, start: args.flags.start, end: args.flags.end, maxRequests: plan.max_requests, resume: plan.resume, dryRun: false });
+      const r = dataset === "adj_factors"
+        ? await lake.syncAdjFactorsFromProvider({ lakeDir, provider, codes, start: args.flags.start, end: args.flags.end, maxRequests: plan.max_requests, resume: plan.resume, dryRun: false })
+        : await lake.syncBarsFromProvider({ lakeDir, provider, codes, start: args.flags.start, end: args.flags.end, maxRequests: plan.max_requests, resume: plan.resume, dryRun: false });
       out = { ...plan, ...r };
     }
   }

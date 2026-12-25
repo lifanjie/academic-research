@@ -22,17 +22,22 @@
 | `instruments` | `code` | — | `collectFromArchive` 从只读 `companyProfile`/`stockList` 抽取开放许可记录 | code、name、asset_type、exchange、board、list_date、delist_date、status、industry、source、authorization_ref、fetched_at |
 | `trade_calendar` | `exchange,date` | `date` | `collectFromArchive` 从只读 `tradeCalendar` 抽取开放许可记录（按日期取最新快照） | exchange（CN）、date、is_open、is_last_of_week/month/quarter/year、source、authorization_ref、fetched_at |
 | `bars_daily_raw` | `code,trade_date,adjust,source` | `trade_date` | provider 直连回填（当前仅 `baostock`，显式不复权 `adjustflag=3`） | code、asset_type、trade_date、adjust、OHLC、pre_close、volume（**股**，保留源单位）、amount（元）、turnover_rate（%）、pct_chg（%）、tradestatus、source、authorization_ref、fetched_at |
+| `macro_obs` | `indicator,period,source` | `period`（VARCHAR，按前 4 位分年） | `collectFromArchive` 只读抽取 `macro` 开放许可观测（同 indicator/period/source 取最新快照） | indicator、period、value、unit、indicator_name、attribution、source、authorization_ref、fetched_at（本次抓取时间作为 vintage 观测时间） |
+| `valuation_daily` | `code,trade_date,indicator,source` | `trade_date` | `collectFromArchive` 只读抽取 `valuation` 开放许可记录（长表：PE/PB 等指标各一行） | code、trade_date、indicator、value、unit、source、authorization_ref、fetched_at |
+| `index_membership` | `index_code,snapshot_date,code,source` | `snapshot_date` | `collectFromArchive` 只读抽取 `indexMembership`（用其 `trade_date`）与 `indexConstituent`（无日期，用采集归档日 `archived_at` 作为观测日） | index_code、snapshot_date、code、name、weight_pct（可空）、source、authorization_ref、fetched_at；不同来源指数代码前缀可能不同（`000300` vs `sh000300`） |
+| `fundamentals_pit` | `code,report_period,metric,statement_type,source` | `report_period` | `collectFromArchive` 只读抽取 `finance`（statement_type=`finance`）与 `financeSheet`（取 `statement`）；公告日取源行 `announcement_date` 等字段 | code、report_period、announcement_date（可空）、metric、value、unit、statement_type、source、authorization_ref、fetched_at。**公告日为空的记录仍在原始表，但不得用于 PIT 历史截面**（查询时须 `announcement_date IS NOT NULL AND announcement_date <= as_of`） |
+| `adj_factors` | `code,trade_date,factor_type,source` | `trade_date` | provider 直连派生（当前仅 `baostock`）：同区间后复权（adjustflag=1）与不复权（3）收盘价比值 | code、trade_date、factor（hfq_close/raw_close）、factor_type（hfq）、base_adjust（none）、source、authorization_ref、fetched_at；与 `bars_daily_raw` 分离，原始行不复写 |
 
 - `archive kline` 的复权口径在行内不显式，**不会**被当作不复权原始行写进 `bars_daily_raw`（避免假原始价）。`bars_daily_raw` 只由 `fetchDailyHistory` 显式 `adjustflag` 回填。
-- Phase 2 计划（尚未实施）：`adj_factors`、`valuation_daily`、`fundamentals_pit`（`announcement_date` 为空时不得进入 PIT 历史截面）、`index_membership`、`etf_daily`/`etf_holdings`、`macro_obs`（vintage 追加）与事件/资金 mart；对应契约见已批准方案 `docs/agent-optimization-plan-20261225.md` 与后续专题文档。
+- Phase 2 已落地参考数据集：`macro_obs`、`valuation_daily`、`index_membership`、`fundamentals_pit`、`adj_factors`（见上表；公告日为空的记录不得用于 PIT 历史截面）；仍待实施：`etf_daily`/`etf_holdings`、更多来源的 PIT 公告日补全与事件/资金 mart；对应路线见 `docs/quant-phase1-report-20261225.md` §6 与已批准方案。
 
 ## 3. 不可变、版本与点时语义
 
 - 每次写入生成新的版本目录 `data-lake/parquet/<dataset>/v0001-<hash8>/year=YYYY/part-000.parquet`，并写临时 manifest 后原子重命名。**已有版本文件不改写**；内容未变（content_hash 相同）则复用 active version（`written=false`，幂等）。
 - manifest 的 `datasets.<name>.files` 只列 active version 的文件；`versions[]` 保留历史版本供审计/复现。`verifyLake` 检查**所有历史版本文件**的字节数/sha256/行数，以及 active 数据集主键唯一性与 active rows。
 - 数据修订或补充会产生新版本；要复现旧研究，可固定 manifest `snapshot_id` / 旧版本文件 hash；本阶段不提供自动删除旧版本（磁盘增长需后续 compaction/retention 策略）。
-- 行级 `fetched_at` 保留抓取时间；`fundamentals_pit` 等 PIT 数据集实施时要求 `announcement_date <= as_of`，公告日缺失不得进入历史截面（当前 Phase 1 尚未落地该数据集）。
-- 原始日线与复权分离：本阶段 `bars_daily_raw` 只保存显式 `adjust` 口径；后续 `adj_factors` 以版本/生效日保存，调整视图在 DuckDB SQL 中派生，不复写原始行。
+- 行级 `fetched_at` 保留抓取时间；`fundamentals_pit` 要求 `announcement_date <= as_of`，公告日缺失不得进入历史截面（2026-12-25 实测：210 条财务行中公告日非空 0 条，因此 `pit_value.sql` 当前返回 0 行，这是 fail-closed 的预期结果）。
+- 原始日线与复权分离：`bars_daily_raw` 只保存显式 `adjust` 口径；`adj_factors` 单独按交易日保存 hfq/raw 因子；调整视图在 DuckDB SQL 中派生，不复写原始行。
 
 ## 4. 命令
 
@@ -56,6 +61,7 @@ node tools/quant_query.js --lake-dir data-lake --sql "SELECT code, trade_date, c
 - 通用参数：`--lake-dir`（默认 `data-lake` 或 `ACADEMIC_QUANT_LAKE_DIR`）、`--data-dir`、`--codes`/`--universe smoke`、`--codes-file`、`--start`/`--end`、`--max-requests`、`--resume`、`--dry-run`、`--json`。
 - `--resume` 使用 manifest 中 `coverage`（source+code+start+end）跳过已覆盖区间，不重复请求上游；若请求区间变大则重新抓取并在 lake 侧去重。上游失败/限流立即停止并保留已成功数据与错误信息，不重试绕过；达到 `--max-requests` 记录 `stopped_reason=MAX_REQUESTS`，可再次运行续传。
 - `quant_query` 只允许单条 `SELECT`/`WITH`，拒绝多语句、DDL/DML、外部文件读取（`read_parquet`/`read_csv`/`glob` 等）、`ATTACH/COPY/PRAGMA/LOAD`；打开只读 DuckDB 并关闭外部访问；默认最多 10,000 行（`--max-rows`），超出返回 `truncated=true`。
+- 示例因子 SQL 在 `sql/factors/`：`momentum.sql`（4 日动量示例）与 `pit_value.sql`（PIT 财务+估值截面；公告日覆盖不足时结果为空而非绕过 PIT）。
 - `quant_build` 先执行 `verifyLake`，不通过不构建；新快照原子替换 `current.json`，旧 `quant-*.duckdb` 在无读者时清理。
 
 ## 5. 限流与本地优先
@@ -67,7 +73,7 @@ node tools/quant_query.js --lake-dir data-lake --sql "SELECT code, trade_date, c
 
 ## 6. 已知限制与下一步
 
-- Phase 1 只完成了参考数据集抽取 + BaoStock 不复权日线单代码/多代码回填；尚未实现：`adj_factors`、全量 A 股/ETF 历史批量回填、PIT 财务/估值/指数成员/ETF 净值和持仓数据集、事件/资金 mart、自动增量调度。
+- Phase 1 完成参考数据集抽取 + BaoStock 不复权日线单代码/多代码回填；后续已增加 `macro_obs`/`valuation_daily`/`index_membership`/`fundamentals_pit` 的归档抽取与 `adj_factors` 真实回填。尚未实现：全量 A 股/ETF 历史批量回填、ETF 净值和持仓明细、事件/资金 mart、自动增量调度；`indexConstituent` 的 snapshot_date 仅用归档观测日，不是官方生效日。
 - 未执行真实全市场回填（受上游预算/限流约束）；2026-12-25 已完成真实小样本：`sh600519` 2026-12-18~2026-12-24 共 5 条不复权日线（BaoStock，预算 27/40,000，重跑 resume 0 上游请求）；证据见 `reports/evidence/quant-lake-*.json` 与 `docs/quant-phase1-report-20261225.md`。
 - `quant_query` 只输出 JSON/CSV；暂无公开 HTTP 分析端点；生产发布与 `data-lake/` 同步/备份需另行评审与请示。
 - 仅为学术研究数据整理，不构成投资建议。
