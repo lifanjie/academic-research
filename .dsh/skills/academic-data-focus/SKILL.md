@@ -39,7 +39,7 @@ description: 在数据聚焦项目（D:\academic-research，学术研究数据�
 | 项 | 命令 / 来源 | 基线 |
 |---|---|---|
 | 能力契约 | `catalog --json` / `src/catalog.js` | 130 个能力；记录结构 v2 |
-| 归档 | `check --json` | 123 个能力有记录 / 152 文件 / 30,835 条；v2 30,782、legacy 53；`errors=0`；重复快照告警 2,722（非错误）；synthetic 契约 130/130 |
+| 归档 | `check --json` | 123 个能力有记录 / 152 文件 / 31,195 条；v2 31,142、legacy 53；`errors=0`；重复快照告警 2,737（非错误）；synthetic 契约 130/130 |
 | 数据源 | `sources --json` | 登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（外部源 43） |
 | 测试 | `npm test` | 542 通过 / 0 失败 / 0 跳过（约 6.0 s） |
 | 文档门禁 | `npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` | exit 0，生成文档/覆盖台账/候选文档与代码一致 |
