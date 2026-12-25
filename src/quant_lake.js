@@ -95,6 +95,38 @@ const DATASETS = {
       ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"], ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
     ],
   },
+  etf_daily: {
+    schemaVersion: 1,
+    keyColumns: ["code", "trade_date", "source"],
+    dateColumn: "trade_date",
+    columns: [
+      ["code", "VARCHAR"], ["trade_date", "DATE"], ["open", "DOUBLE"], ["high", "DOUBLE"], ["low", "DOUBLE"], ["close", "DOUBLE"],
+      ["volume", "DOUBLE"], ["amount", "DOUBLE"], ["unit_nav", "DOUBLE"], ["accumulated_nav", "DOUBLE"], ["daily_return_pct", "DOUBLE"],
+      ["premium_discount_pct", "DOUBLE"], ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"],
+      ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
+  etf_holdings: {
+    schemaVersion: 1,
+    keyColumns: ["code", "snapshot_date", "security_code", "market_code", "source"],
+    dateColumn: "snapshot_date",
+    columns: [
+      ["code", "VARCHAR"], ["snapshot_date", "DATE"], ["security_code", "VARCHAR"], ["security_name", "VARCHAR"], ["market_code", "VARCHAR"],
+      ["quantity", "DOUBLE"], ["latest_price", "DOUBLE"], ["currency", "VARCHAR"], ["fx_rate", "DOUBLE"], ["market_value", "DOUBLE"],
+      ["valuation_method", "VARCHAR"], ["weight_pct", "DOUBLE"], ["source", "VARCHAR"], ["authorization", "VARCHAR"],
+      ["authorization_ref", "VARCHAR"], ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
+  index_daily: {
+    schemaVersion: 1,
+    keyColumns: ["index_code", "trade_date", "source"],
+    dateColumn: "trade_date",
+    columns: [
+      ["index_code", "VARCHAR"], ["trade_date", "DATE"], ["open", "DOUBLE"], ["high", "DOUBLE"], ["low", "DOUBLE"], ["close", "DOUBLE"],
+      ["volume", "DOUBLE"], ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"],
+      ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
   fundamentals_pit: {
     schemaVersion: 1,
     keyColumns: ["code", "report_period", "metric", "statement_type", "source"],
@@ -732,6 +764,81 @@ function collectFromArchive(dataDir, datasets) {
         collectLatest(map, key, {
           index_code: indexCode, snapshot_date: snapshotDate, code, name: v.name || null,
           weight_pct: numOrNull(v.weight_pct), ...provenanceFromRecord(rec), revision: 0,
+        }, rec);
+      }
+      out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);
+    } else if (dataset === "etf_daily") {
+      const map = new Map();
+      for (const rec of archive.read("etfKlineHistory")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const code = String(v.code || (rec.params && rec.params.code) || "").toLowerCase();
+        const tradeDate = isoDate(v.time);
+        const close = numOrNull(v.close);
+        if (!code || !tradeDate || close === null) continue;
+        const key = `${code}\u001f${tradeDate}\u001f${rec.source}`;
+        collectLatest(map, key, {
+          code, trade_date: tradeDate, open: numOrNull(v.open), high: numOrNull(v.high), low: numOrNull(v.low), close,
+          volume: numOrNull(v.volume), amount: numOrNull(v.amount), unit_nav: null, accumulated_nav: null,
+          daily_return_pct: null, premium_discount_pct: null, ...provenanceFromRecord(rec), revision: 0,
+        }, rec);
+      }
+      const navByKey = new Map();
+      for (const rec of archive.read("etfNavHistory")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const code = String(v.code || (rec.params && rec.params.code) || "").toLowerCase();
+        const date = isoDate(v.date);
+        const unitNav = numOrNull(v.unit_nav);
+        if (!code || !date || unitNav === null) continue;
+        const key = `${code}\u001f${date}`;
+        const prev = navByKey.get(key);
+        if (!prev || String(rec.archived_at || "") >= String(prev._archived_at || "")) {
+          navByKey.set(key, { unit_nav: unitNav, accumulated_nav: numOrNull(v.accumulated_nav), daily_return_pct: numOrNull(v.daily_return_pct), _archived_at: rec.archived_at || "" });
+        }
+      }
+      for (const [key, row] of map) {
+        const [code, date] = key.split("\u001f");
+        const nav = navByKey.get(`${code}\u001f${date}`);
+        if (!nav) continue;
+        row.unit_nav = nav.unit_nav;
+        row.accumulated_nav = nav.accumulated_nav;
+        row.daily_return_pct = nav.daily_return_pct;
+        row.premium_discount_pct = row.close > 0 && nav.unit_nav > 0 ? Math.round((row.close / nav.unit_nav - 1) * 100 * 1e6) / 1e6 : null;
+      }
+      out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);
+    } else if (dataset === "etf_holdings") {
+      const map = new Map();
+      for (const rec of archive.read("etfHoldingsDetail")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const code = String(v.code || (rec.params && rec.params.code) || "").toLowerCase();
+        const snapshotDate = isoDate(rec.archived_at);
+        const securityCode = String(v.security_code || "").trim();
+        const marketCode = String(v.market_code || "").trim();
+        if (!code || !snapshotDate || !securityCode) continue;
+        const key = `${code}\u001f${snapshotDate}\u001f${securityCode}\u001f${marketCode}\u001f${rec.source}`;
+        collectLatest(map, key, {
+          code, snapshot_date: snapshotDate, security_code: securityCode, security_name: v.security_name || null, market_code: marketCode || null,
+          quantity: numOrNull(v.quantity), latest_price: numOrNull(v.latest_price), currency: v.currency || null, fx_rate: numOrNull(v.fx_rate),
+          market_value: numOrNull(v.market_value), valuation_method: v.valuation_method || null, weight_pct: numOrNull(v.weight_pct),
+          ...provenanceFromRecord(rec), revision: 0,
+        }, rec);
+      }
+      out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);
+    } else if (dataset === "index_daily") {
+      const map = new Map();
+      for (const rec of archive.read("indexKline")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const indexCode = String(v.index_code || v.code || (rec.params && rec.params.code) || "").toLowerCase();
+        const tradeDate = isoDate(v.time || v.date);
+        const close = numOrNull(v.close);
+        if (!indexCode || !tradeDate || close === null) continue;
+        const key = `${indexCode}\u001f${tradeDate}\u001f${rec.source}`;
+        collectLatest(map, key, {
+          index_code: indexCode, trade_date: tradeDate, open: numOrNull(v.open), high: numOrNull(v.high), low: numOrNull(v.low), close,
+          volume: numOrNull(v.volume), ...provenanceFromRecord(rec), revision: 0,
         }, rec);
       }
       out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);

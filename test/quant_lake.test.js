@@ -345,3 +345,39 @@ test("quant lake: adj_factors provider sync is resumable and BaoStock derives hf
   assert.deepEqual(bridgeCalls, ["3", "1"]);
   assert.deepEqual(factors.map((r) => [r.trade_date, r.factor, r.factor_type]), [["2026-12-24", 2, "hfq"], ["2026-12-25", 2, "hfq"]]);
 });
+
+
+test("quant lake ETF/index collectors: etf_daily merges NAV premium, etf_holdings and index_daily", async () => {
+  const root = tmpRoot("ar-quant-lake-etf-");
+  const lakeDir = path.join(root, "lake");
+  const dataDir = path.join(root, "data");
+  try {
+    const archive = new LocalArchive(dataDir);
+    const base = { source: "test_source", authorization: "open-licensed", authorization_ref: LICENSE_REF, data_status: "open-licensed" };
+    archive.append("etfKlineHistory", [{ ...base, key: "sh510300|2026-12-24", params: { code: "sh510300" }, value: { time: "2026-12-24", open: 4.05, high: 4.1, low: 4.04, close: 4.07, volume: 1000, amount: 4070 } }]);
+    archive.append("etfNavHistory", [{ ...base, key: "sh510300|2026-12-24", params: { code: "sh510300" }, value: { date: "2026-12-24", unit_nav: 4.0, accumulated_nav: 1.8, daily_return_pct: 0.1 } }]);
+    archive.append("etfHoldingsDetail", [{ ...base, key: "etf_holdings_line", params: { code: "sh510300" }, value: { code: "sh510300", security_code: "600519", security_name: "贵州茅台", market_code: "101", quantity: 100, latest_price: 1500, currency: "CNY", fx_rate: 1, market_value: 150000, valuation_method: "行情", weight_pct: 4.2 } }]);
+    archive.append("indexKline", [{ ...base, key: "sh000300|2026-12-24", params: { code: "sh000300" }, value: { time: "2026-12-24", open: 4000, high: 4010, low: 3990, close: 4005, volume: 100 } }]);
+    const datasets = ["etf_daily", "etf_holdings", "index_daily"];
+    const collected = lake.collectFromArchive(dataDir, datasets);
+    assert.equal(collected.etf_daily.length, 1);
+    assert.equal(collected.etf_daily[0].code, "sh510300");
+    assert.equal(collected.etf_daily[0].unit_nav, 4.0);
+    assert.equal(collected.etf_daily[0].premium_discount_pct, 1.75);
+    assert.equal(collected.etf_holdings.length, 1);
+    assert.equal(collected.etf_holdings[0].security_code, "600519");
+    assert.equal(collected.etf_holdings[0].weight_pct, 4.2);
+    assert.equal(collected.index_daily.length, 1);
+    assert.equal(collected.index_daily[0].index_code, "sh000300");
+    assert.equal(collected.index_daily[0].close, 4005);
+    for (const ds of datasets) await lake.writeDatasetVersion(lakeDir, ds, collected[ds], {});
+    const info = await lake.buildQuantDb(lakeDir, {});
+    assert.equal(info.datasets.etf_daily.rows, 1);
+    const q = await lake.queryQuantDb(lakeDir, "SELECT code, close, unit_nav, premium_discount_pct FROM etf_daily WHERE code = 'sh510300'", {});
+    assert.equal(q.rows[0].close, 4.07);
+    assert.equal(q.rows[0].premium_discount_pct, 1.75);
+    assert.equal((await lake.verifyLake(lakeDir)).ok, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
