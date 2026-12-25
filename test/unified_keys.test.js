@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -104,7 +104,7 @@ test("unified keys: key generated in 8766 works on 8787 REST/export/realtime/MCP
     // MCP Streamable HTTP on both instances uses the same key (Bearer or X-API-Key)
     r = await req(a1, "POST", "/mcp", { body: { jsonrpc: "2.0", id: 1, method: "tools/list" }, headers: { Authorization: `Bearer ${key}` } });
     assert.equal(r.status, 200);
-    assert.equal(r.data.result.tools.length, 8);
+    assert.equal(r.data.result.tools.length, 15);
     assert.ok(r.data.result.tools.some((t) => t.name === "fetch_realtime_data"));
     r = await req(a2, "POST", "/mcp", { body: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "query_archive", arguments: { capability: "quote" } } }, headers: { "X-API-Key": key } });
     assert.equal(r.status, 200);

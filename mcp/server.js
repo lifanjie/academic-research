@@ -22,6 +22,7 @@ const {
 const { CAPABILITY_IDS } = require("../src/catalog");
 const { createCallLogger, DEFAULT_CALL_LOG_PATH } = require("../src/call_log");
 const { RealtimeGateway, loadRealtimePolicy } = require("../src/realtime_gateway");
+const { TOOLS: QUANT_TOOLS, runQuantTool, runAgentResearch } = require("../src/quant_agent");
 
 const ROOT = path.resolve(__dirname, "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
@@ -146,6 +147,17 @@ function toolDefinitions() {
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { title: "数据字典", ...readOnly },
     },
+    ...[
+      ["quant_catalog", "量化能力目录"], ["quant_fetch", "量化湖只读取数"],
+      ["quant_factor", "点时因子计算"], ["quant_screen", "量化筛选"],
+      ["quant_backtest", "费用显式的只读回测"], ["quant_validate", "研究验证"],
+      ["quant_research", "量化研究步骤编排"],
+    ].map(([name, title]) => ({
+      name,
+      description: `${title}，只读，不写归档。`,
+      inputSchema: { type: "object", additionalProperties: true },
+      annotations: { title, ...readOnly },
+    })),
   ];
 }
 
@@ -236,6 +248,9 @@ function createMcpHandler(options) {
     if (name === "get_data_dictionary") {
       return dataDictionaryPayload({ projectRoot });
     }
+    const quantContext = { lakeDir: path.join(projectRoot, "data-lake"), projectRoot };
+    if (name === "quant_research") return runAgentResearch(args || {}, quantContext);
+    if (QUANT_TOOLS.includes(name)) return runQuantTool(name, args || {}, quantContext);
     throw new DataAccessError("UNKNOWN_TOOL", `未知工具：${name}`, 400);
   }
 

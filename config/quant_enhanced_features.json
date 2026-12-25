@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "features": [
+    {"id":"l2_net_amount","unit":"CNY","formula":"sum(buy_amount) - sum(sell_amount)","inputs":["bigOrder","bigOrderHistory"],"source_type":"derived"},
+    {"id":"l2_buy_sell_ratio","unit":"ratio","formula":"buy_amount / max(sell_amount, epsilon)","inputs":["bigOrderFlow","bigOrderFlowFull"],"source_type":"derived"},
+    {"id":"lhb_net_buy","unit":"CNY","formula":"sum(buy_amount) - sum(sell_amount) by code/date","inputs":["lhb","lhbSeats","lhbDetail"],"source_type":"derived"},
+    {"id":"lhb_seat_concentration","unit":"percent","formula":"top_seat_net_buy / total_abs_seat_net_buy * 100","inputs":["lhbSeats","lhbDetail"],"source_type":"derived"}
+  ],
+  "blocked_capabilities": ["bigOrderQueue","bigOrderSplit","marketMood","newHigh","limitReason","tailChase","northboundSector"],
+  "license_rule": "every input row must be open-licensed and have authorization_ref"
+}

@@ -137,6 +137,20 @@ const DATASETS = {
       ["authorization_ref", "VARCHAR"], ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
     ],
   },
+  events: {
+    schemaVersion: 1,
+    keyColumns: ["event_type", "event_date", "code", "event_key", "source"],
+    dateColumn: "event_date",
+    columns: [
+      ["event_type", "VARCHAR"], ["event_subtype", "VARCHAR"], ["event_key", "VARCHAR"],
+      ["code", "VARCHAR"], ["event_date", "DATE"], ["effective_date", "DATE"],
+      ["announcement_date", "DATE"], ["status", "VARCHAR"], ["direction", "VARCHAR"],
+      ["value", "DOUBLE"], ["unit", "VARCHAR"], ["reason", "VARCHAR"],
+      ["limit_up", "DOUBLE"], ["limit_down", "DOUBLE"], ["tradable", "BOOLEAN"],
+      ["raw_capability", "VARCHAR"], ["source", "VARCHAR"], ["authorization", "VARCHAR"],
+      ["authorization_ref", "VARCHAR"], ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
 };
 
 function defaultLakeDir() {
@@ -898,6 +912,51 @@ function collectFromArchive(dataDir, datasets) {
         }, rec);
       }
       out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);
+    } else if (dataset === "events") {
+      const rowsByKey = new Map();
+      const eventSources = [
+        ["dividend", "dividend"], ["suspension", "suspension"], ["limitUp", "limit_up"],
+        ["limitDown", "limit_down"], ["newIpo", "ipo"], ["restrictedRelease", "restricted_release"],
+        ["announcement", "announcement"], ["earningsForecast", "earnings_forecast"],
+        ["disclosureSchedule", "disclosure_schedule"], ["earningsExpress", "earnings_express"],
+        ["earningsReport", "earnings_report"], ["buyback", "buyback"], ["blockTrade", "block_trade"],
+      ];
+      const text = (v) => v === undefined || v === null || String(v).trim() === "" ? null : String(v).trim();
+      const first = (v, keys) => {
+        for (const key of keys) if (v[key] !== undefined && v[key] !== null && String(v[key]).trim() !== "") return v[key];
+        return null;
+      };
+      const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+      for (const [capability, eventType] of eventSources) {
+        for (const rec of archive.read(capability)) {
+          if (!isOpen(rec)) continue;
+          const v = rec.value || {};
+          const code = text(first(v, ["code", "stock_code", "security_code"])) || text(rec.params && rec.params.code);
+          const eventDate = isoDate(first(v, ["date", "trade_date", "event_date", "change_date", "review_date", "report_date", "announcement_date", "actual_disclosure"])) || isoDate(rec.archived_at);
+          if (!eventDate) continue;
+          const effectiveDate = isoDate(first(v, ["effective_date", "start_date", "listing_date", "release_date", "change_date", "trade_date"]));
+          const announcementDate = isoDate(first(v, ["announcement_date", "filing_date", "actual_disclosure", "notice_date"]));
+          const eventKey = `${capability}|${String(rec.key || "")}`;
+          const status = text(first(v, ["status", "state", "review_status", "change_reason"]));
+          const direction = text(first(v, ["direction", "change_direction", "side"]));
+          const reason = text(first(v, ["reason", "limit_reason", "change_reason", "title"]));
+          const value = num(first(v, ["value", "amount", "volume", "shares", "release_shares", "change_shares", "limit_price"]));
+          const unit = text(first(v, ["unit", "currency", "value_unit"]));
+          const limitUp = num(first(v, ["limit_up", "limit_price", "up_limit"]));
+          const limitDown = num(first(v, ["limit_down", "down_limit"]));
+          const tradable = eventType === "suspension" ? false : (eventType === "announcement" || eventType.startsWith("earnings") || eventType === "dividend" ? null : true);
+          const row = {
+            event_type: eventType, event_subtype: capability, event_key: eventKey, code,
+            event_date: eventDate, effective_date: effectiveDate, announcement_date: announcementDate,
+            status, direction, value, unit, reason, limit_up: limitUp, limit_down: limitDown,
+            tradable, raw_capability: capability, ...provenanceFromRecord(rec), revision: 0,
+          };
+          const primaryKey = [row.event_type, row.event_date, row.code || "", row.event_key, row.source].join("\u001f");
+          const prior = rowsByKey.get(primaryKey);
+          if (!prior || String(row.fetched_at || "") >= String(prior.fetched_at || "")) rowsByKey.set(primaryKey, row);
+        }
+      }
+      out[dataset] = Array.from(rowsByKey.values());
     } else {
       throw new Error(`暂不支持从 archive 生成 ${dataset}`);
     }

@@ -41,7 +41,7 @@ description: 在数据聚焦项目（D:\academic-research，学术研究数据�
 | 能力契约 | `catalog --json` / `src/catalog.js` | 130 个能力；记录结构 v2 |
 | 归档 | `check --json` | 123 个能力有记录 / 152 文件 / 31,195 条；v2 31,142、legacy 53；`errors=0`；重复快照告警 2,737（非错误）；synthetic 契约 130/130 |
 | 数据源 | `sources --json` | 登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（外部源 43） |
-| 测试 | `npm test` | 542 通过 / 0 失败 / 0 跳过（约 6.0 s） |
+| 测试 | `npm test` | 569 通过 / 0 失败 / 0 跳过（约 8.8 s） |
 | 文档门禁 | `npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` | exit 0，生成文档/覆盖台账/候选文档与代码一致 |
 | 体检文本 | `status` / `check` | 约 16.2 KB；约 0.7 KB（`--all-warnings` 仍可展开全部 2,722 条 WARN） |
 | 运行手册 | `AGENTS.md` | ≤ 65,536 B（preset `agent-instructions.maxBytes`）；旧版原件在 `docs/history/AGENTS-20261224-full.md` |

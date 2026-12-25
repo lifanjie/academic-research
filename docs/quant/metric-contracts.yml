@@ -1,0 +1,271 @@
+version: 1
+contract_id: academic-research-quant-metrics
+effective_date: '2026-12-25'
+purpose: >-
+  Agent 量化研究的可核对口径。所有派生结果必须记录本文件版本、输入数据集版本、
+  as_of、参数、公式版本和 source。仅用于学术研究数据整理，不构成投资建议。
+
+global:
+  timezone: Asia/Shanghai
+  date_format: YYYY-MM-DD
+  timestamp_format: ISO-8601
+  default_as_of: null
+  source_policy:
+    allowed_authorization: [synthetic, open-licensed]
+    synthetic_data_status: sample
+    real_data_status: open-licensed
+    require_authorization_ref_for_open_licensed: true
+  missing_values:
+    numeric: null
+    text: null
+    boolean: null
+    missing_is_zero: false
+    empty_result_is_error: false
+    imputation: forbidden_by_default
+  provenance_required:
+    - source
+    - authorization
+    - authorization_ref
+    - data_status
+    - archived_at
+    - fetched_at
+    - dataset_version
+  code_format:
+    stock: lowercase_market_prefix_plus_code
+    examples: [sh600519, sz000001, bj920002]
+
+price:
+  raw_price:
+    unit: CNY_per_share
+    timezone: Asia/Shanghai
+    as_of: trade_date_or_timestamp
+    source: provider_field
+    formula: raw_source_value
+    raw: true
+    adjustment: none
+  adjusted_price:
+    unit: CNY_per_share
+    timezone: Asia/Shanghai
+    as_of: trade_date
+    source: derived_from_bars_daily_raw_and_adj_factors
+    formula: raw_close_times_factor
+    raw: false
+    adjustment: explicit_factor_type_required
+  return_pct:
+    unit: percent
+    timezone: Asia/Shanghai
+    as_of: interval_end_trade_date
+    source: derived
+    formula: (current_close / previous_close - 1) * 100
+    raw: false
+    adjustment: must_match_price_series
+  high_low_open_close:
+    unit: CNY_per_share
+    timezone: Asia/Shanghai
+    as_of: trade_date
+    source: provider_field
+    formula: raw_source_value
+    raw: true
+
+volume_and_amount:
+  volume:
+    unit: share_or_contract_as_declared_by_source
+    timezone: Asia/Shanghai
+    as_of: trade_date_or_timestamp
+    source: provider_field
+    formula: raw_source_value
+    raw: true
+    zero_is_valid: true
+  amount:
+    unit: CNY
+    timezone: Asia/Shanghai
+    as_of: trade_date_or_timestamp
+    source: provider_field
+    formula: raw_source_value
+    raw: true
+  turnover_rate:
+    unit: percent
+    timezone: Asia/Shanghai
+    as_of: trade_date
+    source: provider_field_or_derived
+    formula: amount_or_volume_divided_by_float_basis_times_100
+    raw: false
+
+calendar_and_point_in_time:
+  trade_date:
+    unit: calendar_date
+    timezone: Asia/Shanghai
+    as_of: trade_date
+    source: trade_calendar
+    formula: raw_source_value
+    raw: true
+  announcement_date:
+    unit: calendar_date
+    timezone: Asia/Shanghai
+    as_of: announcement_date
+    source: earnings_report_or_disclosure_schedule_actual_disclosure
+    formula: earliest_actual_disclosure_date_only
+    raw: false
+  pit_rule:
+    unit: boolean_rule
+    timezone: Asia/Shanghai
+    as_of: query_as_of
+    source: fundamentals_pit
+    formula: announcement_date IS NOT NULL AND announcement_date <= query_as_of
+    raw: false
+  index_membership:
+    unit: membership_snapshot
+    timezone: Asia/Shanghai
+    as_of: snapshot_date
+    source: index_membership
+    formula: active_membership_at_snapshot_date
+    raw: false
+
+fundamentals_and_valuation:
+  fundamental_value:
+    unit: source_declared_unit
+    timezone: Asia/Shanghai
+    as_of: report_period_with_pit_filter
+    source: fundamentals_pit
+    formula: raw_source_value
+    raw: true
+  valuation_value:
+    unit: source_declared_unit
+    timezone: Asia/Shanghai
+    as_of: trade_date
+    source: valuation_daily
+    formula: raw_source_value
+    raw: true
+  ratio:
+    unit: ratio_or_percent_as_declared
+    timezone: Asia/Shanghai
+    as_of: report_period_or_trade_date
+    source: derived_or_provider_field
+    formula: must_be_named_in_factor_catalog
+    raw: false
+
+events_and_constraints:
+  event_date:
+    unit: calendar_date
+    timezone: Asia/Shanghai
+    as_of: event_date
+    source: event_dataset
+    formula: raw_source_value
+    raw: true
+  tradable:
+    unit: boolean
+    timezone: Asia/Shanghai
+    as_of: trade_date
+    source: trade_calendar_plus_suspension_and_limit_rules
+    formula: all_required_trading_constraints_pass
+    raw: false
+  dividend:
+    unit: CNY_per_share_or_percent_as_declared
+    timezone: Asia/Shanghai
+    as_of: effective_date
+    source: dividend
+    formula: raw_source_value
+    raw: true
+
+fees_and_execution:
+  commission:
+    unit: percent_of_turnover
+    timezone: Asia/Shanghai
+    as_of: order_timestamp
+    source: backtest_parameter
+    formula: abs(trade_value) * commission_rate
+    raw: false
+    default: 0.0003
+  stamp_duty:
+    unit: percent_of_sell_turnover
+    timezone: Asia/Shanghai
+    as_of: order_timestamp
+    source: backtest_parameter
+    formula: max(-trade_value, 0) * stamp_duty_rate
+    raw: false
+    default: 0.0005
+  transfer_fee:
+    unit: percent_of_turnover
+    timezone: Asia/Shanghai
+    as_of: order_timestamp
+    source: backtest_parameter
+    formula: abs(trade_value) * transfer_fee_rate
+    raw: false
+    default: 0.00001
+  slippage:
+    unit: percent_of_price
+    timezone: Asia/Shanghai
+    as_of: order_timestamp
+    source: backtest_parameter
+    formula: execution_price = reference_price * (1 + side_sign * slippage_rate)
+    raw: false
+    default: 0.0005
+  fee_policy:
+    unit: rule_set
+    timezone: Asia/Shanghai
+    as_of: backtest_run
+    source: backtest_parameter
+    formula: explicit_parameters_only
+    raw: false
+    missing_behavior: block_backtest_when_not_explicit
+
+derived_metrics:
+  cumulative_return_pct:
+    unit: percent
+    timezone: Asia/Shanghai
+    as_of: backtest_end
+    source: backtest_nav
+    formula: (ending_nav / starting_nav - 1) * 100
+    raw: false
+  annualized_return_pct:
+    unit: percent
+    timezone: Asia/Shanghai
+    as_of: backtest_end
+    source: backtest_nav
+    formula: ((ending_nav / starting_nav) ** (trading_days_per_year / observed_trading_days) - 1) * 100
+    raw: false
+  volatility_pct:
+    unit: percent
+    timezone: Asia/Shanghai
+    as_of: backtest_end
+    source: daily_returns
+    formula: stddev(daily_returns) * sqrt(trading_days_per_year) * 100
+    raw: false
+  sharpe:
+    unit: ratio
+    timezone: Asia/Shanghai
+    as_of: backtest_end
+    source: daily_returns
+    formula: mean(excess_daily_returns) / stddev(excess_daily_returns) * sqrt(trading_days_per_year)
+    raw: false
+  max_drawdown_pct:
+    unit: percent
+    timezone: Asia/Shanghai
+    as_of: backtest_end
+    source: backtest_nav
+    formula: min(nav / running_peak - 1) * 100
+    raw: false
+  turnover:
+    unit: ratio_of_portfolio_value
+    timezone: Asia/Shanghai
+    as_of: rebalance_date
+    source: backtest_trades
+    formula: sum(abs(trade_value)) / portfolio_value_before_rebalance
+    raw: false
+
+reproducibility:
+  required_run_fields:
+    - contract_id
+    - contract_version
+    - dataset_versions
+    - as_of
+    - parameters
+    - formula_versions
+    - source
+    - query_hash
+  prohibited:
+    - lookahead_data
+    - silent_unit_conversion
+    - silent_missing_value_imputation
+    - synthetic_data_in_real_research
+    - automatic_order_submission

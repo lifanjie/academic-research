@@ -19,6 +19,7 @@ const { SyntheticProvider } = require("./synthetic_provider");
 const { ProviderService } = require("./service");
 const { runCheck, logSummary } = require("./integrity");
 const { inspectSources } = require("./source_registry");
+const { startTimer, elapsedMs, provenanceEvidence, CONTRACT_VERSION } = require("./quant_envelope");
 
 const ROOT = path.resolve(__dirname, "..");
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
@@ -595,6 +596,7 @@ function catalogPayload(dataDir, options = {}, gateway) {
 }
 
 async function fetchProviderData(capability, rawParams) {
+  const startedAt = startTimer();
   const capId = typeof capability === "string" ? capability.trim() : "";
   const spec = getCapability(capId);
   if (!spec) {
@@ -616,6 +618,9 @@ async function fetchProviderData(capability, rawParams) {
   }
   return {
     ok: true,
+    endpoint: `/v1/provider/${capId}`,
+    tier: "local-synthetic",
+    elapsed_ms: elapsedMs(startedAt),
     api_version: API_VERSION,
     capability: capId,
     params,
@@ -626,6 +631,12 @@ async function fetchProviderData(capability, rawParams) {
     },
     source: res.source,
     data: res.data,
+    evidence: provenanceEvidence({
+      contract_version: CONTRACT_VERSION,
+      parameters: params,
+      data_status: res.meta && res.meta.data_status ? res.meta.data_status : "sample",
+      as_of: params.as_of || params.date || null,
+    }),
     meta: {
       ...res.meta,
       data_status: res.meta && res.meta.data_status ? res.meta.data_status : "unknown",

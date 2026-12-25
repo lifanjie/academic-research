@@ -69,7 +69,7 @@
 | 体检文本 | `status` 16,209 B / 160 行；`check` 685 B / 9 行（各保留 2,722 条重复快照总数；`--all-warnings` 仍为 308,533 / 282,137 B） |
 | `node tools/academic_data_ops.js check --json` | exit 0，`ok=true`，errors 0；归档 123 能力 / 152 文件 / 31,195 条；v2 31,142 / legacy 53；重复快照 WARN 2,737（非错误） |
 | `node tools/academic_data_ops.js status --json` | catalog 127；sources 44：enabled 36 / excluded 8 / pending 0 / blocked 0 |
-| `npm test` | 542 项全部通过（原 525 + 新增 17：coverage 3、read_model_v3 3、quant_lake 9、A3 新能力映射 1、source_candidates 1） |
+| `npm test` | 569 项全部通过（原 525 + 新增 44：coverage 3、read_model_v3 3、quant_lake 9、A3 新能力映射 1、source_candidates 1、enhanced quant 27） |
 | `npm run api:docs:check` / `npm run data:docs:check` / `npm run docs:coverage:check` / `npm run docs:candidates:check` | exit 0，生成文档/覆盖台账/候选文档与代码一致 |
 | 免 Key 候选 / 派生评估 | `config/public-source-candidates.json`：3 候选全部 `authorization=null`、`enabled=false`、`license_status=unverified`；7 个无真实源能力的 local_derivations 状态（needs_definition/needs_field_check/blocked_no_licensed_source）；未接入、未抓取 |
 | 量化读模型基准 | `tools/quant_benchmark.js --runs 20`：9 条只读查询，各自 1 warmup + 20 次；单进程总中位 211.61 ms；仅基准不代表生产 SLA |

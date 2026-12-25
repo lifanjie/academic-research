@@ -13,8 +13,8 @@ const { runAggregate } = require("../tools/academic_data_ops.js");
 async function tempArchive() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "academic-mcp-test-"));
   const dataDir = path.join(dir, "data");
-  await runAggregate({ dataDir, capability: "quote" });
-  await runAggregate({ dataDir, capability: "quote" });
+  await runAggregate({ dataDir, capability: "quote", source: "synthetic" });
+  await runAggregate({ dataDir, capability: "quote", source: "synthetic" });
   return { dir, dataDir };
 }
 
@@ -47,7 +47,8 @@ test("mcp handler: initialize negotiation, notifications, ping and tools/list", 
 
     res = await handler.handle({ jsonrpc: "2.0", id: 4, method: "tools/list" });
     assert.deepEqual(res.result.tools.map((t) => t.name).sort(), [
-      "fetch_provider_data", "fetch_realtime_data", "get_archive_status", "get_data_dictionary", "list_capabilities", "list_sources", "query_archive", "query_batch",
+      "fetch_provider_data", "fetch_realtime_data", "get_archive_status", "get_data_dictionary", "list_capabilities", "list_sources",
+      "quant_backtest", "quant_catalog", "quant_factor", "quant_fetch", "quant_research", "quant_screen", "quant_validate", "query_archive", "query_batch",
     ]);
     assert.ok(res.result.tools.every((t) => t.annotations && t.annotations.readOnlyHint === true
       && t.annotations.destructiveHint === false));
@@ -178,7 +179,7 @@ test("mcp stdio process: newline-delimited JSON-RPC on stdout only", { timeout: 
           assert.equal(parsed[0].id, 1);
           assert.equal(parsed[0].result.protocolVersion, "2024-11-05");
           assert.equal(parsed[1].id, 2);
-          assert.equal(parsed[1].result.tools.length, 8);
+          assert.equal(parsed[1].result.tools.length, 15);
           assert.equal(parsed[2].id, 3);
           assert.equal(parsed[2].result.isError, false);
           assert.equal(parsed[2].result.structuredContent.total, 5);

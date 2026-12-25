@@ -132,6 +132,7 @@ function buildOpenApiSpec() {
       { name: "archive", description: "本地归档查询（只读）" },
       { name: "realtime", description: "实时查询（开放许可上游；短 TTL 缓存 + 在途合并 + 并发上限 + stale 降级；只读、不写归档）" },
       { name: "provider", description: "provider 样例取数（只读、无网络）" },
+      { name: "quant", description: "量化研究 Agent 工具（只读）" },
     ],
     paths: {
       "/api/v1/health": {
@@ -350,6 +351,29 @@ function buildOpenApiSpec() {
             401: { $ref: "#/components/responses/Unauthorized" },
             413: { description: "请求体超过 1 MiB" },
             415: { description: "需要 application/json" },
+          },
+        },
+      },
+      "/api/v1/quant": {
+        post: {
+          operationId: "runQuantTool",
+          tags: ["quant"],
+          summary: "运行量化 Agent 只读工具",
+          description: "调用量化目录、湖查询、因子、筛选、回测、验证或研究步骤编排。结果包含可追溯元数据，不写归档。",
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: {
+              type: "object",
+              required: ["tool"],
+              properties: { tool: { type: "string" }, args: { type: "object", additionalProperties: true } },
+              additionalProperties: false,
+            } } },
+          },
+          responses: {
+            200: { description: "量化工具结果", content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
+            400: { $ref: "#/components/responses/BadRequest" },
+            401: { $ref: "#/components/responses/Unauthorized" },
+            405: { $ref: "#/components/responses/MethodNotAllowed" },
           },
         },
       },

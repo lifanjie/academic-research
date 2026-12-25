@@ -39,6 +39,7 @@ const { IpRateLimiter } = require("../src/ip_rate_limiter");
 const { DailyQuota } = require("../src/daily_quota");
 const { buildOpenApiSpec } = require("./openapi");
 const { createMcpHandler } = require("../mcp/server");
+const { TOOLS: QUANT_TOOLS, runQuantTool, runAgentResearch } = require("../src/quant_agent");
 
 const ROOT = path.resolve(__dirname, "..");
 const DEFAULT_DATA_DIR = path.join(ROOT, "data");
@@ -705,6 +706,28 @@ function createDataApiServer(opts) {
       writeJson(res, 200, await queryBatch(dataDir, realtime, input));
       return;
     }
+    if (pathname === "/api/v1/quant") {
+      if (req.method !== "POST") return writeError(res, 405, "METHOD_NOT_ALLOWED", "请使用 POST", undefined, { Allow: "POST" });
+      const body = await readAuthenticatedJson(req, res);
+      if (body === undefined) return;
+      let input;
+      try { input = JSON.parse(body); }
+      catch { return writeError(res, 400, "INVALID_JSON", "请求体须为 JSON"); }
+      if (!input || typeof input !== "object" || Array.isArray(input) || typeof input.tool !== "string") {
+        return writeError(res, 400, "INVALID_PARAM", "请求体须包含 tool 字符串和可选 args 对象");
+      }
+      const quantContext = { lakeDir: path.join(ROOT, "data-lake"), projectRoot: ROOT };
+      try {
+        const result = input.tool === "quant_research"
+          ? await runAgentResearch(input.args || {}, quantContext)
+          : await runQuantTool(input.tool, input.args || {}, quantContext);
+        writeJson(res, 200, result);
+      } catch (err) {
+        const status = err && Number.isInteger(err.status) ? err.status : 400;
+        writeError(res, status, err.code || "QUANT_ERROR", err.message || String(err));
+      }
+      return;
+    }
     if (req.method !== "GET") {
       writeError(res, 405, "METHOD_NOT_ALLOWED", "本 API 只读，仅支持 GET", undefined, { Allow: "GET" });
       return;
@@ -725,6 +748,7 @@ function createDataApiServer(opts) {
           archive_by_capability: "/api/v1/archive/{capability}",
           archive_export: "/api/v1/archive/export",
           batch: "/api/v1/batch",
+          quant: "/api/v1/quant",
           realtime: "/api/v1/realtime/{capability}",
           provider: "/api/v1/provider/{capability}",
           status: "/api/v1/status",

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "contract": "academic-research-quant-metrics@1",
+  "factors": [
+    {"id":"momentum_5d","name":"5日动量","domain":"price","unit":"percent","formula":"(close_t / close_t-5 - 1) * 100","inputs":["bars_daily_raw.close"],"missing":"null_if_insufficient_history","direction":"higher_is_stronger"},
+    {"id":"momentum_20d","name":"20日动量","domain":"price","unit":"percent","formula":"(close_t / close_t-20 - 1) * 100","inputs":["bars_daily_raw.close"],"missing":"null_if_insufficient_history","direction":"higher_is_stronger"},
+    {"id":"volatility_20d","name":"20日年化波动率","domain":"risk","unit":"percent","formula":"stddev(daily_returns) * sqrt(252) * 100","inputs":["bars_daily_raw.close"],"missing":"null_if_insufficient_history","direction":"lower_is_calm"},
+    {"id":"avg_volume_20d","name":"20日平均成交量","domain":"liquidity","unit":"source_volume_unit","formula":"mean(volume_t-19..t)","inputs":["bars_daily_raw.volume"],"missing":"null_if_insufficient_history","direction":"higher_is_liquid"},
+    {"id":"turnover_rate_latest","name":"最新换手率","domain":"liquidity","unit":"percent","formula":"latest turnover_rate at or before as_of","inputs":["bars_daily_raw.turnover_rate"],"missing":"null_if_absent","direction":"context_only"},
+    {"id":"pe_ttm_latest","name":"最新市盈率(TTM)","domain":"valuation","unit":"source_declared_unit","formula":"latest valuation_daily value for PE TTM at or before as_of","inputs":["valuation_daily.value"],"missing":"null_if_absent","direction":"lower_is_cheaper"},
+    {"id":"pb_latest","name":"最新市净率","domain":"valuation","unit":"source_declared_unit","formula":"latest valuation_daily value for PB at or before as_of","inputs":["valuation_daily.value"],"missing":"null_if_absent","direction":"lower_is_cheaper"},
+    {"id":"roe_latest_pit","name":"最新ROE点时值","domain":"quality","unit":"source_declared_unit","formula":"latest fundamentals_pit ROE with announcement_date <= as_of","inputs":["fundamentals_pit.value"],"missing":"null_if_absent_or_not_pit","direction":"higher_is_stronger"},
+    {"id":"main_net_flow_latest","name":"最新主力净流入","domain":"flow","unit":"CNY","formula":"latest fund flow net amount at or before as_of","inputs":["fundFlow.net_amount"],"missing":"null_if_absent","direction":"higher_is_stronger"},
+    {"id":"event_risk_20d","name":"20日事件风险计数","domain":"event","unit":"count","formula":"count suspension/limit_down/restricted_release events in trailing 20 calendar days","inputs":["events.event_type","events.event_date"],"missing":"zero_when_no_events","direction":"lower_is_calm"}
+  ]
+}

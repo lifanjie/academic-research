@@ -381,3 +381,32 @@ test("quant lake ETF/index collectors: etf_daily merges NAV premium, etf_holding
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("quant lake events mart: normalizes event dates, constraints and deduplicates snapshots", async () => {
+  const root = tmpRoot("ar-quant-lake-events-");
+  const lakeDir = path.join(root, "lake");
+  const dataDir = path.join(root, "data");
+  try {
+    const archive = new LocalArchive(dataDir);
+    const base = { source: "test_source", authorization: "open-licensed", authorization_ref: LICENSE_REF, data_status: "open-licensed" };
+    archive.append("suspension", [
+      { ...base, key: "sh600519|2026-12-24", value: { code: "sh600519", date: "2026-12-24", reason: "停牌" } },
+      { ...base, key: "sh600519|2026-12-24", value: { code: "sh600519", date: "2026-12-24", reason: "停牌" } },
+    ]);
+    archive.append("limitUp", [{ ...base, key: "sh600519|2026-12-24", value: { code: "sh600519", date: "2026-12-24", limit_price: 1600 } }]);
+    const collected = lake.collectFromArchive(dataDir, ["events"]);
+    assert.equal(collected.events.length, 2);
+    const suspended = collected.events.find((r) => r.event_type === "suspension");
+    assert.equal(suspended.event_date, "2026-12-24");
+    assert.equal(suspended.tradable, false);
+    assert.equal(suspended.code, "sh600519");
+    await lake.writeDatasetVersion(lakeDir, "events", collected.events, {});
+    const info = await lake.buildQuantDb(lakeDir, {});
+    assert.equal(info.datasets.events.rows, 2);
+    const q = await lake.queryQuantDb(lakeDir, "SELECT event_type, tradable FROM events ORDER BY event_type", {});
+    assert.deepEqual(q.rows, [{ event_type: "limit_up", tradable: true }, { event_type: "suspension", tradable: false }]);
+    assert.equal((await lake.verifyLake(lakeDir)).ok, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

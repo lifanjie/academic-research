@@ -244,7 +244,7 @@ test("admin docs & provenance: HTTP/MCP docs in UI, aggregation sources, call lo
 
     r = await req(base, "GET", "/api/documentation", undefined, { Cookie: cookie });
     assert.equal(r.status, 200);
-    assert.equal(r.data.http.endpoints.length, 13);
+    assert.equal(r.data.http.endpoints.length, 14);
     const metricsEndpoint = r.data.http.endpoints.find((e) => e.path === "/api/v1/metrics");
     assert.ok(metricsEndpoint && metricsEndpoint.method === "GET");
     const exportEndpoint = r.data.http.endpoints.find((e) => e.path === "/api/v1/archive/export");
@@ -257,7 +257,7 @@ test("admin docs & provenance: HTTP/MCP docs in UI, aggregation sources, call lo
     const latestParam = archiveEndpoint.parameters.find((p) => p.name === "latest");
     assert.equal(latestParam.default, true);
     assert.equal(latestParam.type, "boolean");
-    assert.equal(r.data.mcp.tools.length, 8);
+    assert.equal(r.data.mcp.tools.length, 15);
     assert.ok(r.data.mcp.tools.some((t) => t.name === "query_archive"));
     assert.ok(r.data.mcp.tools.some((t) => t.name === "fetch_realtime_data"));
     assert.equal(r.data.mcp.transports.length, 2);

@@ -41,8 +41,8 @@ async function withApi(options, fn) {
 
 test("data API: health, openapi, catalog, provider, status and archive query semantics", async () => {
   await withApi({}, async ({ base, dataDir }) => {
-    await runAggregate({ dataDir, capability: "quote" });
-    await runAggregate({ dataDir, capability: "quote" });
+    await runAggregate({ dataDir, capability: "quote", source: "synthetic" });
+    await runAggregate({ dataDir, capability: "quote", source: "synthetic" });
 
     let r = await request(base, "GET", "/api/v1/health");
     assert.equal(r.status, 200);
@@ -195,7 +195,7 @@ test("data API: health, openapi, catalog, provider, status and archive query sem
 
 test("data API: optional bearer token protects data routes but not health/openapi", async () => {
   await withApi({ token: "test-api-token-123" }, async ({ base, dataDir }) => {
-    await runAggregate({ dataDir, capability: "quote" });
+    await runAggregate({ dataDir, capability: "quote", source: "synthetic" });
     let r = await request(base, "GET", "/api/v1/health");
     assert.equal(r.status, 200);
     r = await request(base, "GET", "/api/v1/openapi.json");
@@ -261,7 +261,7 @@ test("data API writes HTTP/MCP call log when callLogPath is configured", async (
   const port = await listen(server);
   const base = `http://127.0.0.1:${port}`;
   try {
-    await runAggregate({ dataDir, capability: "quote" });
+    await runAggregate({ dataDir, capability: "quote", source: "synthetic" });
     let r = await request(base, "GET", "/api/v1/catalog");
     assert.equal(r.status, 200);
     r = await request(base, "GET", "/api/v1/archive/quote?limit=2");
@@ -310,7 +310,7 @@ test("data API: per-IP rolling rate limit returns 429 with retry metadata", asyn
 
 test("data API: MCP Streamable HTTP endpoint (stateless JSON response mode)", async () => {
   await withApi({}, async ({ base, dataDir }) => {
-    await runAggregate({ dataDir, capability: "quote" });
+    await runAggregate({ dataDir, capability: "quote", source: "synthetic" });
     // initialize
     let r = await request(base, "POST", "/mcp", {
       jsonrpc: "2.0",
@@ -334,7 +334,8 @@ test("data API: MCP Streamable HTTP endpoint (stateless JSON response mode)", as
     r = await request(base, "POST", "/mcp", { jsonrpc: "2.0", id: 2, method: "tools/list" });
     assert.equal(r.status, 200);
     assert.deepEqual(r.data.result.tools.map((t) => t.name).sort(), [
-      "fetch_provider_data", "fetch_realtime_data", "get_archive_status", "get_data_dictionary", "list_capabilities", "list_sources", "query_archive", "query_batch",
+      "fetch_provider_data", "fetch_realtime_data", "get_archive_status", "get_data_dictionary", "list_capabilities", "list_sources",
+      "quant_backtest", "quant_catalog", "quant_factor", "quant_fetch", "quant_research", "quant_screen", "quant_validate", "query_archive", "query_batch",
     ]);
     assert.ok(r.data.result.tools.every((t) => t.annotations && t.annotations.readOnlyHint === true));
 
@@ -367,7 +368,7 @@ test("data API: MCP Streamable HTTP endpoint (stateless JSON response mode)", as
 
 test("data API: batch endpoint preserves order, coalesces duplicates and isolates item errors", async () => {
   await withApi({}, async ({ base, dataDir }) => {
-    await runAggregate({ dataDir, capability: "quote" });
+    await runAggregate({ dataDir, capability: "quote", source: "synthetic" });
     const r = await request(base, "POST", "/api/v1/batch", {
       queries: [
         { mode: "archive", capability: "quote", params: { limit: 1 } },
