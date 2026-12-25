@@ -368,7 +368,44 @@ function formatCounts(map) {
   return entries.length ? entries.map(([k, v]) => `${k}=${v}`).join("，") : "-";
 }
 
-function renderStatus(result) {
+/**
+ * 归档告警摘要：append-only 重复快照是正常快照语义，数量大但不需要逐条打印。
+ * 其余告警（未登记文件、结构/契约异常等）始终逐条保留；总数与分类计数始终显示。
+ */
+function summarizeWarnings(warnings) {
+  const list = Array.isArray(warnings) ? warnings : [];
+  const duplicatePattern = /与第 \d+ 行 source\+key 重复/;
+  const duplicateSnapshots = list.filter((w) => duplicatePattern.test(String(w)));
+  const other = list.filter((w) => !duplicatePattern.test(String(w)));
+  return {
+    total: list.length,
+    duplicateSnapshots: duplicateSnapshots.length,
+    other,
+    duplicateSamples: duplicateSnapshots.slice(0, 2),
+  };
+}
+
+function renderWarningLines(warnings, opts = {}) {
+  const list = Array.isArray(warnings) ? warnings : [];
+  const prefix = opts.prefix || "  - WARN：";
+  if (!list.length) return [];
+  if (opts.allWarnings) return list.map((w) => `${prefix}${w}`);
+  const summary = summarizeWarnings(list);
+  const lines = [];
+  if (summary.duplicateSnapshots > 0) {
+    for (let i = 0; i < summary.duplicateSamples.length; i++) {
+      lines.push(`${prefix}重复快照示例（${i + 1}/${summary.duplicateSnapshots}）：${summary.duplicateSamples[i]}`);
+    }
+    if (summary.duplicateSnapshots > summary.duplicateSamples.length) {
+      lines.push(`${prefix}其余 ${summary.duplicateSnapshots - summary.duplicateSamples.length} 条重复快照告警同类已折叠（append-only 快照，非错误）`);
+    }
+  }
+  for (const w of summary.other) lines.push(`${prefix}${w}`);
+  lines.push(`${prefix}告警合计 ${summary.total} 条（重复快照 ${summary.duplicateSnapshots}、其他 ${summary.other.length}）；逐条查看加 --all-warnings，机器可读用 --json`);
+  return lines;
+}
+
+function renderStatus(result, opts = {}) {
   const lines = [];
   const archiveSummary = result.check.archive.summary;
   lines.push(`# 数据聚焦项目状态（${result.generated_at}）`);
@@ -402,7 +439,7 @@ function renderStatus(result) {
   lines.push(`- 来源：${formatCounts(archiveSummary.sources)}；授权：${formatCounts(archiveSummary.authorizations)}；`
     + `data_status：${formatCounts(archiveSummary.data_statuses)}`);
   for (const err of result.check.archive.errors) lines.push(`  - ERROR：${err}`);
-  for (const warn of result.check.archive.warnings) lines.push(`  - WARN：${warn}`);
+  for (const line of renderWarningLines(result.check.archive.warnings, { allWarnings: opts.allWarnings })) lines.push(line);
   lines.push(`- 合成 provider 契约：${result.check.provider.ok ? "通过" : "失败"}`
     + `（${result.check.provider.name}/${result.check.provider.authorization}，`
     + `能力 ${result.check.provider.capabilities}，字段契约${result.check.provider.checks.every((c) => c.fields_match) ? "一致" : "不一致"}）`);
@@ -746,6 +783,7 @@ function parseArgs(argv) {
     const arg = rest[i];
     if (arg === "--json") out.flags.json = true;
     else if (arg === "--write") out.flags.write = true;
+    else if (arg === "--all-warnings") out.flags.allWarnings = true;
     else if (arg === "--data-dir") out.flags.dataDir = rest[++i];
     else if (arg.startsWith("--data-dir=")) out.flags.dataDir = arg.slice("--data-dir=".length);
     else if (arg === "--source") out.flags.source = rest[++i];
@@ -792,6 +830,7 @@ function printHelp() {
   --capabilities <a,b,...>     healthcheck 只检查指定能力（缺省检查 source_policy 中列出的全部能力）
   --reports-dir <dir>          healthcheck --write 的快照目录（默认 <project>/reports）
   --json                       机器可读 JSON 输出（status/check/catalog/aggregate/healthcheck/accumulated）
+  --all-warnings               status/check 文本输出逐条列出全部告警（默认折叠重复快照告警并保留计数）
   --write                      report 写入 reports/data-focus-<UTC时间>.md；healthcheck 写入 reports/healthcheck-<UTC时间>.json
 
 环境变量：
@@ -816,7 +855,7 @@ async function main(argv) {
   if (args.command === "status" || args.command === "check") {
     const result = args.command === "status" ? await runStatus({ dataDir }) : await runCheck(dataDir, { projectRoot: ROOT });
     if (args.flags.json) console.log(JSON.stringify(result, null, 2));
-    else if (args.command === "status") console.log(renderStatus(result));
+    else if (args.command === "status") console.log(renderStatus(result, { allWarnings: Boolean(args.flags.allWarnings) }));
     else {
       const s = result.archive.summary;
       console.log(`完整性检查：${result.ok ? "通过" : "失败"}`);
@@ -825,7 +864,7 @@ async function main(argv) {
       console.log(`合成 provider 契约：${result.provider.ok ? "通过" : "失败"}（能力 ${result.provider.capabilities}，`
         + `字段契约${result.provider.checks.every((c) => c.fields_match) ? "一致" : "不一致"}）`);
       for (const e of result.archive.errors) console.log(`ERROR：${e}`);
-      for (const w of result.archive.warnings) console.log(`WARN：${w}`);
+      for (const line of renderWarningLines(result.archive.warnings, { allWarnings: Boolean(args.flags.allWarnings), prefix: "WARN：" })) console.log(line);
       for (const c of result.provider.checks) if (!c.ok) console.log(`ERROR：provider ${c.capability} ${c.error || "失败"}`);
     }
     return result.ok ? 0 : 1;
@@ -1021,6 +1060,8 @@ module.exports = {
   renderStatus,
   renderCatalog,
   renderSources,
+  summarizeWarnings,
+  renderWarningLines,
   main,
 };
 

@@ -17,7 +17,7 @@
 | 反向代理 | `/etc/nginx/conf.d/nginx-dashboard.conf` 内 `location /academic-api/ { proxy_pass http://127.0.0.1:8787/; ... }` 与 `location /academic-admin/ { proxy_pass http://127.0.0.1:8766/; ... }`（+ `location = /academic-admin { return 301 /academic-admin/; }`；幂等添加；HTTPS `https://lifanjie.cn/academic-api/...` 与 `https://lifanjie.cn/academic-admin/`，均去掉前缀转发） |
 | 管理后台（8766） | `https://lifanjie.cn/academic-admin/` → nginx → `127.0.0.1:8766`；管理员密码随机生成并仅写入生产机 root-only `/etc/academic-research/admin.env`（权限 600，不打印、不入 git、不写报告）；可用 `ssh root@47.116.72.228 'cat /etc/academic-research/admin.env'` 查看（请妥善保管）。后台前端根据脚本自身路径自动加 `/academic-admin` 前缀调用 `/academic-admin/api/*`；后端仍按根路径 `/api/*` 处理 |
 | API 鉴权 | `--require-key`：除 `/api/v1/health`、`/api/v1/openapi.json` 外都需要 API Key（`X-API-Key` 或 `Authorization: Bearer`）；`/api/v1/metrics` 也需要 Key。生产使用 `logs/api_keys.json` 哈希库（首次部署随本地 `logs/api_keys.json` 推送，只含哈希/前缀、无明文；后续发布默认保留生产 logs）。**不要**把该文件提交到 git 或公开 |
-| 端口 | 8787 由 systemd 监听回环；外网只经 nginx 443 的 `/academic-api/`；8766 管理后台未部署（如需管理 Key，可后续增补；当前可用本地脚本/ApiKeyStore 写入） |
+| 端口 | 8787 与 8766 均由 systemd 仅监听回环；外网只经 nginx 443 的 `/academic-api/` 与 `/academic-admin/`（见 §8 与 §9.4；不再使用「后台未部署」的旧状态） |
 
 > 实时能力说明：生产已安装 `akshare`/`baostock`（见 §7），`/api/v1/realtime/*` 可通过开放许可上游取数（受各上游限流/冷却约束，不重试不绕过；失败按策略返回 stale 或 502）。历史归档查询（DuckDB 读模型）、导出、批量、指标与 MCP HTTP 始终可用。静态 `synthetic` 数据仅为样例，归档中 open-licensed 数据仍受原许可约束（见各记录 authorization_ref）；生产 API 必须保持 `--require-key`，不得开放匿名访问归档。
 
@@ -216,3 +216,11 @@ node tools/release.js rollback          # 回到最近一次 /opt/academic-resea
   - `GET /api/v1/realtime/quote?code=sh600519&limit=2` 首次（cache=miss）与第二次（cache=hit）`meta.disclaimer` 均为通用 `academic-research` 声明，`has_upstream_declaration=false`（无 AKShare/World Bank/BIS 等上游声明或 `licenses/akshare/LICENSE.md` 路径）。
   - MCP `fetch_realtime_data(quote)`：返回内容包含通用声明，无上游声明、无 `licenses/akshare/LICENSE.md`。
   - `GET /api/v1/archive/quote?latest=true&limit=1`：`meta.disclaimer` 为通用声明；记录级 `source=akshare_sina`、`authorization_ref=licenses/akshare/LICENSE.md` 保留。
+
+## 13. Agent 自身优化（2026-12-25，本地改动，未发布生产）
+
+- 方案与验收：`docs/agent-optimization-plan-20261225.md`；结果与证据：`docs/agent-optimization-20261225.md`。
+- 运行时手册 `AGENTS.md` 从 204,700 B 重写为约 16.8 KB（preset 上限 65,536 B，旧版加载会截断），旧版完整原件保存在 `docs/history/AGENTS-20261224-full.md`；新手册覆盖开工流程、红线、常用命令、生产发布与汇报格式。
+- `tools/academic_data_ops.js` 的文本 `status` / `check` 默认折叠 append-only 重复快照告警，保留总数、分类计数与样例；`--all-warnings` 保留逐条输出，`--json` 结构不变。`status` 输出由 308,533 B 降至约 16.2 KB，`check` 由 282,137 B 降至约 0.7 KB。
+- `.dsh/skills/academic-data-focus/SKILL.md`、`agents/data-focus/cordis.patch.yml` 的 persona、`agents/data-focus/README.md` 已对齐 2026-12-25 实测基线；bundle 版本 `1.3.0`。工作区已有的 `plan-mode` 组保留。
+- 不涉及数据归档、API/MCP/admin 行为或生产部署；发布本轮改动仍需另行 `git commit` 后执行 `node tools/release.js deploy`。

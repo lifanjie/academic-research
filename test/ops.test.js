@@ -9,6 +9,7 @@ const { spawnSync } = require("child_process");
 
 const {
   checkArchive, runAggregate, runCheck, runReport, runStatus,
+  summarizeWarnings, renderWarningLines,
 } = require("../tools/academic_data_ops.js");
 
 function tmpDir() {
@@ -157,4 +158,80 @@ test("ops catalog command prints schema v2 data dictionary and rejects unknown c
   const bad = spawnSync(process.execPath, [cli, "catalog", "unknown"], { encoding: "utf8" });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /未知 capability/);
+});
+
+test("ops warning summary folds duplicate snapshots, keeps other warnings and total counts", () => {
+  const warnings = [
+    "quote/2026-12-15.jsonl#7 与第 1 行 source+key 重复（append-only 快照，非错误）",
+    "quote/2026-12-15.jsonl#8 与第 2 行 source+key 重复（append-only 快照，非错误）",
+    "quote/2026-12-15.jsonl#9 与第 3 行 source+key 重复（append-only 快照，非错误）",
+    "orphan/1970-01-01.jsonl 未登记在 manifest 中",
+  ];
+  const summary = summarizeWarnings(warnings);
+  assert.equal(summary.total, 4);
+  assert.equal(summary.duplicateSnapshots, 3);
+  assert.equal(summary.other.length, 1);
+  assert.match(summary.other[0], /未登记/);
+
+  const lines = renderWarningLines(warnings, { prefix: "WARN：" });
+  const text = lines.join("\n");
+  assert.equal((text.match(/^WARN：/gm) || []).length, lines.length);
+  assert.match(text, /重复快照示例（1\/3）/);
+  assert.match(text, /重复快照示例（2\/3）/);
+  assert.match(text, /其余 1 条重复快照告警同类已折叠/);
+  assert.ok(!text.includes("#9 与第 3 行"), "third duplicate warning should be folded");
+  assert.match(text, /orphan\/1970-01-01\.jsonl 未登记在 manifest 中/);
+  assert.match(text, /告警合计 4 条（重复快照 3、其他 1）/);
+
+  const all = renderWarningLines(warnings, { allWarnings: true, prefix: "WARN：" });
+  assert.equal(all.length, 4);
+  assert.ok(all.every((line) => line.startsWith("WARN：")));
+  assert.ok(all.some((line) => line.includes("#9 与第 3 行")));
+});
+
+test("ops CLI status and check default to concise warning summaries while --json and --all-warnings keep full data", async () => {
+  const dir = tmpDir();
+  try {
+    await runAggregate({ dataDir: dir, capability: "quote" });
+    await runAggregate({ dataDir: dir, capability: "quote" });
+    fs.writeFileSync(path.join(dir, "quote", "1970-01-01.jsonl"), "");
+    const cli = path.join(__dirname, "..", "tools", "academic_data_ops.js");
+    const run = (args) => spawnSync(process.execPath, [cli, ...args, "--data-dir", dir], { encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
+
+    const json = run(["check", "--json"]);
+    assert.equal(json.status, 0, json.stderr);
+    const parsed = JSON.parse(json.stdout);
+    const warnings = parsed.archive.warnings;
+    assert.ok(warnings.length >= 3);
+    assert.ok(warnings.some((w) => /source\+key 重复/.test(w)));
+    assert.ok(warnings.some((w) => /未登记/.test(w)));
+
+    const text = run(["check"]);
+    assert.equal(text.status, 0, text.stderr);
+    assert.match(text.stdout, new RegExp(`告警合计 ${warnings.length} 条`));
+    assert.match(text.stdout, /其他 1/);
+    assert.match(text.stdout, /未登记/);
+    assert.match(text.stdout, /逐条查看加 --all-warnings/);
+    const warnLines = (text.stdout.match(/^WARN：/gm) || []).length;
+    assert.ok(warnLines >= 4 && warnLines < warnings.length, `expected folded WARN lines, got ${warnLines}/${warnings.length}`);
+
+    const all = run(["check", "--all-warnings"]);
+    assert.equal(all.status, 0, all.stderr);
+    assert.equal((all.stdout.match(/^WARN：/gm) || []).length, warnings.length);
+    assert.ok(all.stdout.includes(warnings[warnings.length - 1]));
+
+    const statusText = run(["status"]);
+    assert.equal(statusText.status, 0, statusText.stderr);
+    assert.match(statusText.stdout, new RegExp(`告警合计 ${warnings.length} 条`));
+    assert.match(statusText.stdout, /其他 1/);
+    assert.match(statusText.stdout, /未登记/);
+    assert.ok(Buffer.byteLength(statusText.stdout, "utf8") < 20000);
+
+    const statusJson = run(["status", "--json"]);
+    assert.equal(statusJson.status, 0, statusJson.stderr);
+    const statusParsed = JSON.parse(statusJson.stdout);
+    assert.equal(statusParsed.check.archive.warnings.length, warnings.length);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
