@@ -15,7 +15,7 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - **只读访问**：`api/server.js`（HTTP REST + `POST /mcp`，默认 `127.0.0.1:8787`）、`mcp/server.js`（stdio）、`src/data_access.js`（共享核心）；生产 8787 强制 API Key（`--require-key`）。
 - **后台管理**：`admin/server.js`，localhost/生产回环 8766；强制密码、HttpOnly Cookie、CSRF、CSP、无会员管理。后台与 CLI 共用 `src/integrity.js`、`src/catalog.js`、`src/data_access.js`。
 - **2026-12-25 实测基线**（只作漂移参照，不作实时结论）：
-  - catalog 127 个能力；归档 100 个能力 / 127 文件 / 9,907 条；结构 v2 9,854、legacy 53；`errors=0`；append-only 重复快照 WARN 2,722 条（非损坏）；synthetic provider 契约 127/127 通过。
+  - catalog 127 个能力；归档 100 个能力 / 128 文件 / 30,677 条；结构 v2 30,624、legacy 53；`errors=0`；append-only 重复快照 WARN 2,722 条（非损坏）；synthetic provider 契约 127/127 通过。
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
   - `npm test` 539 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check` 退出码 0。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。

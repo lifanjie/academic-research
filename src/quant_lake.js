@@ -737,6 +737,25 @@ function collectFromArchive(dataDir, datasets) {
       out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);
     } else if (dataset === "fundamentals_pit") {
       const map = new Map();
+      // 公告日期优先取源行自身字段；缺失时用同 code+report_period 的实际披露日补齐
+      // （earningsReport.announcement_date / disclosureSchedule.actual_disclosure；不把预约日或预告日冒充正式公告日）。
+      const announcementByPeriod = new Map();
+      const addAnnouncement = (code, reportPeriod, date) => {
+        if (!code || !reportPeriod || !date) return;
+        const key = `${code}\u001f${reportPeriod}`;
+        const prev = announcementByPeriod.get(key);
+        if (!prev || date < prev) announcementByPeriod.set(key, date); // 取最早实际披露日作为可用日
+      };
+      for (const rec of archive.read("earningsReport")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        addAnnouncement(String(v.code || "").toLowerCase(), isoDate(v.report_date), isoDate(v.announcement_date));
+      }
+      for (const rec of archive.read("disclosureSchedule")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        addAnnouncement(String(v.code || "").toLowerCase(), isoDate(v.report_date), isoDate(v.actual_disclosure));
+      }
       for (const rec of archive.read("finance")) {
         if (!isOpen(rec)) continue;
         const v = rec.value || {};
@@ -748,7 +767,9 @@ function collectFromArchive(dataDir, datasets) {
         const statementType = "finance";
         const key = `${code}\u001f${reportPeriod}\u001f${metric}\u001f${statementType}\u001f${rec.source}`;
         collectLatest(map, key, {
-          code, report_period: reportPeriod, announcement_date: announcementDateOf(v), metric, value,
+          code, report_period: reportPeriod,
+          announcement_date: announcementDateOf(v) || announcementByPeriod.get(`${code}\u001f${reportPeriod}`) || null,
+          metric, value,
           unit: v.unit || null, statement_type: statementType, ...provenanceFromRecord(rec), revision: 0,
         }, rec);
       }
@@ -763,7 +784,9 @@ function collectFromArchive(dataDir, datasets) {
         const statementType = String(v.statement || "unspecified");
         const key = `${code}\u001f${reportPeriod}\u001f${metric}\u001f${statementType}\u001f${rec.source}`;
         collectLatest(map, key, {
-          code, report_period: reportPeriod, announcement_date: announcementDateOf(v), metric, value,
+          code, report_period: reportPeriod,
+          announcement_date: announcementDateOf(v) || announcementByPeriod.get(`${code}\u001f${reportPeriod}`) || null,
+          metric, value,
           unit: v.unit || null, statement_type: statementType, ...provenanceFromRecord(rec), revision: 0,
         }, rec);
       }

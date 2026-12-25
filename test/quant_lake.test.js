@@ -259,9 +259,13 @@ test("quant lake Phase 2 collectors: macro_obs, valuation_daily, index_membershi
     ]);
     archive.append("indexMembership", [{ ...base, key: "2026-12-14|000300|sz000001", value: { trade_date: "2026-12-14", index_code: "000300", code: "sz000001", name: "平安银行" } }]);
     archive.append("indexConstituent", [{ ...base, key: "sh000300|sz000001", value: { index_code: "sh000300", code: "sz000001", name: "平安银行" } }]);
+    archive.append("earningsReport", [{ ...base, key: "2025-09-30|sh600519", value: { report_date: "2025-09-30", code: "sh600519", announcement_date: "2025-10-25" } }]);
+    archive.append("disclosureSchedule", [{ ...base, key: "2025-06-30|沪深A股|sh600519", value: { report_date: "2025-06-30", code: "sh600519", actual_disclosure: "2025-08-15", first_appointment: "2025-08-20" } }]);
     archive.append("finance", [
       { ...base, key: "sh600519|2025-12-31|roe", value: { report_period: "2025-12-31", metric: "roe", value: 15.2, unit: "%", announcement_date: "2026-03-20" } },
       { ...base, key: "sh600519|2025-12-31|revenue", value: { report_period: "2025-12-31", metric: "revenue", value: 1000, unit: "元" } },
+      { ...base, key: "sh600519|2025-09-30|eps", value: { report_period: "2025-09-30", metric: "eps", value: 45.2, unit: "元" } },
+      { ...base, key: "sh600519|2025-06-30|net_margin", value: { report_period: "2025-06-30", metric: "net_margin", value: 51.3, unit: "%" } },
     ]);
     archive.append("financeSheet", [{ ...base, key: "sh600519|2025-12-31|revenue", value: { report_date: "2025-12-31", metric_name: "revenue", value: 1000, statement: "profit", announcement_date: "2026-03-25" } }]);
 
@@ -270,20 +274,22 @@ test("quant lake Phase 2 collectors: macro_obs, valuation_daily, index_membershi
     assert.equal(collected.macro_obs.length, 1);
     assert.equal(collected.valuation_daily.length, 2);
     assert.equal(collected.index_membership.length, 2);
-    assert.equal(collected.fundamentals_pit.length, 3);
+    assert.equal(collected.fundamentals_pit.length, 5);
     assert.equal(collected.fundamentals_pit.find((r) => r.metric === "roe").announcement_date, "2026-03-20");
     assert.equal(collected.fundamentals_pit.find((r) => r.metric === "revenue" && r.statement_type === "finance").announcement_date, null);
     assert.equal(collected.fundamentals_pit.find((r) => r.statement_type === "profit").announcement_date, "2026-03-25");
+    assert.equal(collected.fundamentals_pit.find((r) => r.metric === "eps").announcement_date, "2025-10-25");
+    assert.equal(collected.fundamentals_pit.find((r) => r.metric === "net_margin").announcement_date, "2025-08-15");
 
     for (const dataset of datasets) await lake.writeDatasetVersion(lakeDir, dataset, collected[dataset], {});
     const info = await lake.buildQuantDb(lakeDir, {});
     assert.equal(info.datasets.macro_obs.rows, 1);
     assert.equal(info.datasets.valuation_daily.rows, 2);
     assert.equal(info.datasets.index_membership.rows, 2);
-    assert.equal(info.datasets.fundamentals_pit.rows, 3);
-    const q = await lake.queryQuantDb(lakeDir, "SELECT metric, announcement_date FROM fundamentals_pit WHERE announcement_date IS NOT NULL AND announcement_date <= DATE '2026-03-22' ORDER BY metric", {});
-    assert.deepEqual(q.rows.map((r) => r.metric), ["roe"]);
-    assert.equal(q.rows[0].announcement_date, "2026-03-20T00:00:00.000Z");
+    assert.equal(info.datasets.fundamentals_pit.rows, 5);
+    const q = await lake.queryQuantDb(lakeDir, "SELECT metric, announcement_date FROM fundamentals_pit WHERE announcement_date IS NOT NULL AND announcement_date <= DATE '2026-03-22' ORDER BY metric, announcement_date", {});
+    assert.deepEqual(q.rows.map((r) => r.metric), ["eps", "net_margin", "roe"]);
+    assert.equal(q.rows[2].announcement_date, "2026-03-20T00:00:00.000Z");
     const sectorPe = await lake.queryQuantDb(lakeDir, "SELECT indicator, value FROM valuation_daily WHERE code = 'sh600519' AND indicator = '市盈率(TTM)'", {});
     assert.equal(sectorPe.rows[0].value, 22.5);
     assert.equal((await lake.verifyLake(lakeDir)).ok, true);
