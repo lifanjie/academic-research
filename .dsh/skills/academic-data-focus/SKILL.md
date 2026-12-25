@@ -28,6 +28,7 @@ description: 在数据聚焦项目（D:\academic-research，学术研究数据�
    npm run api:docs:check
    npm run data:docs:check
    npm run docs:coverage:check
+   npm run docs:candidates:check
    node tools/academic_data_ops.js check --json
    ```
    改 `src/catalog.js` / `config` 后先 `npm run api:docs` 与 `npm run data:docs` 重新生成；改 `config/ashareapi-coverage.json` 或来源/策略配置后运行 `npm run docs:coverage`；改 `admin/` 服务端后重启对应后台进程（不打印/落盘密码）。不得删断言、跳测试或放宽校验换绿灯。
@@ -40,8 +41,8 @@ description: 在数据聚焦项目（D:\academic-research，学术研究数据�
 | 能力契约 | `catalog --json` / `src/catalog.js` | 130 个能力；记录结构 v2 |
 | 归档 | `check --json` | 123 个能力有记录 / 152 文件 / 30,835 条；v2 30,782、legacy 53；`errors=0`；重复快照告警 2,722（非错误）；synthetic 契约 130/130 |
 | 数据源 | `sources --json` | 登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（外部源 43） |
-| 测试 | `npm test` | 541 通过 / 0 失败 / 0 跳过（约 6.0 s） |
-| 文档门禁 | `npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check` | exit 0，生成文档/覆盖台账与代码一致 |
+| 测试 | `npm test` | 542 通过 / 0 失败 / 0 跳过（约 6.0 s） |
+| 文档门禁 | `npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` | exit 0，生成文档/覆盖台账/候选文档与代码一致 |
 | 体检文本 | `status` / `check` | 约 16.2 KB；约 0.7 KB（`--all-warnings` 仍可展开全部 2,722 条 WARN） |
 | 运行手册 | `AGENTS.md` | ≤ 65,536 B（preset `agent-instructions.maxBytes`）；旧版原件在 `docs/history/AGENTS-20261224-full.md` |
 | 生产 | `docs/aliyun-production-release.md` | API `127.0.0.1:8787`（4 worker、`--require-key`）；后台 `127.0.0.1:8766`（`--cookie-secure`）；nginx `/academic-api/` 与 `/academic-admin/`；DuckDB 读模型需生产机 build+verify |

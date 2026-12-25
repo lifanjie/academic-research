@@ -65,12 +65,14 @@
 
 | 检查 | 结果 |
 |---|---|
-| `AGENTS.md` 字节数 | 17,865 B（preset 上限 65,536 B；旧版 204,700 B 会截断） |
+| `AGENTS.md` 字节数 | 18,318 B（preset 上限 65,536 B；旧版 204,700 B 会截断） |
 | 体检文本 | `status` 16,209 B / 160 行；`check` 685 B / 9 行（各保留 2,722 条重复快照总数；`--all-warnings` 仍为 308,533 / 282,137 B） |
 | `node tools/academic_data_ops.js check --json` | exit 0，`ok=true`，errors 0；归档 123 能力 / 152 文件 / 30,835 条；v2 30,782 / legacy 53 |
 | `node tools/academic_data_ops.js status --json` | catalog 127；sources 44：enabled 36 / excluded 8 / pending 0 / blocked 0 |
-| `npm test` | 541 项全部通过（原 525 + 新增 16：coverage 3、read_model_v3 3、quant_lake 9、A3 新能力映射 1） |
-| `npm run api:docs:check` / `npm run data:docs:check` / `npm run docs:coverage:check` | exit 0，生成文档/覆盖台账与代码一致 |
+| `npm test` | 542 项全部通过（原 525 + 新增 17：coverage 3、read_model_v3 3、quant_lake 9、A3 新能力映射 1、source_candidates 1） |
+| `npm run api:docs:check` / `npm run data:docs:check` / `npm run docs:coverage:check` / `npm run docs:candidates:check` | exit 0，生成文档/覆盖台账/候选文档与代码一致 |
+| 免 Key 候选 / 派生评估 | `config/public-source-candidates.json`：3 候选全部 `authorization=null`、`enabled=false`、`license_status=unverified`；7 个无真实源能力的 local_derivations 状态（needs_definition/needs_field_check/blocked_no_licensed_source）；未接入、未抓取 |
+| 量化读模型基准 | `tools/quant_benchmark.js --runs 20`：9 条只读查询，各自 1 warmup + 20 次；单进程总中位 211.61 ms；仅基准不代表生产 SLA |
 | DuckDB 读模型 | v3：9,907 → 30,677（真实增量）→ 30,805（增量）→ 30,825（catalog 变更后全量）→ 30,835（增量，1,239 ms，44,576,768 B）；`read_model verify` PASS checked=380 failures=0 fallbacks=0 |
 | 量化湖 | `data-lake`（11 数据集）：instruments 51、trade_calendar 31、bars_daily_raw 5、adj_factors 5、macro_obs 2,020、valuation_daily 60、index_membership 1,200、etf_daily 55（含 5 天同日净值/折溢价）、etf_holdings 10（top10 样本）、index_daily 5、fundamentals_pit 219（公告日非空 219）；verify/build/query 通过 |
 | 数据副作用 | 本轮只读 `data/`；未聚合、未发布生产、未 `git push` |

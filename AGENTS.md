@@ -17,7 +17,7 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - **2026-12-25 实测基线**（只作漂移参照，不作实时结论）：
   - catalog 130 个能力；归档 123 个能力 / 152 文件 / 30,835 条；结构 v2 30,782、legacy 53；`errors=0`；append-only 重复快照 WARN 2,722 条（非损坏）；synthetic provider 契约 130/130 通过。
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
-  - `npm test` 541 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check` 退出码 0。
+  - `npm test` 542 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。
   - `academic-research-api.service`：`127.0.0.1:8787`，4 worker，`--require-key`，`--rate-limit-per-minute 60000`；nginx `https://lifanjie.cn/academic-api/` → 8787。
   - `academic-research-admin.service`：`127.0.0.1:8766`，`--cookie-secure`，`EnvironmentFile=/etc/academic-research/admin.env`（root 600，密码不入库/不打印）；nginx `https://lifanjie.cn/academic-admin/` → 8766。
@@ -45,6 +45,7 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
    npm run api:docs:check
    npm run data:docs:check
    npm run docs:coverage:check
+   npm run docs:candidates:check
    node tools/academic_data_ops.js check --json
    ```
    改 catalog/config 时先 `npm run api:docs` 与 `npm run data:docs` 重新生成；改 ashareapi 覆盖台账 `config/ashareapi-coverage.json` 或来源/策略配置后运行 `npm run docs:coverage`；改后台服务端后重启对应 8766 进程（不打印/落盘密码）。不得删断言、跳测试或放宽校验换绿灯。
@@ -91,6 +92,7 @@ npm test
 npm run api:docs:check
 npm run data:docs:check
 npm run docs:coverage:check
+npm run docs:candidates:check
 node tools/academic_data_ops.js check --json
 
 # 只读数据访问 / 后台（本地按需启动；验证后停止临时进程）
@@ -117,6 +119,7 @@ node tools/quant_sync.js plan --datasets trade_calendar,instruments --from archi
 node tools/quant_verify.js --lake-dir data-lake --json
 node tools/quant_build.js --lake-dir data-lake --json
 node tools/quant_query.js --lake-dir data-lake --sql "SELECT COUNT(*) AS n FROM trade_calendar" --json
+node tools/quant_benchmark.js --lake-dir data-lake --runs 20 --json
 ```
 
 - PowerShell 下避免用 `>` 直接重定向中文 JSON（容易写 UTF-16 导致下游解析失败）；需要落盘时用 `Out-File -Encoding utf8` 或让 Node 写文件。复杂 JSON 引号可写临时脚本到 `%TEMP%`。
@@ -146,6 +149,7 @@ node tools/quant_query.js --lake-dir data-lake --sql "SELECT COUNT(*) AS n FROM 
 | `docs/api/*` / `docs/data-dictionary.*` | 对外只读接口文档/生成的 OpenAPI 与数据字典（改契约或接口后重新生成并检查） |
 | `docs/data-sources*.md` / `docs/source-coverage.md` / `docs/source-resilience.md` | 各来源许可/字段/限制、覆盖与容灾；接入新源先读 |
 | `config/ashareapi-coverage.json` / `docs/ashareapi-pro-field-coverage.md` / `docs/coverage-gaps.md` | ashareapi 字段覆盖受控台账与自动生成报告（`npm run docs:coverage`）；mapped/derived/candidate/unavailable/platform 分类 |
+| `config/public-source-candidates.json` / `docs/public-source-candidates.md` | 免 Key 公开源候选（全部 `authorization=null`/`enabled=false`/未核验，不接入不抓取）与 7 个无真实源能力的本地派生评估；`npm run docs:candidates` / `docs:candidates:check` |
 | `docs/information-architecture.md` / `docs/data-architecture.md` | 后台信息架构与数据流、记录结构 |
 | `docs/query-efficiency-cache-strategy.md` / `docs/api/concurrency-strategy.md` | 缓存/导出/并发与验收背景 |
 | `docs/dsh-local-deployment.md` | D:\dsh 接入现状、实时源与未决限制 |
