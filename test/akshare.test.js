@@ -19,7 +19,7 @@ test("akshare provider maps Tencent history rows to quote units/fields and calls
     };
   };
   const provider = new AKShareProvider({ bridge, now: () => Date.UTC(2026, 11, 16) });
-  assert.deepEqual(provider.capabilities(), ["quote", "kline", "finance", "fundFlow", "lhb", "lhbList", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "bigOrderHistory", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "youziSeats", "dabanDaily", "dabanLadder", "lhbDetail", "bigOrderFlowFull"]);
+  assert.deepEqual(provider.capabilities(), ["quote", "kline", "finance", "fundFlow", "lhb", "lhbList", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "bigOrderHistory", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "youziSeats", "dabanDaily", "dabanLadder", "lhbDetail", "bigOrderFlowFull", "indexKline", "etfHoldingsDetail", "etfNavHistory"]);
   assert.equal(provider.authorization, "open-licensed");
   assert.equal(provider.authorizationRef, "licenses/akshare/LICENSE.md");
   const source = inspectSources().sources.find((s) => s.id === "akshare");
@@ -4613,4 +4613,29 @@ test("stockList maps exchange-list rows to code/name/market/listedDate/industry/
   assert.deepEqual(result.data.rows[0], { code: "sh600519", name: "贵州茅台", market: "sh", listedDate: "2001-08-27", industry: null, sector: "主板" });
   assert.deepEqual(result.data.rows[1], { code: "sz000001", name: "平安银行", market: "sz", listedDate: "1991-04-03", industry: "货币金融服务", sector: "主板" });
   assert.equal(result.meta.data_status, "open-licensed");
+});
+
+
+test("A3 new capabilities map indexKline, etfNavHistory and etfHoldingsDetail through whitelisted actions", async () => {
+  const requests = [];
+  const bridge = async (request) => {
+    requests.push(request);
+    if (request.action === "index_kline_sina") return { ok: true, rows: [{ date: "2026-12-18", open: "4000", high: "4020", low: "3980", close: "4010", volume: "1000" }] };
+    if (request.action === "etf_nav_history") return { ok: true, rows: [{ date: "2026-12-18", unit_nav: "4.0694", accumulated_nav: "1.836", daily_return_pct: "0.02" }] };
+    if (request.action === "etf_holdings_tx") return { ok: true, rows: [{ "证券代码": "600519", "证券简称": "贵州茅台", "市场代码": "101", "证券数量": "100", "最新价": "1531.49", "币种": "CNY", "人民币汇率": "1", "市值": "153149", "估值方式": "行情", "市值占比": "4.311" }] };
+    throw new Error("unexpected action " + request.action);
+  };
+  const provider = new AKShareProvider({ bridge });
+  const idx = await provider.fetch("indexKline", { code: "sh000300", limit: 2 });
+  assert.equal(requests.at(-1).action, "index_kline_sina");
+  assert.deepEqual(idx.data.rows, [{ time: "2026-12-18", open: 4000, high: 4020, low: 3980, close: 4010, volume: 1000 }]);
+  const nav = await provider.fetch("etfNavHistory", { code: "sh510300", limit: 2 });
+  assert.equal(requests.at(-1).action, "etf_nav_history");
+  assert.deepEqual(nav.data.rows, [{ date: "2026-12-18", unit_nav: 4.0694, accumulated_nav: 1.836, daily_return_pct: 0.02 }]);
+  const detail = await provider.fetch("etfHoldingsDetail", { code: "sh510300", limit: 5 });
+  assert.equal(requests.at(-1).action, "etf_holdings_tx");
+  assert.equal(detail.data.rows.length, 1);
+  assert.equal(detail.data.rows[0].security_code, "600519");
+  assert.equal(detail.data.rows[0].quantity, 100);
+  assert.equal(detail.data.rows[0].weight_pct, 4.311);
 });

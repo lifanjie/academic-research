@@ -7537,6 +7537,55 @@
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
     },
     {
+      "id": "indexKline",
+      "label": "指数历史日线（新浪）",
+      "domain": "指数",
+      "description": "指数历史日线（AKShare index_zh_daily_sina，新浪财经，非交易所官方授权数据）：支持带市场前缀的指数代码（如 sh000300、sz399001），返回 time/open/high/low/close/volume，按 time 升序返回最近 limit 条（默认 code=sh000300、limit=60，1..5000）；源未提供成交额，volume 保留源单位未换算/未核实；指数无复权口径。",
+      "fields": [
+        {
+          "name": "time",
+          "type": "string",
+          "description": "交易日期（YYYY-MM-DD）"
+        },
+        {
+          "name": "open",
+          "type": "number",
+          "description": "开盘点位",
+          "unit": "点"
+        },
+        {
+          "name": "high",
+          "type": "number",
+          "description": "最高点位",
+          "unit": "点"
+        },
+        {
+          "name": "low",
+          "type": "number",
+          "description": "最低点位",
+          "unit": "点"
+        },
+        {
+          "name": "close",
+          "type": "number",
+          "description": "收盘点位",
+          "unit": "点"
+        },
+        {
+          "name": "volume",
+          "type": "number",
+          "description": "成交量（源单位，未核实）"
+        }
+      ],
+      "key": "code|time",
+      "key_description": "code 为带市场前缀的指数代码（查询参数，如 sh000300），time 为交易日期",
+      "defaultParams": {
+        "code": "sh000300",
+        "limit": 60
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
       "id": "minute",
       "label": "分时（新浪分钟线）",
       "domain": "市场行情",
@@ -8280,6 +8329,116 @@
       "key_description": "ETF 代码唯一标识一条持仓汇总",
       "defaultParams": {
         "code": "sh510300"
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "etfHoldingsDetail",
+      "label": "ETF 申赎篮子明细（腾讯估值）",
+      "domain": "基金",
+      "description": "基于腾讯 ETF 申赎篮子估值明细（AKShare fund_etf_holdings_tx，与 etfHoldingsSummary 同一底层，不额外重复调用）：返回 fund_etf_holdings_tx 的证券代码/简称/市场代码/数量/最新价/币种/汇率/市值/估值方式/市值占比。注意这是交易所 PCF 申赎篮子的按最新价与汇率估算市值，不是基金定期报告持仓；含现金替代行；默认 code=sh510300、limit=300（1..2000），按市值占比降序。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "description": "ETF 代码（带市场前缀，如 sh510300）"
+        },
+        {
+          "name": "security_code",
+          "type": "string",
+          "description": "成分证券代码（源值）"
+        },
+        {
+          "name": "security_name",
+          "type": "string",
+          "description": "成分证券简称（源值）"
+        },
+        {
+          "name": "market_code",
+          "type": "string",
+          "description": "市场代码（源值，如 101/102）"
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "description": "证券数量（源单位，通常为股/份）"
+        },
+        {
+          "name": "latest_price",
+          "type": "number",
+          "description": "最新价（源币种）"
+        },
+        {
+          "name": "currency",
+          "type": "string",
+          "description": "币种（源值，如 CNY/HKD/USD）"
+        },
+        {
+          "name": "fx_rate",
+          "type": "number",
+          "description": "人民币汇率（源折算值）"
+        },
+        {
+          "name": "market_value",
+          "type": "number",
+          "description": "估算市值（人民币元）",
+          "unit": "元"
+        },
+        {
+          "name": "valuation_method",
+          "type": "string",
+          "description": "估值方式（源值：行情/现金替代）"
+        },
+        {
+          "name": "weight_pct",
+          "type": "number",
+          "description": "市值占比（%）",
+          "unit": "%"
+        }
+      ],
+      "key": "code|market_code|security_code",
+      "key_description": "ETF 代码 + 市场代码 + 成分证券代码 唯一标识一条申赎篮子估值明细",
+      "defaultParams": {
+        "code": "sh510300",
+        "limit": 300
+      },
+      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+    },
+    {
+      "id": "etfNavHistory",
+      "label": "ETF 单位/累计净值历史（天天基金）",
+      "domain": "基金",
+      "description": "ETF 单位净值与累计净值历史（AKShare fund_open_fund_info_em，天天基金 pingzhongdata，非实时）：code=基金代码（带市场前缀，如 sh510300），返回 date（净值日期）、unit_nav（单位净值，元）、accumulated_nav（累计净值，元）、daily_return_pct（日增长率，源值 %）；按 date 升序返回最近 limit 条（默认 60，1..5000）。净值披露时点以源为准，可能滞后于行情交易日。",
+      "fields": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "净值日期（YYYY-MM-DD）"
+        },
+        {
+          "name": "unit_nav",
+          "type": "number",
+          "description": "单位净值",
+          "unit": "元"
+        },
+        {
+          "name": "accumulated_nav",
+          "type": "number",
+          "description": "累计净值",
+          "unit": "元"
+        },
+        {
+          "name": "daily_return_pct",
+          "type": "number",
+          "description": "日增长率（源值）",
+          "unit": "%"
+        }
+      ],
+      "key": "code|date",
+      "key_description": "基金代码（查询参数）+ 净值日期唯一标识一条净值记录",
+      "defaultParams": {
+        "code": "sh510300",
+        "limit": 60
       },
       "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
     },
@@ -11523,6 +11682,10 @@
       ],
       "disabled_providers": []
     },
+    "indexKline": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
     "minute": {
       "enabled_providers": [
         "synthetic",
@@ -11599,6 +11762,14 @@
         "synthetic",
         "akshare"
       ],
+      "disabled_providers": []
+    },
+    "etfHoldingsDetail": {
+      "enabled_providers": [],
+      "disabled_providers": []
+    },
+    "etfNavHistory": {
+      "enabled_providers": [],
       "disabled_providers": []
     },
     "etfPcf": {

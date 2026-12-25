@@ -7,6 +7,7 @@ output is a single JSON object on stdout. No API keys are handled here.
 
 import contextlib
 import json
+import re
 import sys
 
 HIST_ACTION = "hist_tx"
@@ -29,6 +30,8 @@ FUND_FLOW_INDIVIDUAL_THS_ACTION = "fund_flow_individual_ths"
 TICK_TX_ACTION = "tick_tx"
 FUND_INFO_THS_ACTION = "fund_info_ths"
 ETF_HOLDINGS_TX_ACTION = "etf_holdings_tx"
+INDEX_KLINE_SINA_ACTION = "index_kline_sina"
+ETF_NAV_HISTORY_ACTION = "etf_nav_history"
 HOT_ACTION = "hot_rank"
 TRADE_CALENDAR_ACTION = "trade_calendar"
 SHAREHOLDER_COUNT_ACTION = "shareholder_count"
@@ -141,6 +144,8 @@ ALLOWED_ACTIONS.add(FUND_FLOW_INDIVIDUAL_THS_ACTION)  # 2026-12-24：同花顺�
 ALLOWED_ACTIONS.add(TICK_TX_ACTION)  # 2026-12-24：腾讯历史分时成交（当日/最近交易日逐笔，用于 bigOrderFlowFull 派生）
 ALLOWED_ACTIONS.add(FUND_INFO_THS_ACTION)  # 2026-12-24：同花顺基金基本信息（ETF 档案）
 ALLOWED_ACTIONS.add(ETF_HOLDINGS_TX_ACTION)  # 2026-12-24：腾讯 ETF 持仓明细
+ALLOWED_ACTIONS.add(INDEX_KLINE_SINA_ACTION)  # 2026-12-25：指数历史日线（新浪
+ALLOWED_ACTIONS.add(ETF_NAV_HISTORY_ACTION)  # 2026-12-25：ETF 单位/累计净值走势（天天基金 pingzhongdata）
 DEFAULT_FINANCE_PERIODS = 4
 
 
@@ -579,6 +584,55 @@ def call_etf_holdings_tx(ak, pd, params):
     columns = [str(c) for c in df.columns]
     rows = json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
     return {"rows": rows, "columns": columns}
+
+
+def call_index_kline_sina(ak, pd, params):
+    symbol = str(params.get("symbol") or "sh000300").lower()
+    if not re.fullmatch(r"(sh|sz|bj)\d{6}", symbol):
+        raise ValueError("index_kline_sina 需要带市场前缀的 6 位指数代码，如 sh000300")
+    with contextlib.redirect_stdout(sys.stderr):
+        df = ak.index_zh_daily_sina(symbol=symbol)
+    if df is None or df.empty:
+        return {"rows": [], "columns": []}
+    df = df.copy()
+    if "date" in df.columns:
+        df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.strftime("%Y-%m-%d")
+        df = df[df["date"].notna()]
+    cols = [c for c in ["date", "open", "high", "low", "close", "volume"] if c in df.columns]
+    df = df[cols]
+    rows = json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
+    return {"rows": rows, "columns": cols}
+
+
+def call_etf_nav_history(ak, pd, params):
+    symbol = str(params.get("symbol") or "510300")
+    if len(symbol) != 6 or not symbol.isdigit():
+        raise ValueError("etf_nav_history 需要 6 位基金代码")
+    with contextlib.redirect_stdout(sys.stderr):
+        unit_df = ak.fund_open_fund_info_em(symbol=symbol, indicator="单位净值走势")
+        acc_df = ak.fund_open_fund_info_em(symbol=symbol, indicator="累计净值走势")
+    if unit_df is None or unit_df.empty:
+        return {"rows": [], "columns": []}
+    unit_rows = json.loads(unit_df.to_json(orient="records", date_format="iso", force_ascii=False))
+    acc_map = {}
+    if acc_df is not None and not acc_df.empty:
+        for r in json.loads(acc_df.to_json(orient="records", date_format="iso", force_ascii=False)):
+            d = str(r.get("净值日期") or "")[:10]
+            if d:
+                acc_map[d] = r.get("累计净值")
+    rows = []
+    for r in unit_rows:
+        d = str(r.get("净值日期") or "")[:10]
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+            continue
+        rows.append({
+            "date": d,
+            "unit_nav": r.get("单位净值"),
+            "accumulated_nav": acc_map.get(d),
+            "daily_return_pct": r.get("日增长率"),
+        })
+    rows.sort(key=lambda x: x["date"])
+    return {"rows": rows, "columns": ["date", "unit_nav", "accumulated_nav", "daily_return_pct"]}
 
 
 def call_hot_rank(ak, pd, params):
@@ -2480,6 +2534,14 @@ def main():
             result = call_etf_holdings_tx(ak, pd, params)
             source = "akshare.fund_etf_holdings_tx"
             symbol = None
+        elif action == INDEX_KLINE_SINA_ACTION:
+            result = call_index_kline_sina(ak, pd, params)
+            source = "akshare.index_zh_daily_sina"
+            symbol = str(params.get("symbol") or "sh000300")
+        elif action == ETF_NAV_HISTORY_ACTION:
+            result = call_etf_nav_history(ak, pd, params)
+            source = "akshare.fund_open_fund_info_em"
+            symbol = str(params.get("symbol") or "510300")
         elif action == SECTOR_SINA_ACTION:
             result = call_sector_spot_sina(ak, pd, params)
             source = "akshare.stock_sector_spot(indicator=新浪行业)"

@@ -98,6 +98,7 @@
 | `equityBondSpread` | 股债利差 | 估值 | 4 | `trade_date` | `{"limit":50}` |
 | `indexList` | 指数清单 | 指数 | 2 | `code` | `{"limit":50}` |
 | `etfKlineHistory` | ETF 历史日线（新浪） | ETF | 28 | `code|time` | `{"code":"sh510300","limit":50}` |
+| `indexKline` | 指数历史日线（新浪） | 指数 | 6 | `code|time` | `{"code":"sh000300","limit":60}` |
 | `minute` | 分时（新浪分钟线） | 市场行情 | 5 | `code|time` | `{"code":"sh600519","period":"5","limit":50}` |
 | `sectorList` | 板块目录（同花顺行业/概念） | 板块 | 3 | `code` | `{"limit":50}` |
 | `flash` | 7×24 财经快讯（东财全球资讯） | 资讯 | 5 | `id` | `{"limit":50}` |
@@ -109,6 +110,8 @@
 | `etfSize` | ETF 规模估算（份额×净值） | 基金 | 13 | `code|trade_date` | `{"date":"20261222","limit":50}` |
 | `etfProfile` | ETF 基金档案（同花顺） | 基金 | 16 | `code` | `{"code":"sh510300"}` |
 | `etfHoldingsSummary` | ETF 持仓集中度（腾讯持仓汇总） | 基金 | 5 | `code` | `{"code":"sh510300"}` |
+| `etfHoldingsDetail` | ETF 申赎篮子明细（腾讯估值） | 基金 | 11 | `code|market_code|security_code` | `{"code":"sh510300","limit":300}` |
+| `etfNavHistory` | ETF 单位/累计净值历史（天天基金） | 基金 | 4 | `code|date` | `{"code":"sh510300","limit":60}` |
 | `etfPcf` | ETF 申购赎回清单（PCF） | 基金 | 17 | `fund_code|trade_date|security_code|market_code` | `{"code":"sh510300","limit":300}` |
 | `financeIndicator` | 财务分析指标（AKShare stock_financial_analysis_indicator） | 公司财务 | 23 | `code|report_date` | `{"code":"sh600519","start_year":"2024","limit":20}` |
 | `etfThsSpot` | ETF 净值快照（同花顺） | 基金 | 16 | `fund_code|latest_trade_date` | `{"limit":500}` |
@@ -230,6 +233,7 @@
 | `equityBondSpread` | `synthetic`、`akshare` |
 | `indexList` | `synthetic`、`akshare` |
 | `etfKlineHistory` | `synthetic`、`akshare` |
+| `indexKline` | - |
 | `minute` | `synthetic`、`baostock`、`akshare` |
 | `sectorList` | `synthetic`、`akshare` |
 | `flash` | `synthetic`、`akshare` |
@@ -241,6 +245,8 @@
 | `etfSize` | `synthetic`、`akshare` |
 | `etfProfile` | `synthetic`、`akshare` |
 | `etfHoldingsSummary` | `synthetic`、`akshare` |
+| `etfHoldingsDetail` | - |
+| `etfNavHistory` | - |
 | `etfPcf` | `synthetic`、`akshare` |
 | `financeIndicator` | `synthetic`、`akshare` |
 | `etfThsSpot` | `synthetic`、`akshare` |
@@ -2454,6 +2460,24 @@ ETF 历史日线（对应 ashareapi 专业版 /v1/etf-kline-history 的 time/ope
 | `amount_avg_q` | number | 元 | 近 1 季（60 交易日）日均成交额 |
 | `amount_avg_y` | number | 元 | 近 1 年（250 交易日）日均成交额 |
 
+## indexKline · 指数历史日线（新浪）
+
+指数历史日线（AKShare index_zh_daily_sina，新浪财经，非交易所官方授权数据）：支持带市场前缀的指数代码（如 sh000300、sz399001），返回 time/open/high/low/close/volume，按 time 升序返回最近 limit 条（默认 code=sh000300、limit=60，1..5000）；源未提供成交额，volume 保留源单位未换算/未核实；指数无复权口径。
+
+- 域：指数
+- 主键：`code|time`（code 为带市场前缀的指数代码（查询参数，如 sh000300），time 为交易日期）
+- 默认参数：`{"code":"sh000300","limit":60}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `time` | string | - | 交易日期（YYYY-MM-DD） |
+| `open` | number | 点 | 开盘点位 |
+| `high` | number | 点 | 最高点位 |
+| `low` | number | 点 | 最低点位 |
+| `close` | number | 点 | 收盘点位 |
+| `volume` | number | - | 成交量（源单位，未核实） |
+
 ## minute · 分时（新浪分钟线）
 
 分时/分钟线（对应 ashareapi 专业版 /v1/minute 的 code/time/price/volume/amount 字段）：来自 AKShare stock_zh_a_hist_min_sina（新浪财经，非东财非 push2），实测 sh600519 period=5 返回 1970 行；字段 code（sh/sz+6位）、time（YYYY-MM-DD HH:MM:SS）、price（分钟收盘价，元）、volume（股）、amount（元）；默认 code=sh600519、period=5、limit=50，按 time 升序返回最近 limit 条。
@@ -2691,6 +2715,45 @@ A 股股票清单（部分对应 ashareapi 专业版 /v1/stocks 的 name/market/
 | `top10_ratio` | number | % | 前10大持仓市值占比合计（%） |
 | `top20_ratio` | number | % | 前20大持仓市值占比合计（%） |
 | `total_weight` | number | % | 全部披露持仓市值占比合计（%） |
+
+## etfHoldingsDetail · ETF 申赎篮子明细（腾讯估值）
+
+基于腾讯 ETF 申赎篮子估值明细（AKShare fund_etf_holdings_tx，与 etfHoldingsSummary 同一底层，不额外重复调用）：返回 fund_etf_holdings_tx 的证券代码/简称/市场代码/数量/最新价/币种/汇率/市值/估值方式/市值占比。注意这是交易所 PCF 申赎篮子的按最新价与汇率估算市值，不是基金定期报告持仓；含现金替代行；默认 code=sh510300、limit=300（1..2000），按市值占比降序。
+
+- 域：基金
+- 主键：`code|market_code|security_code`（ETF 代码 + 市场代码 + 成分证券代码 唯一标识一条申赎篮子估值明细）
+- 默认参数：`{"code":"sh510300","limit":300}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `code` | string | - | ETF 代码（带市场前缀，如 sh510300） |
+| `security_code` | string | - | 成分证券代码（源值） |
+| `security_name` | string | - | 成分证券简称（源值） |
+| `market_code` | string | - | 市场代码（源值，如 101/102） |
+| `quantity` | number | - | 证券数量（源单位，通常为股/份） |
+| `latest_price` | number | - | 最新价（源币种） |
+| `currency` | string | - | 币种（源值，如 CNY/HKD/USD） |
+| `fx_rate` | number | - | 人民币汇率（源折算值） |
+| `market_value` | number | 元 | 估算市值（人民币元） |
+| `valuation_method` | string | - | 估值方式（源值：行情/现金替代） |
+| `weight_pct` | number | % | 市值占比（%） |
+
+## etfNavHistory · ETF 单位/累计净值历史（天天基金）
+
+ETF 单位净值与累计净值历史（AKShare fund_open_fund_info_em，天天基金 pingzhongdata，非实时）：code=基金代码（带市场前缀，如 sh510300），返回 date（净值日期）、unit_nav（单位净值，元）、accumulated_nav（累计净值，元）、daily_return_pct（日增长率，源值 %）；按 date 升序返回最近 limit 条（默认 60，1..5000）。净值披露时点以源为准，可能滞后于行情交易日。
+
+- 域：基金
+- 主键：`code|date`（基金代码（查询参数）+ 净值日期唯一标识一条净值记录）
+- 默认参数：`{"code":"sh510300","limit":60}`
+- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+
+| 字段 | 类型 | 单位 | 说明 |
+|---|---|---|---|
+| `date` | string | - | 净值日期（YYYY-MM-DD） |
+| `unit_nav` | number | 元 | 单位净值 |
+| `accumulated_nav` | number | 元 | 累计净值 |
+| `daily_return_pct` | number | % | 日增长率（源值） |
 
 ## etfPcf · ETF 申购赎回清单（PCF）
 
@@ -3237,6 +3300,6 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 | `holding_ratio` | number | % | 持股占比 |
 | `net_buy` | number | 元 | 区间净买入 |
 
-能力数量：127。
+能力数量：130。
 
 > 仅为学术研究数据整理，不构成投资建议；已配置 synthetic（sample）、AKShare（open-licensed）、World Bank WDI（macro，CC BY 4.0）、BIS（macro，WS_XRU/WS_CBPOL）、ECB（macro，EXR/FM）、Eurostat（macro，une_rt_m）、OECD（macro，CLI）与 Bank of England（macro，Bank Rate）；归档可能包含多类来源，请以记录字段为准。

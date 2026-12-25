@@ -81,7 +81,7 @@ test("unified keys: key generated in 8766 works on 8787 REST/export/realtime/MCP
     // --- same key works on both 8787 instances (independent ApiKeyStore instances) + every access form ---
     r = await req(a1, "GET", "/api/v1/catalog", { headers: { "X-API-Key": key } });
     assert.equal(r.status, 200);
-    assert.equal(r.data.capabilities.length, 127);
+    assert.equal(r.data.capabilities.length, 130);
 
     r = await req(a2, "GET", "/api/v1/archive/quote?latest=true&limit=500", { headers: { Authorization: `Bearer ${key}` } });
     assert.equal(r.status, 200);

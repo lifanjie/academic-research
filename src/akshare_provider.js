@@ -174,6 +174,9 @@ const FINANCE_RATIOS_FIELDS = ["code", "report_date", "paid_in_capital", "parent
 const ETF_SIZE_FIELDS = ["code", "name", "trade_date", "fund_shares", "nav_basis", "nav", "etf_size", "etf_size_yi", "price", "discount_rate", "shares_chg", "shares_chg_ratio", "turnover_rate"];
 const ETF_PROFILE_FIELDS = ["code", "name", "full_name", "fund_type", "invest_type", "manager", "management_company", "trustee_institution", "establish_date", "establish_size", "management_fee", "custody_fee", "max_subscription_fee", "max_purchase_fee", "max_redemption_fee", "benchmark"];
 const ETF_HOLDINGS_SUMMARY_FIELDS = ["code", "holdings_count", "top10_ratio", "top20_ratio", "total_weight"];
+const ETF_HOLDINGS_DETAIL_FIELDS = ["code", "security_code", "security_name", "market_code", "quantity", "latest_price", "currency", "fx_rate", "market_value", "valuation_method", "weight_pct"];
+const ETF_NAV_HISTORY_FIELDS = ["date", "unit_nav", "accumulated_nav", "daily_return_pct"];
+const INDEX_KLINE_FIELDS = ["time", "open", "high", "low", "close", "volume"];
 const SECTOR_FUND_FLOW_FIELDS = ["period", "name", "industry_index", "change_pct", "inflow", "outflow", "net_inflow", "company_count", "leader", "leader_pct", "leader_price"];
 const BIG_ORDER_FLOW_FIELDS = ["code", "time", "price", "volume", "amount", "side"];
 const BIG_ORDER_FIELDS = ["code", "time", "net", "buy", "sell"];
@@ -505,6 +508,7 @@ const FUND_HOLDINGS_DETAIL_FIELDS = [
 const BUFFETT_INDEX_FIELDS = ["trade_date", "close", "total_market_value", "gdp"];
 const EQUITY_BOND_SPREAD_FIELDS = ["trade_date", "hs300_index", "equity_bond_spread", "equity_bond_spread_ma"];
 const CAPABILITIES = ["quote", "kline", "finance", "fundFlow", "lhb", "lhbList", "macro", "news", "sector", "sectorFundFlow", "bigOrder", "bigOrderFlow", "bigOrderRank", "bigOrderHistory", "hot", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexMembership", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfPcf", "financeIndicator", "etfThsSpot", "etfSize", "etfProfile", "etfHoldingsSummary", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "youziSeats", "dabanDaily", "dabanLadder", "lhbDetail", "bigOrderFlowFull"];
+CAPABILITIES.push("indexKline", "etfHoldingsDetail", "etfNavHistory");
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function clampInt(value, min, max, fallback) {
@@ -939,6 +943,9 @@ class AKShareProvider extends DataProvider {
     if (capability === "etfSize") return this._fetchEtfSize(params || {});
     if (capability === "etfProfile") return this._fetchEtfProfile(params || {});
     if (capability === "etfHoldingsSummary") return this._fetchEtfHoldingsSummary(params || {});
+    if (capability === "etfHoldingsDetail") return this._fetchEtfHoldingsDetail(params || {});
+    if (capability === "etfNavHistory") return this._fetchEtfNavHistory(params || {});
+    if (capability === "indexKline") return this._fetchIndexKline(params || {});
     if (capability === "financeKeyIndicator") return this._fetchFinanceKeyIndicator(params || {});
     if (capability === "usKline") return this._fetchUsKline(params || {});
     if (capability === "futuresKline") {
@@ -1192,10 +1199,7 @@ class AKShareProvider extends DataProvider {
     };
   }
 
-  async _fetchEtfHoldingsSummary(p) {
-    const code = normalizeCode(p.code || "sh510300");
-    const symbol = code.replace(/^(sh|sz|bj)/, "");
-    if (!/^\d{6}$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "etfHoldingsSummary 需要 6 位基金代码");
+  async _etfHoldingsTxRows(symbol) {
     let result;
     try {
       result = await this._bridge({ action: "etf_holdings_tx", params: { symbol } });
@@ -1207,7 +1211,15 @@ class AKShareProvider extends DataProvider {
       const error = result && result.error ? result.error : {};
       throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare etf_holdings_tx bridge 返回格式不符合预期");
     }
-    const weights = result.rows.map((r) => num(r && r["市值占比"])).filter((v) => typeof v === "number" && Number.isFinite(v)).sort((a, b) => b - a);
+    return result.rows;
+  }
+
+  async _fetchEtfHoldingsSummary(p) {
+    const code = normalizeCode(p.code || "sh510300");
+    const symbol = code.replace(/^(sh|sz|bj)/, "");
+    if (!/^\d{6}$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "etfHoldingsSummary 需要 6 位基金代码");
+    const rawRows = await this._etfHoldingsTxRows(symbol);
+    const weights = rawRows.map((r) => num(r && r["市值占比"])).filter((v) => typeof v === "number" && Number.isFinite(v)).sort((a, b) => b - a);
     if (!weights.length) throw new ProviderError("NO_DATA", "腾讯 ETF 持仓明细未返回市值占比");
     const sum = (arr) => Math.round(arr.reduce((s, v) => s + v, 0) * 10000) / 10000;
     const row = { code, holdings_count: weights.length, top10_ratio: sum(weights.slice(0, 10)), top20_ratio: sum(weights.slice(0, 20)), total_weight: sum(weights) };
@@ -1215,6 +1227,108 @@ class AKShareProvider extends DataProvider {
       source: this.name,
       data: { code, count: 1, fields: ETF_HOLDINGS_SUMMARY_FIELDS.slice(), units: { holdings_count: "条", top10_ratio: "%", top20_ratio: "%", total_weight: "%" }, rows: [row] },
       meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；持仓集中度由腾讯 ETF 持仓明细汇总，持仓披露时点与 ashareapi 可能不同，仅作近似" },
+    };
+  }
+
+  async _fetchEtfHoldingsDetail(p) {
+    const code = normalizeCode(p.code || "sh510300");
+    const symbol = code.replace(/^(sh|sz|bj)/, "");
+    if (!/^\d{6}$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "etfHoldingsDetail 需要 6 位基金代码");
+    const limit = clampInt(p.limit, 1, 2000, 300);
+    const rawRows = await this._etfHoldingsTxRows(symbol);
+    const rows = [];
+    for (const r of rawRows) {
+      const securityCode = r && r["证券代码"] !== null && r["证券代码"] !== undefined ? String(r["证券代码"]).trim() : "";
+      if (!securityCode) continue;
+      rows.push({
+        code,
+        security_code: securityCode,
+        security_name: r["证券简称"] !== null && r["证券简称"] !== undefined ? String(r["证券简称"]).trim() : null,
+        market_code: r["市场代码"] !== null && r["市场代码"] !== undefined ? String(r["市场代码"]).trim() : null,
+        quantity: num(r["证券数量"]),
+        latest_price: num(r["最新价"]),
+        currency: r["币种"] !== null && r["币种"] !== undefined ? String(r["币种"]).trim() : null,
+        fx_rate: num(r["人民币汇率"]),
+        market_value: num(r["市值"]),
+        valuation_method: r["估值方式"] !== null && r["估值方式"] !== undefined ? String(r["估值方式"]).trim() : null,
+        weight_pct: num(r["市值占比"]),
+      });
+    }
+    rows.sort((a, b) => (Number(b.weight_pct) || 0) - (Number(a.weight_pct) || 0) || String(a.security_code).localeCompare(String(b.security_code)));
+    if (!rows.length) throw new ProviderError("NO_DATA", "腾讯 ETF 持仓明细为空");
+    return {
+      source: this.name,
+      data: {
+        code, count: Math.min(rows.length, limit), fields: ETF_HOLDINGS_DETAIL_FIELDS.slice(),
+        units: { quantity: "股/份（源单位）", latest_price: "元（或源币种）", fx_rate: "人民币/外币", market_value: "元", weight_pct: "%" },
+        rows: rows.slice(0, limit),
+      },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；明细为腾讯 ETF 申赎篮子估值（按最新价与人民币汇率估算，含现金替代），不是基金定期报告持仓，时点/口径需核对" },
+    };
+  }
+
+  async _fetchEtfNavHistory(p) {
+    const code = normalizeCode(p.code || "sh510300");
+    const symbol = code.replace(/^(sh|sz|bj)/, "");
+    if (!/^\d{6}$/.test(symbol)) throw new ProviderError("INVALID_PARAM", "etfNavHistory 需要 6 位基金代码");
+    const limit = clampInt(p.limit, 1, 5000, 60);
+    let result;
+    try {
+      result = await this._bridge({ action: "etf_nav_history", params: { symbol } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare etf_nav_history bridge 返回格式不符合预期");
+    }
+    const rows = [];
+    for (const r of result.rows) {
+      const date = String(r && r.date || "").slice(0, 10);
+      const unit = num(r && r.unit_nav);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || unit === null) continue;
+      rows.push({ date, unit_nav: unit, accumulated_nav: num(r.accumulated_nav), daily_return_pct: num(r.daily_return_pct) });
+    }
+    rows.sort((a, b) => a.date.localeCompare(b.date));
+    if (!rows.length) throw new ProviderError("NO_DATA", "ETF 净值历史为空");
+    const sliced = rows.slice(-limit);
+    return {
+      source: this.name,
+      data: { code, count: sliced.length, fields: ETF_NAV_HISTORY_FIELDS.slice(), units: { unit_nav: "元", accumulated_nav: "元", daily_return_pct: "%" }, rows: sliced },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；ETF 单位/累计净值来自天天基金 pingzhongdata（fund_open_fund_info_em），日增长率为源值（%）；净值披露时点以源为准，非实时" },
+    };
+  }
+
+  async _fetchIndexKline(p) {
+    const code = String(p.code || p.symbol || "sh000300").trim().toLowerCase();
+    if (!/^(sh|sz|bj)\d{6}$/.test(code)) throw new ProviderError("INVALID_PARAM", "indexKline 需要带市场前缀的 6 位指数代码，如 sh000300");
+    const limit = clampInt(p.limit, 1, 5000, 60);
+    let result;
+    try {
+      result = await this._bridge({ action: "index_kline_sina", params: { symbol: code } });
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("AKSHARE_BRIDGE_ERROR", err && err.message ? err.message : String(err));
+    }
+    if (!result || result.ok !== true || !Array.isArray(result.rows)) {
+      const error = result && result.error ? result.error : {};
+      throw new ProviderError(error.code || "AKSHARE_BRIDGE_ERROR", error.message || "AKShare index_kline_sina bridge 返回格式不符合预期");
+    }
+    const rows = [];
+    for (const r of result.rows) {
+      const time = String(r && r.date || "").slice(0, 10);
+      const close = num(r && r.close);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(time) || close === null) continue;
+      rows.push({ time, open: num(r.open), high: num(r.high), low: num(r.low), close, volume: num(r.volume) });
+    }
+    rows.sort((a, b) => a.time.localeCompare(b.time));
+    if (!rows.length) throw new ProviderError("NO_DATA", "指数历史日线为空");
+    const sliced = rows.slice(-limit);
+    return {
+      source: this.name,
+      data: { code, count: sliced.length, fields: INDEX_KLINE_FIELDS.slice(), units: { open: "点", high: "点", low: "点", close: "点", volume: "源单位（未核实）" }, rows: sliced },
+      meta: { data_status: "open-licensed", disclaimer: DISCLAIMER + "；指数历史日线来自新浪 index_zh_daily_sina（date/open/high/low/close/volume）；源未提供成交额，volume 单位以源为准未换算，非交易所官方授权数据" },
     };
   }
 

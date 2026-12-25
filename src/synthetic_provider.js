@@ -31,7 +31,7 @@ class SyntheticProvider extends DataProvider {
   }
 
   capabilities() {
-    return ["quote", "kline", "hot", "finance", "sector", "sectorFundFlow", "fundFlow", "fundFlowMinute", "fundFlowBatch", "lhb", "news", "macro", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "indexMembership", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexList", "etfKlineHistory", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfSize", "etfProfile", "etfHoldingsSummary", "etfPcf", "financeIndicator", "etfThsSpot", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "fxSpot", "usSpot", "bigOrder", "bigOrderFlow", "bigOrderQueue", "bigOrderHistory", "bigOrderSplit", "bigOrderRank", "bigOrderFlowFull", "marketMood", "newHigh", "limitReason", "tailChase", "dabanDaily", "dabanLadder", "lhbDetail", "lhbList", "youziSeats", "northboundSector"];
+    return ["quote", "kline", "hot", "finance", "sector", "sectorFundFlow", "fundFlow", "fundFlowMinute", "fundFlowBatch", "lhb", "news", "macro", "tradeCalendar", "technical", "shareholderCount", "topShareholders", "dividend", "suspension", "indexConstituent", "buyback", "blockTrade", "limitUp", "brokenBoard", "restrictedRelease", "ipoReview", "lhbAgency", "lhbActiveSeats", "lhbSeats", "lhbSeatRank", "researchReport", "chinaBondYield", "chinaUsYield", "lhbStockStats", "lhbTraderStats", "announcement", "limitDown", "strongPool", "previousLimitUp", "companyProfile", "businessComposition", "etfSpot", "convertibleBond", "convertibleBondTerms", "shareCapital", "valuation", "controllerHoldings", "aShareSpot", "conceptSummary", "boardIndex", "earningsForecast", "disclosureSchedule", "earningsExpress", "earningsReport", "equityPledge", "equityPledgeDetail", "managementHoldings", "managementHoldingsBse", "managementHoldingsThs", "institutionalResearch", "institutionalResearchDetail", "institutionalResearchObjects", "marginTrading", "marginSummary", "northboundFlow", "southboundFlow", "northboundHoldings", "northboundHoldingsDetail", "etfShares", "indexWeights", "indexMembership", "newIpo", "southboundStockStats", "marketActivity", "highLowStats", "marketValuation", "marketPb", "indexPe", "indexPb", "marketDividendYield", "institutionRatings", "institutionRatingSummary", "profitForecast", "profitForecastNet", "esgRating", "fundHoldings", "fundHoldingsDetail", "buffettIndex", "equityBondSpread", "indexList", "etfKlineHistory", "indexKline", "minute", "sectorList", "flash", "search", "stockList", "industryPe", "financeSheet", "financeRatios", "etfSize", "etfProfile", "etfHoldingsSummary", "etfHoldingsDetail", "etfNavHistory", "etfPcf", "financeIndicator", "etfThsSpot", "financeKeyIndicator", "usKline", "futuresKline", "futuresSpot", "fxSpot", "usSpot", "bigOrder", "bigOrderFlow", "bigOrderQueue", "bigOrderHistory", "bigOrderSplit", "bigOrderRank", "bigOrderFlowFull", "marketMood", "newHigh", "limitReason", "tailChase", "dabanDaily", "dabanLadder", "lhbDetail", "lhbList", "youziSeats", "northboundSector"];
   }
 
   async fetch(capability, params) {
@@ -2260,6 +2260,13 @@ class SyntheticProvider extends DataProvider {
         meta: { data_status: "sample", disclaimer: DISCLAIMER },
       };
     }
+    if (capability === "indexKline") {
+      const rows = [
+        { time: "2026-12-16", open: 4000.1, high: 4020.2, low: 3985.3, close: 4010.4, volume: 152000000 },
+        { time: "2026-12-17", open: 4010.4, high: 4035.6, low: 4001.0, close: 4025.8, volume: 164000000 },
+      ];
+      return { source: this.name, data: { code: "sh000300", count: rows.length, fields: ["time", "open", "high", "low", "close", "volume"], units: { open: "点", high: "点", low: "点", close: "点", volume: "源单位（未核实）" }, rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
     if (capability === "minute") {
       const rows = [
         { code: "sh600519", time: "2026-12-18 09:35:00", price: 1506.5, volume: 125000, amount: 188312500 },
@@ -2695,6 +2702,20 @@ class SyntheticProvider extends DataProvider {
     if (capability === "etfHoldingsSummary") {
       const rows = [{ code: "sh510300", holdings_count: 300, top10_ratio: 21.7196, top20_ratio: 32.5906, total_weight: 100 }];
       return { source: this.name, data: { code: "sh510300", count: 1, fields: ["code", "holdings_count", "top10_ratio", "top20_ratio", "total_weight"], units: { holdings_count: "条", top10_ratio: "%", top20_ratio: "%", total_weight: "%" }, rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "etfHoldingsDetail") {
+      const rows = [
+        { code: "sh510300", security_code: "600519", security_name: "贵州茅台（样例）", market_code: "101", quantity: 100, latest_price: 1526.75, currency: "CNY", fx_rate: 1, market_value: 152675, valuation_method: "行情", weight_pct: 3.2 },
+        { code: "sh510300", security_code: "000001", security_name: "平安银行（样例）", market_code: "102", quantity: 1000, latest_price: 11.5, currency: "CNY", fx_rate: 1, market_value: 11500, valuation_method: "行情", weight_pct: 0.24 },
+      ];
+      return { source: this.name, data: { code: "sh510300", count: rows.length, fields: ["code", "security_code", "security_name", "market_code", "quantity", "latest_price", "currency", "fx_rate", "market_value", "valuation_method", "weight_pct"], units: { quantity: "股", latest_price: "元", fx_rate: "人民币/外币", market_value: "元", weight_pct: "%" }, rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
+    }
+    if (capability === "etfNavHistory") {
+      const rows = [
+        { date: "2026-12-16", unit_nav: 4.06, accumulated_nav: 4.06, daily_return_pct: 0.25 },
+        { date: "2026-12-17", unit_nav: 4.069, accumulated_nav: 4.069, daily_return_pct: 0.2217 },
+      ];
+      return { source: this.name, data: { code: "sh510300", count: rows.length, fields: ["date", "unit_nav", "accumulated_nav", "daily_return_pct"], units: { unit_nav: "元", accumulated_nav: "元", daily_return_pct: "%" }, rows }, meta: { data_status: "sample", disclaimer: DISCLAIMER } };
     }
     if (capability === "financeRatios") {
       const rows = [
