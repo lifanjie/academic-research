@@ -17,7 +17,7 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - **2026-12-25 实测基线**（只作漂移参照，不作实时结论）：
   - catalog 127 个能力；归档 100 个能力 / 127 文件 / 9,907 条；结构 v2 9,854、legacy 53；`errors=0`；append-only 重复快照 WARN 2,722 条（非损坏）；synthetic provider 契约 127/127 通过。
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
-  - `npm test` 525 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check` 退出码 0。
+  - `npm test` 537 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check` 退出码 0。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。
   - `academic-research-api.service`：`127.0.0.1:8787`，4 worker，`--require-key`，`--rate-limit-per-minute 60000`；nginx `https://lifanjie.cn/academic-api/` → 8787。
   - `academic-research-admin.service`：`127.0.0.1:8766`，`--cookie-secure`，`EnvironmentFile=/etc/academic-research/admin.env`（root 600，密码不入库/不打印）；nginx `https://lifanjie.cn/academic-admin/` → 8766。
@@ -44,9 +44,10 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
    npm test
    npm run api:docs:check
    npm run data:docs:check
+   npm run docs:coverage:check
    node tools/academic_data_ops.js check --json
    ```
-   改 catalog/config 时先 `npm run api:docs` 与 `npm run data:docs` 重新生成；改后台服务端后重启对应 8766 进程（不打印/落盘密码）。不得删断言、跳测试或放宽校验换绿灯。
+   改 catalog/config 时先 `npm run api:docs` 与 `npm run data:docs` 重新生成；改 ashareapi 覆盖台账 `config/ashareapi-coverage.json` 或来源/策略配置后运行 `npm run docs:coverage`；改后台服务端后重启对应 8766 进程（不打印/落盘密码）。不得删断言、跳测试或放宽校验换绿灯。
 7. 产出可核验证据：命令及退出码、关键数字、改动文件、报告/JSON 路径。未实际运行或产出的内容不得写成已完成。
 8. 按第 5 节固定格式汇报；需要用户/许可方决策时写清「卡点 + 需要谁 + 需要什么决定」，不要自作主张。
 
@@ -89,6 +90,7 @@ node tools/academic_data_ops.js aggregate quote --failover
 npm test
 npm run api:docs:check
 npm run data:docs:check
+npm run docs:coverage:check
 node tools/academic_data_ops.js check --json
 
 # 只读数据访问 / 后台（本地按需启动；验证后停止临时进程）
@@ -109,6 +111,12 @@ node tools/release.js sync-data
 node tools/download_full_history.js --out .cache/history-full --latest false --json
 node tools/verify_history_mirror.js --mirror .cache/history-full --data-dir data --json
 node tools/read_model.js verify
+
+# 个人量化本地湖（data-lake/，只读 SQL 见 docs/quant-lake.md）
+node tools/quant_sync.js plan --datasets trade_calendar,instruments --from archive --json
+node tools/quant_verify.js --lake-dir data-lake --json
+node tools/quant_build.js --lake-dir data-lake --json
+node tools/quant_query.js --lake-dir data-lake --sql "SELECT COUNT(*) AS n FROM trade_calendar" --json
 ```
 
 - PowerShell 下避免用 `>` 直接重定向中文 JSON（容易写 UTF-16 导致下游解析失败）；需要落盘时用 `Out-File -Encoding utf8` 或让 Node 写文件。复杂 JSON 引号可写临时脚本到 `%TEMP%`。
@@ -137,13 +145,15 @@ node tools/read_model.js verify
 | `docs/aliyun-production-release.md` | 生产发布、数据同步、全量历史与发布后核验清单 |
 | `docs/api/*` / `docs/data-dictionary.*` | 对外只读接口文档/生成的 OpenAPI 与数据字典（改契约或接口后重新生成并检查） |
 | `docs/data-sources*.md` / `docs/source-coverage.md` / `docs/source-resilience.md` | 各来源许可/字段/限制、覆盖与容灾；接入新源先读 |
+| `config/ashareapi-coverage.json` / `docs/ashareapi-pro-field-coverage.md` / `docs/coverage-gaps.md` | ashareapi 字段覆盖受控台账与自动生成报告（`npm run docs:coverage`）；mapped/derived/candidate/unavailable/platform 分类 |
 | `docs/information-architecture.md` / `docs/data-architecture.md` | 后台信息架构与数据流、记录结构 |
 | `docs/query-efficiency-cache-strategy.md` / `docs/api/concurrency-strategy.md` | 缓存/导出/并发与验收背景 |
 | `docs/dsh-local-deployment.md` | D:\dsh 接入现状、实时源与未决限制 |
+| `docs/quant-lake.md` / `data-lake/`（gitignore） | 个人量化不可变本地历史湖：Parquet 版本 + manifest；`quant_sync/verify/build/query`；只读 SQL 快照 |
 | `docs/history/AGENTS-20261224-full.md` | 旧版完整 AGENTS 原件（逐源矩阵与历史阶段日志，仅供追溯） |
 | `reports/` | 本地证据、巡检快照与阶段报告（已 gitignore，不提交） |
 
-- 来源细节不要从本文件猜：先看 `config/data_sources.json`、对应 `docs/data-sources-<id>.md` 与 `sources --json`。当前未决限制以 `docs/institution-capability-gaps-20261224.md`、`docs/dsh-local-deployment.md` 等专题文档和实测为准。
+- 来源细节不要从本文件猜：先看 `config/data_sources.json`、对应 `docs/data-sources-<id>.md` 与 `sources --json`。当前未决限制以 `docs/institutional-capability-gaps-20261224.md`、`docs/dsh-local-deployment.md` 等专题文档和实测为准。
 - 历史事故记录 `reports/round125-doc-corruption-incident-20261219.md`；不要重犯无边界批量替换。
 
 ## 5. 汇报格式
@@ -163,7 +173,7 @@ node tools/read_model.js verify
 ## 6. 目录约定与红线
 
 - `src/` 业务代码；`tools/` 运维 CLI；`admin/` 后台；`api/` 数据访问 HTTP/MCP HTTP；`mcp/` MCP stdio；`test/` 自动化测试；`config/` 配置；`deploy/` 生产单元与冒烟脚本；`docs/` 架构、来源、生成文档与计划；`reports/` 证据；`licenses/` 许可与用户授权记录。
-- `data/`、`logs/`、`releases/`、`.cache/`、`reports/` 不入 git；`data/` 只能经受控写入；`logs/` 与 `releases/` 不手改、不提交；密钥类文件不入库、不打印。
+- `data/`、`data-lake/`、`logs/`、`releases/`、`.cache/`、`reports/` 不入 git；`data/` 与 `data-lake/` 只能经受控写入；`logs/` 与 `releases/` 不手改、不提交；密钥类文件不入库、不打印。
 - 不在未确认前对外发布内容、接口或数据；不执行 `git push`；不重置/清理用户工作区、不删除用户数据，除非用户明确要求并确认范围。
 - 会话中遇到的未提交改动（包括其他 agent/用户为 preset 加入的内容，如 `plan-mode`）先核对再保留，不擅自回退。
 - 核心判断永远是：**数据是否有合规来源、归档是否可核验、结论是否有命令证据。**

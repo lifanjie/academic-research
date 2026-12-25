@@ -221,6 +221,43 @@ class BaostockProvider extends DataProvider {
     return rows;
   }
 
+  /**
+   * 个人量化湖用：按显式日期范围取 BaoStock 日线原始行（不经 kline 能力的 count≤100 / 默认 qfq 限制）。
+   * volume 保留源单位「股」、amount 元、turnover_rate/pct_chg 为 %；复权口径由 adjustflag 明确标记，
+   * 默认 3（不复权）。本方法仍走同一受控 bridge（串行/日预算/冷却/黑名单），不增加绕过路径。
+   */
+  async fetchDailyHistory(code, options) {
+    const p = options || {};
+    const normalized = normalizeCode(code || p.code || "sh600519");
+    const startDate = String(p.start_date || "");
+    const endDate = String(p.end_date || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+      throw new ProviderError("INVALID_PARAM", "start_date/end_date 须为 YYYY-MM-DD");
+    }
+    if (startDate > endDate) throw new ProviderError("INVALID_PARAM", "start_date 不能晚于 end_date");
+    const adjustflag = String(p.adjustflag === undefined || p.adjustflag === null || p.adjustflag === "" ? "3" : p.adjustflag);
+    if (!["1", "2", "3"].includes(adjustflag)) throw new ProviderError("INVALID_PARAM", "adjustflag 只支持 1(后复权)/2(前复权)/3(不复权)");
+    const raw = await this._call("kline_history", {
+      code: toBsCode(normalized), start_date: startDate, end_date: endDate, frequency: "d", adjustflag,
+    }, "kline_history");
+    const rows = [];
+    for (const r of raw) {
+      if (!r) continue;
+      const date = String(r.date || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      const status = r.tradestatus === undefined || r.tradestatus === null || String(r.tradestatus).trim() === "" ? null : Number(r.tradestatus);
+      rows.push({
+        code: normalized, asset_type: p.asset_type || "stock", date, open: num(r.open), high: num(r.high), low: num(r.low),
+        close: num(r.close), pre_close: num(r.preclose), volume: num(r.volume), amount: num(r.amount),
+        turnover_rate: num(r.turn), pct_chg: num(r.pctChg),
+        tradestatus: status === null || Number.isNaN(status) ? null : status,
+        adjust: adjustflag === "3" ? "none" : adjustflag === "2" ? "qfq" : "hfq",
+      });
+    }
+    rows.sort((a, b) => a.date.localeCompare(b.date));
+    return rows;
+  }
+
   async _fetchQuote(p) {
     const code = normalizeCode(p.code || "sh600519");
     const limit = clampInt(p.limit, 1, 260, 5);

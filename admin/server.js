@@ -24,7 +24,7 @@ const {
 } = require(path.join(ROOT, "src/catalog.js"));
 const { runCheck, logSummary } = require(path.join(ROOT, "src/integrity.js"));
 const {
-  DISCLAIMER, readArchiveMeta, queryArchive, exportArchive, catalogPayload, sourceBreakdown,
+  DISCLAIMER, readArchiveMeta, queryArchiveAsync, createExportStream, catalogPayload, sourceBreakdown,
 } = require(path.join(ROOT, "src/data_access.js"));
 const { buildOpenApiSpec } = require(path.join(ROOT, "api", "openapi.js"));
 const {
@@ -1018,7 +1018,7 @@ function createAdminServer(opts) {
         const limit = clampInt(parsed.searchParams.get("limit"), 50, 1, 500);
         const offset = clampInt(parsed.searchParams.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
         const latestRaw = parsed.searchParams.get("latest");
-        const result = queryArchive(dataDir, {
+        const result = await queryArchiveAsync(dataDir, {
           capability: cap,
           source: parsed.searchParams.get("source") || "",
           data_status: parsed.searchParams.get("data_status") || "",
@@ -1038,7 +1038,7 @@ function createAdminServer(opts) {
         const format = formatRaw === null || formatRaw === "" ? "jsonl" : String(formatRaw).trim().toLowerCase();
         if (format !== "jsonl" && format !== "csv") return errJson(res, 400, "INVALID_PARAM", "format 只支持 jsonl / csv");
         const latestRaw = parsed.searchParams.get("latest");
-        const out = exportArchive(dataDir, {
+        const out = await createExportStream(dataDir, {
           capability: cap,
           source: parsed.searchParams.get("source") || "",
           data_status: parsed.searchParams.get("data_status") || "",
@@ -1049,10 +1049,8 @@ function createAdminServer(opts) {
         }, { format });
         const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.(\d{3})Z$/, "Z");
         const capPart = (cap || "archive").replace(/[^A-Za-z0-9_-]/g, "_");
-        const raw = Buffer.from(out.body, "utf8");
         res.writeHead(200, {
           "Content-Type": out.contentType,
-          "Content-Length": raw.length,
           "Content-Disposition": `attachment; filename="academic-${capPart}-${stamp}.${format}"`,
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
@@ -1060,7 +1058,14 @@ function createAdminServer(opts) {
           "X-Export-Rows": String(out.count),
           "X-Export-Truncated": String(out.truncated),
         });
-        res.end(raw);
+        try {
+          for await (const chunk of out.chunks) {
+            if (!res.write(chunk)) await new Promise((resolve) => res.once("drain", resolve));
+          }
+          res.end();
+        } catch (err) {
+          res.destroy(err);
+        }
         return;
       }
       if (pathname === "/api/logs" && req.method === "GET") {

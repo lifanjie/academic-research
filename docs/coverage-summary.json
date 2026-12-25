@@ -1,0 +1,1526 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-25",
+  "generated_from": "config/ashareapi-coverage.json",
+  "endpoints_total": 91,
+  "fields_total": 1367,
+  "classifications": {
+    "mapped": 932,
+    "derived": 132,
+    "candidate": 194,
+    "unavailable": 8,
+    "platform": 101
+  },
+  "external_fields": 1266,
+  "external_non_mapped": 334,
+  "external_raw_gaps": 202,
+  "endpoints_by_status": {
+    "covered": 12,
+    "derived": 8,
+    "derived_candidate": 2,
+    "gap_candidate": 2,
+    "partial": 48,
+    "partial_schema": 3,
+    "platform": 10,
+    "platform_derived": 6
+  },
+  "endpoints_by_priority": {
+    "P0": 16,
+    "P1": 8,
+    "P2": 11,
+    "unprioritized": 56
+  },
+  "gaps_by_priority": {
+    "P0": {
+      "derived": 34,
+      "candidate": 123,
+      "unavailable": 0
+    },
+    "P1": {
+      "derived": 0,
+      "candidate": 49,
+      "unavailable": 0
+    },
+    "P2": {
+      "derived": 0,
+      "candidate": 11,
+      "unavailable": 4
+    },
+    "unprioritized": {
+      "derived": 98,
+      "candidate": 11,
+      "unavailable": 4
+    }
+  },
+  "endpoints": [
+    {
+      "slug": "etf",
+      "path": "/v1/etf",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "etfSpot",
+        "etfShares",
+        "etfPcf",
+        "etfThsSpot",
+        "etfSize",
+        "etfProfile",
+        "etfHoldingsSummary"
+      ],
+      "total": 119,
+      "mapped": 59,
+      "derived": 21,
+      "candidate": 39,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 60
+    },
+    {
+      "slug": "sector-valuation",
+      "path": "/v1/sector-valuation",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "industryPe"
+      ],
+      "total": 33,
+      "mapped": 2,
+      "derived": 0,
+      "candidate": 31,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 31
+    },
+    {
+      "slug": "lhb",
+      "path": "/v1/lhb",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "lhb",
+        "lhbAgency",
+        "lhbStockStats",
+        "lhbSeats",
+        "lhbSeatRank"
+      ],
+      "total": 26,
+      "mapped": 18,
+      "derived": 8,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 8
+    },
+    {
+      "slug": "fund-flow",
+      "path": "/v1/fund-flow",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "fundFlow"
+      ],
+      "total": 15,
+      "mapped": 8,
+      "derived": 0,
+      "candidate": 7,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 7
+    },
+    {
+      "slug": "consensus",
+      "path": "/v1/consensus",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "profitForecast",
+        "profitForecastNet",
+        "institutionRatings"
+      ],
+      "total": 10,
+      "mapped": 4,
+      "derived": 0,
+      "candidate": 6,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 6
+    },
+    {
+      "slug": "fund",
+      "path": "/v1/fund",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "fundFlow",
+        "lhb",
+        "blockTrade",
+        "marginTrading"
+      ],
+      "total": 12,
+      "mapped": 6,
+      "derived": 0,
+      "candidate": 6,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 6
+    },
+    {
+      "slug": "fund-batch",
+      "path": "/v1/fund-batch",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "fundFlow",
+        "lhb",
+        "blockTrade",
+        "marginTrading"
+      ],
+      "total": 12,
+      "mapped": 6,
+      "derived": 0,
+      "candidate": 6,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 6
+    },
+    {
+      "slug": "limit-up",
+      "path": "/v1/limit-up",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "limitUp"
+      ],
+      "total": 16,
+      "mapped": 11,
+      "derived": 0,
+      "candidate": 5,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 5
+    },
+    {
+      "slug": "calendar",
+      "path": "/v1/calendar",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "disclosureSchedule",
+        "dividend",
+        "earningsReport",
+        "newIpo",
+        "restrictedRelease"
+      ],
+      "total": 21,
+      "mapped": 17,
+      "derived": 0,
+      "candidate": 4,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 4
+    },
+    {
+      "slug": "margin-trade",
+      "path": "/v1/margin-trade",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "marginTrading"
+      ],
+      "total": 13,
+      "mapped": 9,
+      "derived": 0,
+      "candidate": 4,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 4
+    },
+    {
+      "slug": "snapshot",
+      "path": "/v1/snapshot",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "aShareSpot"
+      ],
+      "total": 35,
+      "mapped": 31,
+      "derived": 0,
+      "candidate": 4,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 4
+    },
+    {
+      "slug": "snapshot-batch",
+      "path": "/v1/snapshot-batch",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "aShareSpot"
+      ],
+      "total": 34,
+      "mapped": 30,
+      "derived": 0,
+      "candidate": 4,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 4
+    },
+    {
+      "slug": "dividend",
+      "path": "/v1/dividend",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "dividend"
+      ],
+      "total": 12,
+      "mapped": 9,
+      "derived": 0,
+      "candidate": 3,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 3
+    },
+    {
+      "slug": "finance",
+      "path": "/v1/finance",
+      "status": "partial_schema",
+      "priority": "P0",
+      "project_capabilities": [
+        "finance",
+        "financeRatios",
+        "financeSheet",
+        "dividend"
+      ],
+      "total": 167,
+      "mapped": 164,
+      "derived": 2,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 3
+    },
+    {
+      "slug": "finance-batch",
+      "path": "/v1/finance-batch",
+      "status": "partial_schema",
+      "priority": "P0",
+      "project_capabilities": [
+        "finance",
+        "financeRatios",
+        "financeSheet",
+        "dividend"
+      ],
+      "total": 167,
+      "mapped": 164,
+      "derived": 2,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 3
+    },
+    {
+      "slug": "macro",
+      "path": "/v1/macro",
+      "status": "partial",
+      "priority": "P0",
+      "project_capabilities": [
+        "macro"
+      ],
+      "total": 6,
+      "mapped": 3,
+      "derived": 1,
+      "candidate": 2,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 3
+    },
+    {
+      "slug": "hot",
+      "path": "/v1/hot",
+      "status": "partial",
+      "priority": "P1",
+      "project_capabilities": [
+        "hot"
+      ],
+      "total": 25,
+      "mapped": 13,
+      "derived": 0,
+      "candidate": 12,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 12
+    },
+    {
+      "slug": "theme-insight",
+      "path": "/v1/theme-insight",
+      "status": "partial",
+      "priority": "P1",
+      "project_capabilities": [
+        "conceptSummary"
+      ],
+      "total": 11,
+      "mapped": 2,
+      "derived": 0,
+      "candidate": 9,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 9
+    },
+    {
+      "slug": "fund-short",
+      "path": "/v1/fund-short",
+      "status": "partial",
+      "priority": "P1",
+      "project_capabilities": [
+        "quote"
+      ],
+      "total": 8,
+      "mapped": 2,
+      "derived": 0,
+      "candidate": 6,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 6
+    },
+    {
+      "slug": "sector-detail",
+      "path": "/v1/sector-detail",
+      "status": "partial",
+      "priority": "P1",
+      "project_capabilities": [
+        "sector"
+      ],
+      "total": 8,
+      "mapped": 2,
+      "derived": 0,
+      "candidate": 6,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 6
+    },
+    {
+      "slug": "report",
+      "path": "/v1/report",
+      "status": "partial",
+      "priority": "P1",
+      "project_capabilities": [
+        "researchReport"
+      ],
+      "total": 10,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 5,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 5
+    },
+    {
+      "slug": "notice",
+      "path": "/v1/notice",
+      "status": "partial",
+      "priority": "P1",
+      "project_capabilities": [
+        "announcement"
+      ],
+      "total": 9,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 4,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 4
+    },
+    {
+      "slug": "sector-stocks",
+      "path": "/v1/sector-stocks",
+      "status": "partial",
+      "priority": "P1",
+      "project_capabilities": [
+        "aShareSpot"
+      ],
+      "total": 8,
+      "mapped": 4,
+      "derived": 0,
+      "candidate": 4,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 4
+    },
+    {
+      "slug": "theme",
+      "path": "/v1/theme",
+      "status": "partial",
+      "priority": "P1",
+      "project_capabilities": [
+        "conceptSummary"
+      ],
+      "total": 5,
+      "mapped": 2,
+      "derived": 0,
+      "candidate": 3,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 3
+    },
+    {
+      "slug": "auction",
+      "path": "/v1/auction",
+      "status": "gap_candidate",
+      "priority": "P2",
+      "project_capabilities": [],
+      "total": 4,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 4,
+      "platform": 0,
+      "non_mapped": 4
+    },
+    {
+      "slug": "block-trade",
+      "path": "/v1/block-trade",
+      "status": "partial",
+      "priority": "P2",
+      "project_capabilities": [
+        "blockTrade"
+      ],
+      "total": 7,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 2,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 2
+    },
+    {
+      "slug": "bond",
+      "path": "/v1/bond",
+      "status": "partial_schema",
+      "priority": "P2",
+      "project_capabilities": [
+        "convertibleBondTerms"
+      ],
+      "total": 2,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 2,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 2
+    },
+    {
+      "slug": "disclosure",
+      "path": "/v1/disclosure",
+      "status": "partial",
+      "priority": "P2",
+      "project_capabilities": [
+        "disclosureSchedule"
+      ],
+      "total": 6,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 1
+    },
+    {
+      "slug": "industry-chain",
+      "path": "/v1/industry-chain",
+      "status": "partial",
+      "priority": "P2",
+      "project_capabilities": [
+        "conceptSummary"
+      ],
+      "total": 2,
+      "mapped": 1,
+      "derived": 0,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 1
+    },
+    {
+      "slug": "ipo",
+      "path": "/v1/ipo",
+      "status": "partial",
+      "priority": "P2",
+      "project_capabilities": [
+        "newIpo"
+      ],
+      "total": 7,
+      "mapped": 6,
+      "derived": 0,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 1
+    },
+    {
+      "slug": "profile",
+      "path": "/v1/profile",
+      "status": "partial",
+      "priority": "P2",
+      "project_capabilities": [
+        "companyProfile"
+      ],
+      "total": 15,
+      "mapped": 14,
+      "derived": 0,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 1
+    },
+    {
+      "slug": "profile-batch",
+      "path": "/v1/profile-batch",
+      "status": "partial",
+      "priority": "P2",
+      "project_capabilities": [
+        "companyProfile"
+      ],
+      "total": 14,
+      "mapped": 13,
+      "derived": 0,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 1
+    },
+    {
+      "slug": "sector",
+      "path": "/v1/sector",
+      "status": "partial",
+      "priority": "P2",
+      "project_capabilities": [
+        "sector",
+        "sectorFundFlow"
+      ],
+      "total": 12,
+      "mapped": 11,
+      "derived": 0,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 1
+    },
+    {
+      "slug": "stocks",
+      "path": "/v1/stocks",
+      "status": "partial",
+      "priority": "P2",
+      "project_capabilities": [
+        "stockList"
+      ],
+      "total": 7,
+      "mapped": 6,
+      "derived": 0,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 1
+    },
+    {
+      "slug": "events",
+      "path": "/v1/events",
+      "status": "gap_candidate",
+      "priority": "P2",
+      "project_capabilities": [
+        "dividend",
+        "suspension",
+        "buyback",
+        "restrictedRelease",
+        "equityPledge",
+        "managementHoldings",
+        "institutionalResearch"
+      ],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "score",
+      "path": "/v1/score",
+      "status": "derived",
+      "priority": null,
+      "project_capabilities": [
+        "technical",
+        "fundFlow",
+        "valuation",
+        "quote"
+      ],
+      "total": 22,
+      "mapped": 0,
+      "derived": 22,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 22
+    },
+    {
+      "slug": "agent-search",
+      "path": "/v1/agent-search",
+      "status": "platform_derived",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 21,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 21,
+      "non_mapped": 21
+    },
+    {
+      "slug": "evidence",
+      "path": "/v1/evidence",
+      "status": "derived",
+      "priority": null,
+      "project_capabilities": [
+        "announcement",
+        "news",
+        "researchReport"
+      ],
+      "total": 19,
+      "mapped": 0,
+      "derived": 19,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 19
+    },
+    {
+      "slug": "factors",
+      "path": "/v1/factors",
+      "status": "derived",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 13,
+      "mapped": 0,
+      "derived": 13,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 13
+    },
+    {
+      "slug": "scanner-snapshots",
+      "path": "/v1/scanner/snapshots",
+      "status": "platform_derived",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 13,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 13,
+      "non_mapped": 13
+    },
+    {
+      "slug": "playbooks",
+      "path": "/v1/playbooks",
+      "status": "derived",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 10,
+      "mapped": 0,
+      "derived": 10,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 10
+    },
+    {
+      "slug": "messages",
+      "path": "/v1/messages",
+      "status": "platform",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 8,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 8,
+      "non_mapped": 8
+    },
+    {
+      "slug": "screen",
+      "path": "/v1/screen",
+      "status": "derived",
+      "priority": null,
+      "project_capabilities": [
+        "quote",
+        "valuation",
+        "marketValuation",
+        "indexConstituent"
+      ],
+      "total": 8,
+      "mapped": 0,
+      "derived": 8,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 8
+    },
+    {
+      "slug": "usage",
+      "path": "/v1/usage",
+      "status": "platform",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 8,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 8,
+      "non_mapped": 8
+    },
+    {
+      "slug": "agent-ask",
+      "path": "/v1/agent-ask",
+      "status": "platform_derived",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 7,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 7,
+      "non_mapped": 7
+    },
+    {
+      "slug": "backtest",
+      "path": "/v1/backtest",
+      "status": "derived",
+      "priority": null,
+      "project_capabilities": [
+        "kline",
+        "technical"
+      ],
+      "total": 7,
+      "mapped": 0,
+      "derived": 7,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 7
+    },
+    {
+      "slug": "scanner",
+      "path": "/v1/scanner",
+      "status": "platform_derived",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 7,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 7,
+      "non_mapped": 7
+    },
+    {
+      "slug": "chat-completions",
+      "path": "/v1/chat/completions",
+      "status": "platform",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 6,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 6,
+      "non_mapped": 6
+    },
+    {
+      "slug": "responses",
+      "path": "/v1/responses",
+      "status": "platform",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 6,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 6,
+      "non_mapped": 6
+    },
+    {
+      "slug": "strategies",
+      "path": "/v1/strategies",
+      "status": "derived",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 6,
+      "mapped": 0,
+      "derived": 6,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 6
+    },
+    {
+      "slug": "abnormal",
+      "path": "/v1/abnormal",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "aShareSpot"
+      ],
+      "total": 8,
+      "mapped": 3,
+      "derived": 0,
+      "candidate": 5,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 5
+    },
+    {
+      "slug": "backtest-batch",
+      "path": "/v1/backtest-batch",
+      "status": "derived",
+      "priority": null,
+      "project_capabilities": [
+        "kline",
+        "technical"
+      ],
+      "total": 5,
+      "mapped": 0,
+      "derived": 5,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 5
+    },
+    {
+      "slug": "review",
+      "path": "/v1/review",
+      "status": "derived_candidate",
+      "priority": null,
+      "project_capabilities": [
+        "limitUp",
+        "brokenBoard",
+        "conceptSummary"
+      ],
+      "total": 5,
+      "mapped": 0,
+      "derived": 5,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 5
+    },
+    {
+      "slug": "watchlist",
+      "path": "/v1/watchlist",
+      "status": "platform",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 5,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 5,
+      "non_mapped": 5
+    },
+    {
+      "slug": "challenge",
+      "path": "/v1/challenge",
+      "status": "platform",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 4,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 4,
+      "non_mapped": 4
+    },
+    {
+      "slug": "dehydrated",
+      "path": "/v1/dehydrated",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "researchReport"
+      ],
+      "total": 6,
+      "mapped": 2,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 4,
+      "platform": 0,
+      "non_mapped": 4
+    },
+    {
+      "slug": "models",
+      "path": "/v1/models",
+      "status": "platform",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 4,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 4,
+      "non_mapped": 4
+    },
+    {
+      "slug": "wiki",
+      "path": "/v1/wiki",
+      "status": "platform",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 4,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 4,
+      "non_mapped": 4
+    },
+    {
+      "slug": "agent-research",
+      "path": "/v1/agent-research",
+      "status": "platform",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 3,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 3,
+      "non_mapped": 3
+    },
+    {
+      "slug": "fund-south",
+      "path": "/v1/fund-south",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "southboundStockStats",
+        "southboundFlow"
+      ],
+      "total": 8,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 3,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 3
+    },
+    {
+      "slug": "health",
+      "path": "/v1/health",
+      "status": "platform",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 3,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 3,
+      "non_mapped": 3
+    },
+    {
+      "slug": "market-overview",
+      "path": "/v1/market-overview",
+      "status": "derived_candidate",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 3,
+      "mapped": 0,
+      "derived": 3,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 3
+    },
+    {
+      "slug": "news",
+      "path": "/v1/news",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "news"
+      ],
+      "total": 6,
+      "mapped": 4,
+      "derived": 0,
+      "candidate": 2,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 2
+    },
+    {
+      "slug": "watchlist-quotes",
+      "path": "/v1/watchlist/quotes",
+      "status": "platform_derived",
+      "priority": null,
+      "project_capabilities": [
+        "quote"
+      ],
+      "total": 2,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 2,
+      "non_mapped": 2
+    },
+    {
+      "slug": "market-kline",
+      "path": "/v1/market-kline",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "kline"
+      ],
+      "total": 8,
+      "mapped": 7,
+      "derived": 0,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 1
+    },
+    {
+      "slug": "analyst",
+      "path": "/v1/analyst",
+      "status": "platform_derived",
+      "priority": null,
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "buyback",
+      "path": "/v1/buyback",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "buyback"
+      ],
+      "total": 6,
+      "mapped": 6,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "changedist",
+      "path": "/v1/changedist",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "marketActivity"
+      ],
+      "total": 7,
+      "mapped": 7,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "chip",
+      "path": "/v1/chip",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "aShareSpot",
+        "quote"
+      ],
+      "total": 8,
+      "mapped": 8,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "chip-batch",
+      "path": "/v1/chip-batch",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "aShareSpot",
+        "quote"
+      ],
+      "total": 7,
+      "mapped": 7,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "etf-kline-history",
+      "path": "/v1/etf-kline-history",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "etfKlineHistory"
+      ],
+      "total": 7,
+      "mapped": 7,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "flash",
+      "path": "/v1/flash",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "flash"
+      ],
+      "total": 5,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "index-constituent",
+      "path": "/v1/index-constituent",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "indexConstituent"
+      ],
+      "total": 3,
+      "mapped": 3,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "index-list",
+      "path": "/v1/index-list",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "indexList"
+      ],
+      "total": 2,
+      "mapped": 2,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "kline",
+      "path": "/v1/kline",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "kline"
+      ],
+      "total": 8,
+      "mapped": 8,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "kline-batch",
+      "path": "/v1/kline-batch",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "kline"
+      ],
+      "total": 8,
+      "mapped": 8,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "kline-full",
+      "path": "/v1/kline-full",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "kline"
+      ],
+      "total": 7,
+      "mapped": 7,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "minute",
+      "path": "/v1/minute",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "minute"
+      ],
+      "total": 5,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "orderbook",
+      "path": "/v1/orderbook",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "aShareSpot",
+        "easyquotation"
+      ],
+      "total": 30,
+      "mapped": 30,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "quote",
+      "path": "/v1/quote",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "quote"
+      ],
+      "total": 8,
+      "mapped": 8,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "quote-batch",
+      "path": "/v1/quote-batch",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "quote"
+      ],
+      "total": 8,
+      "mapped": 8,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "quote-lite",
+      "path": "/v1/quote-lite",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "quote"
+      ],
+      "total": 7,
+      "mapped": 7,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "rating",
+      "path": "/v1/rating",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "institutionRatings",
+        "institutionRatingSummary",
+        "quote"
+      ],
+      "total": 11,
+      "mapped": 11,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "search",
+      "path": "/v1/search",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "search"
+      ],
+      "total": 3,
+      "mapped": 3,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "sector-list",
+      "path": "/v1/sector-list",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "sectorList"
+      ],
+      "total": 3,
+      "mapped": 3,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "shareholder",
+      "path": "/v1/shareholder",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "topShareholders"
+      ],
+      "total": 5,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "shareholder-batch",
+      "path": "/v1/shareholder-batch",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "topShareholders"
+      ],
+      "total": 5,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "suspension",
+      "path": "/v1/suspension",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "suspension"
+      ],
+      "total": 6,
+      "mapped": 6,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "technical",
+      "path": "/v1/technical",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "technical"
+      ],
+      "total": 55,
+      "mapped": 55,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "technical-batch",
+      "path": "/v1/technical-batch",
+      "status": "partial",
+      "priority": null,
+      "project_capabilities": [
+        "technical"
+      ],
+      "total": 54,
+      "mapped": 54,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "trade-calendar",
+      "path": "/v1/trade-calendar",
+      "status": "covered",
+      "priority": null,
+      "project_capabilities": [
+        "tradeCalendar"
+      ],
+      "total": 6,
+      "mapped": 6,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    }
+  ]
+}

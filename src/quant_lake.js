@@ -1,0 +1,653 @@
+"use strict";
+
+/**
+ * 个人量化不可变本地历史湖（data-lake/）。
+ *
+ * 定位：
+ * - `data/`（JSONL + manifest）仍是运维归档事实来源；本模块不修改 `data/`。
+ * - `data-lake/parquet/<dataset>/<version>/year=YYYY/*.parquet` 是不可变的事实分区（zstd Parquet）；
+ *   manifest.json 记录 active version、所有版本文件 sha256/rows/bytes，版本只追加不覆盖旧文件。
+ * - `data-lake/quant.duckdb`（版本化 + current.json 指针）是从 active Parquet 物化的只读分析快照；
+ *   只读 SQL CLI 通过本模块查询，不访问文件系统/网络。
+ * - 行级 provenance 保留 source/authorization_ref/fetched_at；本湖只接受真实开放许可数据
+ *   （authorization=open-licensed 且 license_ref 指向 licenses/ 项目内文件），合成样例请用临时目录测试。
+ */
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { LocalArchive } = require("./archive");
+const { loadDuckDb } = require("./read_model");
+
+const ROOT = path.resolve(__dirname, "..");
+const LAKE_VERSION = 1;
+const QUANT_SCHEMA_VERSION = 1;
+const COLUMN_TYPES = new Set(["VARCHAR", "DOUBLE", "INTEGER", "BIGINT", "BOOLEAN", "DATE", "TIMESTAMP"]);
+
+const DATASETS = {
+  instruments: {
+    schemaVersion: 1,
+    keyColumns: ["code"],
+    dateColumn: null,
+    columns: [
+      ["code", "VARCHAR"], ["name", "VARCHAR"], ["asset_type", "VARCHAR"], ["exchange", "VARCHAR"],
+      ["board", "VARCHAR"], ["list_date", "DATE"], ["delist_date", "DATE"], ["status", "VARCHAR"],
+      ["industry", "VARCHAR"], ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"],
+      ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
+  trade_calendar: {
+    schemaVersion: 1,
+    keyColumns: ["exchange", "date"],
+    dateColumn: "date",
+    columns: [
+      ["exchange", "VARCHAR"], ["date", "DATE"], ["is_open", "BOOLEAN"], ["is_last_of_week", "BOOLEAN"],
+      ["is_last_of_month", "BOOLEAN"], ["is_last_of_quarter", "BOOLEAN"], ["is_last_of_year", "BOOLEAN"],
+      ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"],
+      ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
+  bars_daily_raw: {
+    schemaVersion: 1,
+    keyColumns: ["code", "trade_date", "adjust", "source"],
+    dateColumn: "trade_date",
+    columns: [
+      ["code", "VARCHAR"], ["asset_type", "VARCHAR"], ["trade_date", "DATE"], ["adjust", "VARCHAR"],
+      ["open", "DOUBLE"], ["high", "DOUBLE"], ["low", "DOUBLE"], ["close", "DOUBLE"], ["pre_close", "DOUBLE"],
+      ["volume", "DOUBLE"], ["amount", "DOUBLE"], ["turnover_rate", "DOUBLE"], ["pct_chg", "DOUBLE"],
+      ["tradestatus", "INTEGER"], ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"],
+      ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
+};
+
+function defaultLakeDir() {
+  return process.env.ACADEMIC_QUANT_LAKE_DIR
+    ? path.resolve(process.env.ACADEMIC_QUANT_LAKE_DIR)
+    : path.join(ROOT, "data-lake");
+}
+
+function sqlPath(p) {
+  return `'${String(p).replace(/'/g, "''")}'`;
+}
+
+function quoteIdent(name) {
+  return `"${String(name).replace(/"/g, '""')}"`;
+}
+
+function sha256(data) {
+  return crypto.createHash("sha256").update(data).digest("hex");
+}
+
+function nowIso(now) {
+  return now && now().toISOString ? now().toISOString() : new Date().toISOString();
+}
+
+function manifestPath(lakeDir) {
+  return path.join(lakeDir, "manifest.json");
+}
+
+function loadManifest(lakeDir) {
+  const file = manifestPath(lakeDir);
+  if (!fs.existsSync(file)) return { version: LAKE_VERSION, snapshot_id: null, updated_at: null, datasets: {} };
+  let m;
+  try { m = JSON.parse(fs.readFileSync(file, "utf8")); } catch (err) { throw new Error(`无法解析量化湖 manifest：${err.message}`); }
+  if (!m || typeof m !== "object" || !m.datasets || typeof m.datasets !== "object") throw new Error("量化湖 manifest 结构不合法");
+  return m;
+}
+
+function saveManifest(lakeDir, manifest) {
+  fs.mkdirSync(lakeDir, { recursive: true });
+  const file = manifestPath(lakeDir);
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(3).toString("hex")}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  fs.renameSync(tmp, file);
+}
+
+function datasetSpec(dataset) {
+  const spec = DATASETS[dataset];
+  if (!spec) throw new Error(`未知量化湖 dataset：${dataset}（允许：${Object.keys(DATASETS).join(", ")}）`);
+  return spec;
+}
+
+function normalizeTimestamp(v) {
+  if (v === null || v === undefined || v === "") return null;
+  if (v instanceof Date) return v.toISOString().replace("T", " ").replace("Z", "");
+  const s = String(v);
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) return d.toISOString().replace("T", " ").replace("Z", "");
+  return s;
+}
+
+function normalizeCell(type, v) {
+  if (v === null || v === undefined) return null;
+  if (type === "VARCHAR") return String(v);
+  if (v === "") return null;
+  if (type === "DATE") {
+    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    return String(v).slice(0, 10);
+  }
+  if (type === "TIMESTAMP") return normalizeTimestamp(v);
+  if (type === "BOOLEAN") {
+    if (typeof v === "boolean") return v ? "true" : "false";
+    const s = String(v).trim().toLowerCase();
+    if (["true", "1", "yes", "y", "on"].includes(s)) return "true";
+    if (["false", "0", "no", "n", "off"].includes(s)) return "false";
+    return null;
+  }
+  if (type === "DOUBLE" || type === "INTEGER" || type === "BIGINT") {
+    const n = Number(v);
+    return Number.isFinite(n) ? String(v) : null;
+  }
+  return String(v);
+}
+
+function castExpr(col, type, sourceCol) {
+  const c = sourceCol || quoteIdent(col);
+  if (type === "VARCHAR") return `${c} AS ${quoteIdent(col)}`;
+  if (type === "DATE") return `TRY_CAST(NULLIF(${c}, '') AS DATE) AS ${quoteIdent(col)}`;
+  if (type === "TIMESTAMP") return `TRY_CAST(NULLIF(${c}, '') AS TIMESTAMP) AS ${quoteIdent(col)}`;
+  if (type === "BOOLEAN") return `TRY_CAST(NULLIF(${c}, '') AS BOOLEAN) AS ${quoteIdent(col)}`;
+  return `TRY_CAST(NULLIF(${c}, '') AS ${type}) AS ${quoteIdent(col)}`;
+}
+
+function canonicalizeRows(dataset, rows) {
+  const spec = datasetSpec(dataset);
+  const seen = new Set();
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    const input = rows[i];
+    if (!input || typeof input !== "object") throw new Error(`${dataset} 第 ${i + 1} 行不是对象`);
+    const row = {};
+    for (const [name, type] of spec.columns) row[name] = normalizeCell(type, input[name]);
+    for (const keyCol of spec.keyColumns) {
+      if (row[keyCol] === null || row[keyCol] === "") throw new Error(`${dataset} 第 ${i + 1} 行缺少主键字段 ${keyCol}`);
+    }
+    if (row.source === "synthetic" || row.authorization !== "open-licensed") {
+      throw new Error(`${dataset} 第 ${i + 1} 行必须为 open-licensed 真实数据（synthetic 不得进入正式量化湖）`);
+    }
+    const ref = typeof row.authorization_ref === "string" ? row.authorization_ref.trim().replace(/\\/g, "/") : "";
+    if (!ref || ref.includes("..") || !ref.startsWith("licenses/")) {
+      throw new Error(`${dataset} 第 ${i + 1} 行缺少指向项目 licenses/ 的 authorization_ref`);
+    }
+    if (!fs.existsSync(path.resolve(ROOT, ref))) {
+      throw new Error(`${dataset} 第 ${i + 1} 行 authorization_ref 指向的许可文件不存在：${ref}`);
+    }
+    const key = spec.keyColumns.map((k) => row[k]).join("\u001f");
+    if (seen.has(key)) throw new Error(`${dataset} 主键重复：${key.replace(/\u001f/g, "|")}`);
+    seen.add(key);
+    out.push(row);
+  }
+  out.sort((a, b) => {
+    for (const k of spec.keyColumns) {
+      const c = String(a[k]).localeCompare(String(b[k]));
+      if (c !== 0) return c;
+    }
+    return 0;
+  });
+  return out;
+}
+
+function stageTableSql(dataset) {
+  const spec = datasetSpec(dataset);
+  return `CREATE TABLE stage (__year VARCHAR, ${spec.columns.map(([name]) => `${quoteIdent(name)} VARCHAR`).join(", ")})`;
+}
+
+async function writeParquetVersion(lakeDir, dataset, rows, spec, version, contentHash) {
+  const duck = loadDuckDb();
+  if (!duck) throw new Error("DuckDB 引擎不可用（缺少 @duckdb/node-api 或被 ACADEMIC_READ_MODEL=off 关闭）");
+  const versionDir = path.join(lakeDir, "parquet", dataset, version);
+  fs.mkdirSync(versionDir, { recursive: true });
+  const groups = new Map();
+  for (const row of rows) {
+    let year = "all";
+    if (spec.dateColumn) {
+      const dv = row[spec.dateColumn];
+      year = /^\d{4}/.test(String(dv || "")) ? String(dv).slice(0, 4) : "unknown";
+    }
+    if (!groups.has(year)) groups.set(year, []);
+    groups.get(year).push(row);
+  }
+  const instance = await duck.DuckDBInstance.create(":memory:");
+  const conn = await instance.connect();
+  const files = [];
+  try {
+    await conn.run(stageTableSql(dataset));
+    const appender = await conn.createAppender("stage");
+    for (const row of rows) {
+      let year = "all";
+      if (spec.dateColumn) year = /^\d{4}/.test(String(row[spec.dateColumn] || "")) ? String(row[spec.dateColumn]).slice(0, 4) : "unknown";
+      appender.appendVarchar(year);
+      for (const [name] of spec.columns) {
+        const v = row[name];
+        if (v === null || v === undefined) appender.appendNull(); else appender.appendVarchar(String(v));
+      }
+      appender.endRow();
+    }
+    appender.flushSync();
+    appender.closeSync();
+    for (const [year, groupRows] of groups.entries()) {
+      const yearDir = path.join(versionDir, `year=${year}`);
+      fs.mkdirSync(yearDir, { recursive: true });
+      const rel = path.join("parquet", dataset, version, `year=${year}`, "part-000.parquet").replace(/\\/g, "/");
+      const abs = path.join(lakeDir, rel);
+      const selectCols = spec.columns.map(([name, type]) => castExpr(name, type, quoteIdent(name))).join(", ");
+      await conn.run(`COPY (SELECT ${selectCols} FROM stage WHERE __year = ${sqlPath(year)}) TO ${sqlPath(abs)} (FORMAT PARQUET, COMPRESSION ZSTD)`);
+      const countRes = await conn.runAndReadAll(`SELECT COUNT(*) AS n FROM read_parquet(${sqlPath(abs)})`);
+      const count = Number(countRes.getRowObjects()[0].n);
+      if (count !== groupRows.length) throw new Error(`${dataset} ${year} 行数不一致：写入 ${groupRows.length}，Parquet 实际 ${count}`);
+      files.push({ file: rel, rows: groupRows.length, bytes: fs.statSync(abs).size, sha256: sha256(fs.readFileSync(abs)), year });
+    }
+  } finally {
+    try { conn.closeSync(); } catch (e) { /* ignore */ }
+    try { instance.closeSync(); } catch (e) { /* ignore */ }
+  }
+  files.sort((a, b) => a.file.localeCompare(b.file));
+  return files;
+}
+
+/**
+ * 写入不可变数据集版本。内容未变化则复用 active version（written=false）；否则新版本目录+原子 manifest。
+ * rows 必须包含完整的 provenance；synthetic 行被拒绝（测试请使用 open-licensed 假数据并明确 authorization_ref）。
+ */
+async function writeDatasetVersion(lakeDir, dataset, rows, options) {
+  const o = options || {};
+  const spec = datasetSpec(dataset);
+  const normalized = canonicalizeRows(dataset, Array.isArray(rows) ? rows : []);
+  const contentHash = sha256(JSON.stringify(normalized));
+  const manifest = o.manifest || loadManifest(lakeDir);
+  const prior = manifest.datasets[dataset];
+  if (!o.force && prior && prior.content_hash === contentHash && prior.active_version) {
+    return { written: false, reason: "unchanged", dataset, version: prior.active_version, rows: prior.rows, content_hash: contentHash, snapshot_id: manifest.snapshot_id };
+  }
+  if (normalized.length === 0) return { written: false, reason: "empty", dataset, rows: 0, content_hash: contentHash, snapshot_id: manifest.snapshot_id };
+  const priorVersions = (prior && Array.isArray(prior.versions)) ? prior.versions.slice() : [];
+  const version = `v${String(priorVersions.length + 1).padStart(4, "0")}-${contentHash.slice(0, 8)}`;
+  const files = await writeParquetVersion(lakeDir, dataset, normalized, spec, version, contentHash);
+  const createdAt = nowIso(o.now);
+  const versionInfo = { version, content_hash: contentHash, rows: normalized.length, schema_version: spec.schemaVersion, created_at: createdAt, files };
+  const coverage = Array.isArray(o.coverage) ? o.coverage : (prior && Array.isArray(prior.coverage) ? prior.coverage : []);
+  manifest.version = LAKE_VERSION;
+  manifest.updated_at = createdAt;
+  manifest.snapshot_id = `snap-${createdAt.replace(/[-:.]/g, "").replace("T", "-").replace("Z", "")}-${contentHash.slice(0, 8)}`;
+  manifest.datasets[dataset] = {
+    schema_version: spec.schemaVersion, active_version: version, rows: normalized.length, content_hash: contentHash,
+    key_columns: spec.keyColumns, date_column: spec.dateColumn || null, files, versions: [...priorVersions, versionInfo], coverage,
+    updated_at: createdAt,
+  };
+  if (!o.noSave) saveManifest(lakeDir, manifest);
+  return { written: true, dataset, version, rows: normalized.length, files, content_hash: contentHash, snapshot_id: manifest.snapshot_id };
+}
+
+function activeFiles(lakeDir, dataset, manifest) {
+  const m = manifest || loadManifest(lakeDir);
+  const ds = m.datasets[dataset];
+  if (!ds || !ds.active_version) return [];
+  return (ds.files || []).map((f) => path.resolve(lakeDir, String(f.file || "")));
+}
+
+async function readDatasetRows(lakeDir, dataset, options) {
+  const o = options || {};
+  const spec = datasetSpec(dataset);
+  const manifest = o.manifest || loadManifest(lakeDir);
+  const files = activeFiles(lakeDir, dataset, manifest);
+  if (!files.length) return [];
+  const duck = loadDuckDb();
+  if (!duck) throw new Error("DuckDB 引擎不可用");
+  const instance = await duck.DuckDBInstance.create(":memory:");
+  const conn = await instance.connect();
+  try {
+    const r = await conn.runAndReadAll(`SELECT * FROM read_parquet([${files.map(sqlPath).join(", ")}])`);
+    const jsRows = r.getRowObjectsJS();
+    return jsRows.map((row) => {
+      const out = {};
+      for (const [name, type] of spec.columns) {
+        const v = row[name];
+        if (v === null || v === undefined) out[name] = null;
+        else if (type === "DATE" && v instanceof Date) out[name] = v.toISOString().slice(0, 10);
+        else if (type === "TIMESTAMP" && v instanceof Date) out[name] = v.toISOString();
+        else if (typeof v === "bigint") out[name] = Number(v);
+        else out[name] = v;
+      }
+      return out;
+    });
+  } finally {
+    try { conn.closeSync(); } catch (e) { /* ignore */ }
+    try { instance.closeSync(); } catch (e) { /* ignore */ }
+  }
+}
+
+async function verifyLake(lakeDir, options) {
+  const o = options || {};
+  const dir = path.resolve(lakeDir || defaultLakeDir());
+  const errors = [];
+  let manifest;
+  try { manifest = loadManifest(dir); } catch (err) { return { ok: false, errors: [err.message], datasets: {} }; }
+  if (!manifest.snapshot_id) errors.push("manifest 尚无 snapshot_id（lake 为空）");
+  const datasets = {};
+  const duck = loadDuckDb();
+  if (!duck) return { ok: false, errors: ["DuckDB 引擎不可用"], datasets: {} };
+  const instance = await duck.DuckDBInstance.create(":memory:");
+  const conn = await instance.connect();
+  try {
+    for (const [dataset, ds] of Object.entries(manifest.datasets || {})) {
+      if (!DATASETS[dataset]) { errors.push(`manifest 含未知 dataset：${dataset}`); continue; }
+      const spec = DATASETS[dataset];
+      let totalRows = 0;
+      const versions = Array.isArray(ds.versions) && ds.versions.length ? ds.versions : [{ version: ds.active_version, files: ds.files }];
+      for (const ver of versions) {
+        for (const f of (ver.files || [])) {
+          const abs = path.resolve(dir, String(f.file || ""));
+          const rel = path.relative(dir, abs);
+          if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) { errors.push(`${dataset}/${ver.version}: 文件路径越界 ${f.file}`); continue; }
+          if (!fs.existsSync(abs)) { errors.push(`${dataset}/${ver.version}: 缺少文件 ${f.file}`); continue; }
+          const buf = fs.readFileSync(abs);
+          if (buf.length !== f.bytes) errors.push(`${dataset}/${ver.version}: ${f.file} 字节数不符（manifest ${f.bytes}，实际 ${buf.length}）`);
+          if (sha256(buf) !== f.sha256) errors.push(`${dataset}/${ver.version}: ${f.file} sha256 不符`);
+          try {
+            const r = await conn.runAndReadAll(`SELECT COUNT(*) AS n FROM read_parquet(${sqlPath(abs)})`);
+            const n = Number(r.getRowObjects()[0].n);
+            if (n !== f.rows) errors.push(`${dataset}/${ver.version}: ${f.file} 行数不符（manifest ${f.rows}，实际 ${n}）`);
+            if (ver.version === ds.active_version) totalRows += n;
+          } catch (err) {
+            errors.push(`${dataset}/${ver.version}: ${f.file} 无法作为 Parquet 读取（${err && err.message ? err.message.slice(0, 160) : String(err)}）`);
+          }
+        }
+      }
+      const dsFiles = activeFiles(dir, dataset, manifest);
+      if (!dsFiles.length) { errors.push(`${dataset}: active version 无文件`); continue; }
+      if (totalRows !== ds.rows) errors.push(`${dataset}: active rows 不符（manifest ${ds.rows}，实际 ${totalRows}）`);
+      const keyExpr = spec.keyColumns.map((k) => `COALESCE(CAST(${quoteIdent(k)} AS VARCHAR), '')`).join(" || '\u001f' || ");
+      try {
+        const dup = await conn.runAndReadAll(`SELECT COUNT(*) AS n, COUNT(DISTINCT ${keyExpr}) AS d FROM read_parquet([${dsFiles.map(sqlPath).join(", ")}])`);
+        const row = dup.getRowObjects()[0];
+        if (Number(row.n) !== Number(row.d)) errors.push(`${dataset}: 主键重复（${Number(row.n) - Number(row.d)} 行）`);
+      } catch (err) {
+        errors.push(`${dataset}: active Parquet 无法读取（${err && err.message ? err.message.slice(0, 160) : String(err)}）`);
+      }
+      datasets[dataset] = { active_version: ds.active_version, rows: ds.rows, files: dsFiles.length, versions: versions.length };
+    }
+  } finally {
+    try { conn.closeSync(); } catch (e) { /* ignore */ }
+    try { instance.closeSync(); } catch (e) { /* ignore */ }
+  }
+  return { ok: errors.length === 0, errors, snapshot_id: manifest.snapshot_id, datasets };
+}
+
+function currentQuantInfo(lakeDir) {
+  try {
+    const info = JSON.parse(fs.readFileSync(path.join(lakeDir, "current.json"), "utf8"));
+    if (!info || typeof info.file !== "string" || info.file.includes("/") || info.file.includes("\\") || info.file.includes("..")) return null;
+    if (info.schema_version !== QUANT_SCHEMA_VERSION) return null;
+    const file = path.join(lakeDir, info.file);
+    if (!fs.existsSync(file)) return null;
+    return { ...info, path: file };
+  } catch (err) {
+    return null;
+  }
+}
+
+async function buildQuantDb(lakeDir, options) {
+  const o = options || {};
+  const dir = path.resolve(lakeDir || defaultLakeDir());
+  const verification = await verifyLake(dir, {});
+  if (!verification.ok) throw new Error(`量化湖校验未通过：${verification.errors.slice(0, 10).join("；")}`);
+  const manifest = loadManifest(dir);
+  const duck = loadDuckDb();
+  if (!duck) throw new Error("DuckDB 引擎不可用");
+  const tmp = path.join(dir, `.quant-build-${process.pid}-${crypto.randomBytes(3).toString("hex")}.duckdb`);
+  const instance = await duck.DuckDBInstance.create(tmp);
+  const conn = await instance.connect();
+  const builtAt = nowIso(o.now);
+  const tables = {};
+  try {
+    for (const dataset of Object.keys(DATASETS)) {
+      const ds = manifest.datasets[dataset];
+      if (!ds || !ds.active_version) continue;
+      const files = activeFiles(dir, dataset, manifest);
+      if (!files.length) continue;
+      await conn.run(`CREATE TABLE ${quoteIdent(dataset)} AS SELECT * FROM read_parquet([${files.map(sqlPath).join(", ")}])`);
+      const n = Number((await conn.runAndReadAll(`SELECT COUNT(*) AS n FROM ${quoteIdent(dataset)}`)).getRowObjects()[0].n);
+      tables[dataset] = { rows: n, active_version: ds.active_version, schema_version: ds.schema_version };
+    }
+    await conn.run("CREATE TABLE _meta (k VARCHAR, v VARCHAR)");
+    const metaAppender = await conn.createAppender("_meta");
+    for (const [k, v] of [["snapshot_id", manifest.snapshot_id || ""], ["built_at", builtAt], ["schema_version", String(QUANT_SCHEMA_VERSION)], ["datasets", JSON.stringify(tables)]]) {
+      metaAppender.appendVarchar(k); metaAppender.appendVarchar(v); metaAppender.endRow();
+    }
+    metaAppender.flushSync();
+    metaAppender.closeSync();
+    if (Object.keys(tables).length === 0) throw new Error("量化湖尚无任何 active 数据集，无法构建 quant.duckdb");
+  } finally {
+    try { conn.closeSync(); } catch (e) { /* ignore */ }
+    try { instance.closeSync(); } catch (e) { /* ignore */ }
+  }
+  const hash = sha256(`${manifest.snapshot_id}|${JSON.stringify(tables)}`).slice(0, 12);
+  const fileName = `quant-${hash}-v${QUANT_SCHEMA_VERSION}.duckdb`;
+  const finalPath = path.join(dir, fileName);
+  if (fs.existsSync(finalPath)) { try { fs.unlinkSync(finalPath); } catch (e) { /* ignore */ } }
+  let outName = fileName;
+  try { fs.renameSync(tmp, finalPath); } catch (err) {
+    outName = `quant-${hash}-v${QUANT_SCHEMA_VERSION}-${crypto.randomBytes(3).toString("hex")}.duckdb`;
+    fs.renameSync(tmp, path.join(dir, outName));
+  }
+  const outPath = path.join(dir, outName);
+  const info = {
+    schema_version: QUANT_SCHEMA_VERSION, snapshot_id: manifest.snapshot_id, file: outName,
+    built_at: builtAt, bytes: fs.statSync(outPath).size, datasets: tables,
+  };
+  const pointer = path.join(dir, "current.json");
+  const tmpPointer = `${pointer}.${process.pid}.${crypto.randomBytes(3).toString("hex")}.tmp`;
+  fs.writeFileSync(tmpPointer, JSON.stringify(info, null, 2) + "\n", "utf8");
+  fs.renameSync(tmpPointer, pointer);
+  try {
+    for (const name of fs.readdirSync(dir)) {
+      if (/^quant-.*\.duckdb$/.test(name) && name !== outName) {
+        try { fs.unlinkSync(path.join(dir, name)); } catch (err) { /* 旧读者占用时忽略 */ }
+      }
+    }
+  } catch (err) { /* ignore */ }
+  return { ...info, path: outPath };
+}
+
+function stripSqlLiterals(sql) {
+  let out = "";
+  let quote = null;
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (quote) {
+      if (ch === quote) {
+        if (sql[i + 1] === quote) { i++; continue; }
+        quote = null;
+      }
+      out += " ";
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+      out += " ";
+    } else out += ch;
+  }
+  if (quote) throw new Error("SQL 字符串未闭合");
+  return out;
+}
+
+function validateQuantSql(sql) {
+  if (typeof sql !== "string" || !sql.trim()) throw new Error("SQL 不能为空");
+  let q = sql.trim();
+  if (q.endsWith(";")) q = q.slice(0, -1).trim();
+  if (q.includes(";")) throw new Error("只允许单条 SELECT/WITH 查询");
+  if (!/^(select|with)\b/i.test(q)) throw new Error("只允许 SELECT/WITH 只读查询");
+  const stripped = stripSqlLiterals(q);
+  if (/\b(insert|update|delete|create|drop|alter|attach|detach|copy|export|import|pragma|install|load|call|vacuum|checkpoint|replace|merge|truncate|read_parquet|read_csv|read_csv_auto|read_json|read_json_auto|read_text|read_blob|parquet_scan|glob)\b/i.test(stripped)) {
+    throw new Error("查询包含被禁止的写入/外部访问关键字");
+  }
+  return q;
+}
+
+function normalizeQueryRows(result) {
+  const columns = result.columnNames();
+  const rows = result.getRowObjectsJS().map((row) => {
+    const out = {};
+    for (const col of columns) {
+      const v = row[col];
+      if (typeof v === "bigint") out[col] = (v >= BigInt(Number.MIN_SAFE_INTEGER) && v <= BigInt(Number.MAX_SAFE_INTEGER)) ? Number(v) : v.toString();
+      else if (v instanceof Date) out[col] = v.toISOString();
+      else out[col] = v;
+    }
+    return out;
+  });
+  return { columns, rows };
+}
+
+async function queryQuantDb(lakeDir, sql, options) {
+  const o = options || {};
+  const dir = path.resolve(lakeDir || defaultLakeDir());
+  const info = currentQuantInfo(dir);
+  if (!info) throw new Error("quant.duckdb 尚未构建或 current.json 无效；请先运行 node tools/quant_build.js");
+  const q = validateQuantSql(sql);
+  const maxRows = Number.isInteger(o.maxRows) && o.maxRows > 0 ? o.maxRows : 10000;
+  const duck = loadDuckDb();
+  if (!duck) throw new Error("DuckDB 引擎不可用");
+  const instance = await duck.DuckDBInstance.create(info.path, { access_mode: "READ_ONLY" });
+  const conn = await instance.connect();
+  try {
+    try { await conn.run("SET enable_external_access = false"); } catch (err) { /* 旧版本/只读连接不支持时保持只读连接；语句校验仍阻止外部访问关键字 */ }
+    const wrapped = `SELECT * FROM (${q}) AS _q LIMIT ${maxRows + 1}`;
+    const result = await conn.runAndReadAll(wrapped);
+    const normalized = normalizeQueryRows(result);
+    const truncated = normalized.rows.length > maxRows;
+    const rows = truncated ? normalized.rows.slice(0, maxRows) : normalized.rows;
+    return { ok: true, ok_sql: true, snapshot_id: info.snapshot_id, columns: normalized.columns, rows, returned: rows.length, truncated, max_rows: maxRows };
+  } finally {
+    try { conn.closeSync(); } catch (e) { /* ignore */ }
+    try { instance.closeSync(); } catch (e) { /* ignore */ }
+  }
+}
+
+function provenanceFromRecord(rec) {
+  return {
+    source: rec.source, authorization: rec.authorization,
+    authorization_ref: rec.authorization_ref || rec.authorizationRef || null,
+    fetched_at: rec.archived_at || new Date().toISOString(),
+  };
+}
+
+/** 从只读归档抽取 Phase 1 参考数据集（不写 data/）。bars_daily_raw 由于 archive kline 复权口径不显式，不在此转换。 */
+function collectFromArchive(dataDir, datasets) {
+  const archive = new LocalArchive(dataDir, { readOnly: true });
+  const out = {};
+  for (const dataset of datasets) {
+    if (dataset === "trade_calendar") {
+      const byDate = new Map();
+      for (const rec of archive.read("tradeCalendar")) {
+        const v = rec.value || {};
+        if (!rec.authorization || rec.authorization === "synthetic") continue; // 正式量化湖不接受 synthetic
+        const date = String(v.date || "").slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+        const prev = byDate.get(date);
+        if (!prev || String(rec.archived_at || "") >= String(prev.archived_at || "")) {
+          byDate.set(date, {
+            exchange: "CN", date, is_open: v.is_open, is_last_of_week: v.is_last_of_week,
+            is_last_of_month: v.is_last_of_month, is_last_of_quarter: v.is_last_of_quarter, is_last_of_year: v.is_last_of_year,
+            ...provenanceFromRecord(rec), revision: 0, _archived_at: rec.archived_at || "",
+          });
+        }
+      }
+      out[dataset] = Array.from(byDate.values()).map(({ _archived_at, ...r }) => r);
+    } else if (dataset === "instruments") {
+      const byCode = new Map();
+      for (const cap of ["companyProfile", "stockList"]) {
+        for (const rec of archive.read(cap)) {
+          if (!rec.authorization || rec.authorization === "synthetic") continue;
+          const v = rec.value || {};
+          const code = String(v.code || "").toLowerCase();
+          if (!code) continue;
+          const prev = byCode.get(code);
+          if (!prev || String(rec.archived_at || "") >= String(prev.archived_at || "")) {
+            const prefix = code.slice(0, 2);
+            byCode.set(code, {
+              code, name: v.short_name || v.name || null, asset_type: "stock",
+              exchange: prefix === "sh" ? "SSE" : prefix === "sz" ? "SZSE" : prefix === "bj" ? "BSE" : null,
+              board: v.board || null, list_date: v.listed_date || v.listedDate || null, delist_date: v.delisted_date || v.delistedDate || null,
+              status: v.listing_status || "listed", industry: v.industry || null,
+              ...provenanceFromRecord(rec), revision: 0, _archived_at: rec.archived_at || "",
+            });
+          }
+        }
+      }
+      out[dataset] = Array.from(byCode.values()).map(({ _archived_at, ...r }) => r);
+    } else if (dataset === "bars_daily_raw") {
+      throw new Error("bars_daily_raw 需从 provider 显式 --provider baostock 回填（archive kline 复权口径不显式，不能冒充不复权原始日线）");
+    } else {
+      throw new Error(`暂不支持从 archive 生成 ${dataset}`);
+    }
+  }
+  return out;
+}
+
+/**
+ * 从 provider 直接回填 bars_daily_raw（默认 BaoStock 不复权日线）。支持 resume/coverage 跳过已覆盖区间；
+ * 任何上游失败立即停止并保留已成功数据，不重试绕过冷却/限流。
+ */
+async function syncBarsFromProvider({ lakeDir, provider, codes, start, end, maxRequests, resume = false, dryRun = false, now }) {
+  if (!provider || typeof provider.fetchDailyHistory !== "function") throw new Error("provider 缺少 fetchDailyHistory(code, options) 方法");
+  const dir = path.resolve(lakeDir || defaultLakeDir());
+  if (!Array.isArray(codes) || !codes.length) throw new Error("需要非空 codes（--universe 或 --codes）");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(start || "")) || !/^\d{4}-\d{2}-\d{2}$/.test(String(end || ""))) throw new Error("start/end 须为 YYYY-MM-DD");
+  if (start > end) throw new Error("start 不能晚于 end");
+  const manifest = loadManifest(dir);
+  const prior = manifest.datasets.bars_daily_raw;
+  const priorRows = await readDatasetRows(dir, "bars_daily_raw", { manifest });
+  const rowsByKey = new Map();
+  for (const r of priorRows) {
+    const key = `${r.code}\u001f${String(r.trade_date).slice(0, 10)}\u001f${r.adjust}\u001f${r.source}`;
+    rowsByKey.set(key, r);
+  }
+  const coverage = Array.isArray(prior && prior.coverage) ? prior.coverage.slice() : [];
+  const limit = Number.isInteger(maxRequests) && maxRequests > 0 ? maxRequests : codes.length;
+  let fetched = 0; let skipped = 0; let added = 0; let stoppedReason = null; const errors = [];
+  const newCoverage = [];
+  const fetchAt = nowIso(now);
+  if (dryRun) return { ok: true, dry_run: true, dataset: "bars_daily_raw", requested_codes: codes.length, active_rows: priorRows.length, coverage: coverage.length, limit };
+  for (const rawCode of codes) {
+    const code = String(rawCode).trim().toLowerCase();
+    if (!code) continue;
+    const covered = resume && coverage.some((c) => c.source === provider.name && c.code === code && c.start <= start && c.end >= end);
+    if (covered) { skipped += 1; continue; }
+    if (fetched >= limit) { stoppedReason = "MAX_REQUESTS"; break; }
+    let fetchedRows;
+    try {
+      fetchedRows = await provider.fetchDailyHistory(code, { start_date: start, end_date: end });
+    } catch (err) {
+      errors.push(`${code}: ${err && err.code ? err.code + " " : ""}${err && err.message ? err.message : String(err)}`);
+      break; // 上游限流/错误立即停止，不重试
+    }
+    fetched += 1;
+    for (const r of fetchedRows || []) {
+      const date = String(r.date || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      const row = {
+        code, asset_type: r.asset_type || "stock", trade_date: date, adjust: r.adjust || "none",
+        open: r.open, high: r.high, low: r.low, close: r.close, pre_close: r.pre_close,
+        volume: r.volume, amount: r.amount, turnover_rate: r.turnover_rate, pct_chg: r.pct_chg,
+        tradestatus: r.tradestatus, source: provider.name, authorization: "open-licensed",
+        authorization_ref: provider.authorizationRef || null, fetched_at: fetchAt, revision: 0,
+      };
+      const key = `${row.code}\u001f${row.trade_date}\u001f${row.adjust}\u001f${row.source}`;
+      if (!rowsByKey.has(key)) { rowsByKey.set(key, row); added += 1; }
+    }
+    newCoverage.push({ source: provider.name, code, start, end, fetched_at: fetchAt });
+  }
+  const allCoverage = [...coverage, ...newCoverage];
+  if (dryRun) return { ok: errors.length === 0, dry_run: true, dataset: "bars_daily_raw", requested_codes: codes.length, active_rows: priorRows.length, limit };
+  const allRows = Array.from(rowsByKey.values());
+  if (allRows.length === 0) {
+    return { ok: errors.length === 0, dataset: "bars_daily_raw", fetched_codes: fetched, skipped_covered: skipped, added_rows: added, active_rows: priorRows.length, written: false, stopped_reason: stoppedReason, errors };
+  }
+  const written = await writeDatasetVersion(dir, "bars_daily_raw", allRows, { manifest, coverage: allCoverage, now });
+  return { ok: errors.length === 0, dataset: "bars_daily_raw", fetched_codes: fetched, skipped_covered: skipped, added_rows: added, active_rows: allRows.length, written: written.written, version: written.version, snapshot_id: written.snapshot_id, stopped_reason: stoppedReason, errors };
+}
+
+module.exports = {
+  ROOT, LAKE_VERSION, QUANT_SCHEMA_VERSION, DATASETS, defaultLakeDir, manifestPath, loadManifest, saveManifest,
+  writeDatasetVersion, readDatasetRows, verifyLake, buildQuantDb, queryQuantDb, validateQuantSql, currentQuantInfo,
+  collectFromArchive, syncBarsFromProvider, normalizeTimestamp,
+};

@@ -1,158 +1,77 @@
-# 数据源覆盖总览（2026-12-16，2026-12-17 更新；2026-12-21 排除决定）
+# 数据源覆盖总览（自动生成）
 
-本页汇总当前配置、启用状态、归档计数与许可证入口，便于快速核对“有哪些源、哪些能力、哪些还没拿到授权”。运行状态以 `node tools/academic_data_ops.js sources --json` 与 `data/manifest.json` 为准；本页数据为 2026-12-17 更新的快照（已新增 `indexMembership` 官方指数成分名单能力并归档 300 条；归档条数以 `data/manifest.json` 为准）。
+> 由 `node tools/generate_coverage_docs.js` 从 `config/data_sources.json`、`config/source_policy.json`、`config/realtime_policy.json` 与许可文件检查生成；**请勿手改**。
+> 运行态（归档计数、provider 加载、限流/冷却、最新健康）以 `node tools/academic_data_ops.js sources --json`、`status --json` 与 `check --json` 为准；本页不写入易过期的归档数字。
 
-> **2026-12-21 用户决定：排除所有需要申请/另行授权的外部数据源，仅使用免费公开数据源。** 当前 `sources --json`：total **37** / enabled **29** / pending_authorization **0** / blocked **0** / excluded **8**（`eastmoney`、`sina_finance`、`tencent_finance`、`nbs`、`pbc`、`sse`、`szse`、`tushare`）/ requested_external **36**。上述 7 个原待授权源现均为 `excluded=true`、`enabled=false`、`authorization=null`，不再申请、不实现 Provider、不抓取。以下除本注、总览和 §4 外为历史快照，未逐项重写。
+- 来源配置版本：v1；配置更新：2026-12-24；覆盖台账更新：2026-12-25
+- 合计 44：enabled **36** / pending_authorization 0 / blocked 0 / excluded 8（外部源 43 个）
+- 合规规则：归档只接受 `synthetic` 或 `open-licensed`（非空 `authorization_ref` 指向 `licenses/` 文件）；未确认许可不启用，已排除源不申请、不抓取、不重新启用。
 
-## 1. 总览
+## 1. 已启用来源
 
-- 配置来源：**37** 个（含 `synthetic`、外部来源 36 个）
-- 已启用：**29** 个（`synthetic` + 28 个外部来源）
-- 待授权：**0** 个
-- 已排除：**8** 个（`eastmoney`、`sina_finance`、`tencent_finance`、`nbs`、`pbc`、`sse`、`szse`、`tushare`）
-- 归档：**9827** 条（116 个文件；53 legacy + 9774 v2；open-licensed 9659 / synthetic 168；dup 2722；第 60 轮 `aggregate finance --source baostock --params '{"code":"sh600519"}'` 追加 30 条（batch-20261217T182421341Z-b01712cd；8 指标新增 asset_turnover/equity_multiplier；baostock finance 归档 66 = 14+22+30，latest 30；+22 条旧键快照 → dup 2680→2702；baostock 总 443、finance/2026-12-17.jsonl total 284）；第 59 轮追加 22 条（batch-20261217T181448053Z-48c20be8；dupp 2666→2680）；第 58 轮经 `aggregate --source ... --params` 追加全部备份频道快照 +475 条：akshare_sina 10、baostock +44（valuation 30 + finance 14 → 391）、akshare_em 72、akshare_dividend_cninfo 8、akshare_shareholder_cninfo 1、akshare_csindex 300、akshare_sector_sina 20、akshare_news_ths 20；27 个已启用外部来源全部有归档记录；18 个 crosscheck 能力均有 ≥2 个 open-licensed 归档来源；statcan 24、akshare_announcement_cninfo 6、easyquotation 1、akshare_topshareholders_sina 10、akshare_lhb_sina 71、baostock 347（其中 suspension 3、earningsForecast 1、earningsExpress 1、companyProfile 1）；2026-12-17 第 57 轮经 `aggregate --source ... --params` 追加 easyquotation aShareSpot 1 条（sh600519，batch-20261217T180137857Z-d7673d16）与巨潮公告 3 条（sz000039 2026-12-16，batch-20261217T180140301Z-b724958a）→ 8955 条 / 101 文件 / v2 8902 / open-licensed 8787 / dup 2666 不变；2026-12-17 第 47 轮 baostock companyProfile 降级备份新增 industry（query_stock_industry，去证监会行业代码前缀；bridge 新 action stock_industry 9→10）并经 `aggregate companyProfile --source baostock` 追加 1 条（sh600519，industry=酒、饮料和精制茶制造业）；此前第 46 轮 earningsExpress 1 条、第 45 轮 earningsForecast 1 条、第 44 轮 suspension 3 条、第 43 轮龙虎榜备用 71 条、第 42 轮十大股东备用 10 条、第 41 轮公告备用 3 条、第 40 轮 Statistics Canada 24 条、第 34 轮 indexMembership 300 条）
-- 数据能力：**96** 个（`quote`、`kline`、`hot`、`finance`、`sector`、`fundFlow`、`lhb`、`news`、`macro`、`tradeCalendar`、`technical`、`shareholderCount`、`topShareholders`、`dividend`、`suspension`、`indexConstituent`、`buyback`、`blockTrade`、`limitUp`、`brokenBoard`、`restrictedRelease`、`ipoReview`、`lhbAgency`、`lhbActiveSeats`、`lhbSeats`、`lhbSeatRank`、`researchReport`、`chinaBondYield`、`chinaUsYield`、`lhbStockStats`、`lhbTraderStats`、`announcement`、`limitDown`、`strongPool`、`previousLimitUp`、`companyProfile`、`businessComposition`、`etfSpot`、`convertibleBond`、`convertibleBondTerms`、`shareCapital`、`valuation`、`controllerHoldings`、`aShareSpot`、`conceptSummary`、`boardIndex`、`earningsForecast`、`disclosureSchedule`、`earningsExpress`、`earningsReport`、`equityPledge`、`equityPledgeDetail`、`managementHoldings`、`managementHoldingsBse`、`managementHoldingsThs`、`institutionalResearch`、`institutionalResearchDetail`、`marginTrading`、`marginSummary`、`northboundFlow`、`southboundFlow`、`northboundHoldings`、`northboundHoldingsDetail`、`etfShares`、`indexWeights`、`indexMembership`、`newIpo`、`southboundStockStats`、`marketActivity`、`highLowStats`、`marketValuation`、`marketPb`、`indexPe`、`indexPb`、`marketDividendYield`、`institutionRatings`、`profitForecast`、`profitForecastNet`、`esgRating`、`fundHoldings`、`fundHoldingsDetail`、`buffettIndex`、`equityBondSpread`）
-- 测试基线：`npm test` **326/326 通过**（2026-12-19）
+| id | 名称 | kind | authorization | 许可文件 | 配置能力数 | 说明 |
+|---|---|---|---|---|---:|---|
+| `imf` | International Monetary Fund IMF DataMapper | external | open-licensed | `licenses/imf/LICENSE.md` | 1 |  |
+| `bundesbank` | Deutsche Bundesbank SDMX REST | external | open-licensed | `licenses/bundesbank/LICENSE.md` | 1 |  |
+| `bcb` | Banco Central do Brasil SGS | external | open-licensed | `licenses/bcb/LICENSE.md` | 1 |  |
+| `synthetic` | 合成样例 | synthetic | synthetic | — | 116（配置列表；provider 实际以合成契约校验为准） | 合成样例，data_status=sample，不代表真实行情/财务/新闻 |
+| `baostock` | 证券宝（BaoStock） | external | open-licensed | `licenses/baostock/TERMS.md` | 13 | BaoStock 官方说明：免费、开源、无需注册的证券数据平台（home.md）；官方 K 线示例演示本地 CSV 保存；访问限制（blacklist）：每日 API 请求总量上限 |
+| `akshare` | AKShare | external | open-licensed | `licenses/akshare/LICENSE.md` | 116 | 通过本机 Python akshare 调用并遵守底层来源条款与限流 |
+| `akshare_sina` | AKShare 新浪历史行情通道 | external | open-licensed | `licenses/akshare/LICENSE.md` | 3 | AKShare 受控调用（stock_zh_a_hist_sina），遵守底层来源条款与限流 |
+| `akshare_em` | AKShare 东方财富财务指标备用通道 | external | open-licensed | `licenses/akshare/LICENSE.md` | 1 | AKShare 受控调用（stock_financial_analysis_indicator_em），遵守底层来源条款与限流 |
+| `akshare_csindex` | AKShare 中证指数成分备用通道 | external | open-licensed | `licenses/akshare/LICENSE.md` | 1 | AKShare 受控调用（index_stock_cons_csindex），遵守底层来源条款与限流 |
+| `akshare_news_ths` | AKShare 同花顺全球财经直播备用频道 | external | open-licensed | `licenses/akshare/LICENSE.md` | 1 | AKShare 受控调用（stock_news_global_ths），遵守底层来源条款与限流 |
+| `akshare_dividend_cninfo` | AKShare 巨潮资讯分红派息备用通道 | external | open-licensed | `licenses/akshare/LICENSE.md` | 1 | AKShare 受控调用（stock_dividend_cninfo），遵守底层来源条款与限流 |
+| `akshare_shareholder_cninfo` | AKShare 巨潮资讯股东户数备用通道 | external | open-licensed | `licenses/akshare/LICENSE.md` | 1 | AKShare 受控调用（stock_hold_num_cninfo），遵守底层来源条款与限流 |
+| `akshare_sector_sina` | AKShare 新浪行业板块备用频道 | external | open-licensed | `licenses/akshare/LICENSE.md` | 1 | AKShare 受控调用（stock_sector_spot），遵守底层来源条款与限流 |
+| `easyquotation` | easyquotation（腾讯实时行情） | external | open-licensed | `licenses/easyquotation/LICENSE.md` | 1 | 独立候选库 easyquotation（MIT）腾讯实时行情源：用户 2026-12-17 确认候选独立库允许接入；仅实现 aShareSpot（实时快照，volume 股、amo |
+| `worldbank` | 世界银行开放数据 | external | open-licensed | `licenses/worldbank/LICENSE.md` | 1 | 仅使用 World Bank 自产 WDI 指标并遵守 CC BY 4.0 署名要求 |
+| `bis` | 国际清算银行 BIS 统计 | external | open-licensed | `licenses/bis/LICENSE.md` | 1 | 使用 BIS 统计须注明 BIS 来源、不得暗示 BIS 认可；API 按 as-is 使用 |
+| `ecb` | 欧洲央行 ECB 统计 | external | open-licensed | `licenses/ecb/LICENSE.md` | 1 | 复用 ESCB 统计须注明来源且不得修改统计内容 |
+| `eurostat` | 欧盟统计局 Eurostat | external | open-licensed | `licenses/eurostat/LICENSE.md` | 1 | 复用 Eurostat 数据须注明来源，如修改须说明 |
+| `oecd` | 经济合作与发展组织 OECD | external | open-licensed | `licenses/oecd/LICENSE.md` | 1 | OECD 数据须按引用格式署名，特定数据集/第三方可能另有附加限制 |
+| `boe` | 英格兰银行统计数据 | external | open-licensed | `licenses/boe/LICENSE.md` | 1 | Bank of England Database 数据适用 UK Open Government Licence v3.0；SONIA 按官方要求署名；不使用被排除的汇率/第三方序 |
+| `treasury` | 美国财政部 Fiscal Data | external | open-licensed | `licenses/treasury/LICENSE.md` | 1 | Treasury Fiscal Data 数据可自由复制/适配/再分发及用于非商业或商业用途，API 无需 token |
+| `boc` | 加拿大央行 Bank of Canada | external | open-licensed | `licenses/boc/LICENSE.md` | 1 | Bank of Canada 内容须注明来源并说明是否修改；Valet API 无需注册或访问密钥 |
+| `rba` | 澳洲联储 Reserve Bank of Australia | external | open-licensed | `licenses/rba/LICENSE.md` | 1 | 仅使用 RBA 自编 Cash Rate Target 月均序列；RBA 材料除 Excluded Material 外 CC BY 4.0；Cash Rate 另受 RBA Co |
+| `snb` | 瑞士央行 Swiss National Bank | external | open-licensed | `licenses/snb/LICENSE.md` | 1 | SNB 数据用于非商业目的须注明来源；不得商业使用 |
+| `boj` | 日本银行 Bank of Japan | external | open-licensed | `licenses/boj/LICENSE.md` | 1 | BOJ 网站信息除商业用途等例外外可复制/转载，须注明来源 Bank of Japan |
+| `fed` | 美联储理事会 Federal Reserve Board | external | open-licensed | `licenses/fed/LICENSE.md` | 1 | Board 网站信息除另有说明外为 public domain，可复制/分发，须注明来源；不暗示 Board 认可 |
+| `norges` | 挪威央行 Norges Bank | external | open-licensed | `licenses/norges/LICENSE.md` | 1 | Norges Bank 开放数据适用 NLOD 2.0，须注明来源 |
+| `statcan` | 加拿大统计局 Statistics Canada | external | open-licensed | `licenses/statcan/LICENSE.md` | 1 | Statistics Canada Open Licence：允许使用/复制/发布/分发（须署名、不得暗示 Statistics Canada 认可） |
+| `akshare_announcement_cninfo` | AKShare 巨潮资讯公告备用通道（公告） | external | open-licensed | `licenses/akshare/LICENSE.md` | 1 | AKShare 受控调用（stock_zh_a_disclosure_report_cninfo），遵守底层来源条款与限流 |
+| `akshare_topshareholders_sina` | AKShare 新浪十大股东备用通道（topShareholders） | external | open-licensed | `licenses/akshare/LICENSE.md` | 1 | AKShare 受控调用（stock_main_stock_holder），遵守底层来源条款与限流 |
+| `akshare_lhb_sina` | AKShare 新浪龙虎榜备用通道（lhb） | external | open-licensed | `licenses/akshare/LICENSE.md` | 1 | AKShare 受控调用（stock_lhb_detail_daily_sina），遵守底层来源条款与限流 |
+| `sina_fx` | 新浪财经外汇实时（sina_fx，用户确认） | external | open-licensed | `licenses/sina_fx/USER-AUTHORIZATION.md` | 1 | 用户 2026-12-20 ask_user_question 确认：Sina hq FX 端点（fx_susdcnh/fx_susdcny）可用于 academic 服务；为用户 |
+| `eastmoney_minute` | 东方财富分钟资金流（eastmoney_minute，用户确认） | external | open-licensed | `licenses/eastmoney-minute/USER-AUTHORIZATION.md` | 1 | 用户 2026-12-23 ask_user_question 确认：允许新增东财分钟资金流桥接（push2 fflow/kline/get klt=1）；沿用统一串行/最小间隔/ |
+| `sina_us` | 新浪财经美股实时（sina_us，用户确认） | external | open-licensed | `licenses/sina_us/USER-AUTHORIZATION.md` | 1 | 用户 2026-12-23 ask_user_question 确认：允许新增 sina_us 实时报价 Provider，复用新浪 hq gb_* 美股/美股指数实时报价；为用户 |
+| `eastmoney_fundflow` | 东方财富批量资金流（eastmoney_fundflow，用户确认） | external | open-licensed | `licenses/eastmoney-fundflow/USER-AUTHORIZATION.md` | 1 | 用户 2026-12-23 允许评估其他公开来源后，本机实测东财 push2 ulist.np 批量接口 600 代码/批可用（1300 代码/3 批成功）；用于 academic |
+| `tencent_fundflow` | 腾讯个股资金流备援（tencent_fundflow，用户允许评估公开来源后采用） | external | open-licensed | `licenses/tencent-fundflow/USER-AUTHORIZATION.md` | 1 | 用户 2026-12-23 允许评估其他公开来源；评估后用于 fundFlowBatch 的备援（仅东财失败时），单次≤60 代码；腾讯 superFlow 与东财 f66 分档不 |
 
-## 2. 已启用来源
+## 2. 已排除来源
 
-| 来源 | 能力 | 归档条数 | 授权（许可文件） | 说明 |
-|---|---|---:|---|---|
-| `synthetic` / `synthetic_b` | 全部 96 个 | 168 | synthetic（样例，不是真实数据） | 合成样例；`data_status=sample` |
-| `akshare` | 全部 92 个 | 5275 | AKShare 1.20.81（`licenses/akshare/LICENSE.md`） | ；hot 20 条、fundFlow 3 条（2026-12-17 限流冷却恢复后补齐，90 个能力有真实记录；industryPe、financeSheet、etfPcf、financeIndicator、etfThsSpot、financeKeyIndicator 尚无归档记录）；macro 46 个指标；finance 42 个指标；tradeCalendar 31 条；technical 5 条（25 项派生指标）；shareholderCount 8 条；topShareholders 20 条；dividend 8 条；suspension 6 条；indexConstituent 300 条；buyback 10 条；blockTrade 20 条；limitUp 33 条；brokenBoard 18 条；restrictedRelease 4 条；ipoReview 20 条；lhbAgency 100 条；lhbActiveSeats 100 条；lhbSeats 10 条；lhbSeatRank 20 条；researchReport 20 条；chinaBondYield 66 条；chinaUsYield 22 条；lhbStockStats 20 条；lhbTraderStats 20 条；announcement 100 条（两批各 50，含排序修正前后）；limitDown 25 条；strongPool 97 条；previousLimitUp 40 条；companyProfile 1 条；businessComposition 4 条；etfSpot 50 条；convertibleBond 50 条；convertibleBondTerms 50 条；shareCapital 20 条；valuation 30 条；controllerHoldings 100 条（两批各 50，第二批修正控制类型空值）；aShareSpot 50 条；conceptSummary 50 条；boardIndex 30 条；earningsForecast 50 条；disclosureSchedule 50 条；earningsExpress 12 条；earningsReport 50 条；equityPledge 30 条；equityPledgeDetail 30 条；managementHoldings 33 条；managementHoldingsBse 8 条；managementHoldingsThs 50 条；institutionalResearch 50 条；institutionalResearchDetail 50 条；marginTrading 50 条；marginSummary 11 条；northboundFlow 50 条；southboundFlow 50 条；northboundHoldings 50 条；northboundHoldingsDetail 50 条；etfShares 50 条；indexWeights 50 条；newIpo 50 条；southboundStockStats 50 条；marketActivity 1 条；highLowStats 50 条；marketValuation 50 条；marketPb 50 条；indexPe 50 条；indexPb 50 条；marketDividendYield 50 条；institutionRatings 50 条；profitForecast 3 条；profitForecastNet 3 条；esgRating 50 条；fundHoldings 50 条；fundHoldingsDetail 7 条；buffettIndex 50 条；equityBondSpread 50 条 |
-| `akshare_sina` | `quote`、`kline`（备用通道） | —（暂无归档） | AKShare 1.20.81 同一许可（`licenses/akshare/LICENSE.md`） | 新浪 `stock_zh_a_hist_sina`；与 `akshare` 腾讯通道自动切换/交叉校验；仅小流量按需调用 |
-| `akshare_em` | `finance`（备用通道） | —（暂无归档） | AKShare 1.20.81 同一许可（`licenses/akshare/LICENSE.md`） | 东方财富 F10 `stock_financial_analysis_indicator_em`；与主通道口径一致的 18 个通用指标；用于 finance 自动切换/交叉校验；东财域受冷却约束 |
-| `akshare_csindex` | `indexConstituent`（成员级备用通道） | —（暂无归档） | AKShare 1.20.81 同一许可（`licenses/akshare/LICENSE.md`） | 中证指数官网 `index_stock_cons_csindex`；仅 index_code/code/name（快照字段 null）；与主通道成员交叉校验：216/300 重叠、各 84 只单边、4 处名称格式差异 → 真实差异显式报告 |
-| `akshare_news_ths` | `news`（备用频道，failover-only） | —（暂无归档） | AKShare 1.20.81 同一许可（`licenses/akshare/LICENSE.md`） | 同花顺 `stock_news_global_ths`；与东财快讯条目不同，仅 order 自动切换、不配置 crosscheck；healthcheck 报 failover_only |
-| `akshare_dividend_cninfo` | `dividend`（备用/交叉校验通道，降级） | —（暂无归档） | AKShare 1.20.81 同一许可（`licenses/akshare/LICENSE.md`） | 巨潮资讯 `stock_dividend_cninfo`；仅实施方案字段有值、其余 null；与主通道按 fields.dividend 比较 7 字段（实测 6 键/42 字段一致）；`report_period` 由「报告时间」解析为期末日期 |
-| `akshare_shareholder_cninfo` | `shareholderCount`（备用/交叉校验通道，降级） | —（暂无归档） | AKShare 1.20.81 同一许可（`licenses/akshare/LICENSE.md`） | 巨潮资讯 `stock_hold_num_cninfo`；按 date 取全市场后过滤个股，缺省最近季度末、每次 1 条；仅本期/上期股东人数、股东人数增幅、本期人均持股数量有值、其余 null；`fields.shareholderCount` 5 字段 + 舍入容差（实测 1 键/5 字段一致） |
-| `akshare_sector_sina` | `sector`（备用频道，failover-only） | —（暂无归档） | AKShare 1.20.81 同一许可（`licenses/akshare/LICENSE.md`） | 新浪行业 `stock_sector_spot`（49 个板块）；code=新浪 label、分类与同花顺不同；无主力资金/涨跌家数（null）；仅 order 自动切换、不配置 crosscheck；healthcheck 报 failover_only |
-| `baostock` | `quote`、`kline`、`tradeCalendar`、`indexConstituent`（成员级降级）、`indexMembership`（成员级降级备份，参与交叉校验，第 31/32 轮）、`companyProfile`（降级 failover-only 备份：仅证券简称/上市日期，第 36 轮新增）、`valuation`（降级 failover-only 备份：市盈率(TTM)/市净率，第 33 轮新增）、`finance`（降级） | 41 | BaoStock 官方公开说明摘录 + 项目使用边界（`licenses/baostock/TERMS.md`） | 证券宝（BaoStock）SDK 0.9.3；官方免费 API、每日上限 50,000 次、不支持并发；项目串行 + 最小间隔 1000ms + 每日预算默认 40,000 + 黑名单 fail-closed；quote 不复权日线（volume 股→手）、kline 前复权日线 + 周/月本地聚合、tradeCalendar 全年日历标记；已归档 41 条（quote 5 / kline 5 / tradeCalendar 31） |
-| `easyquotation` | `aShareSpot`（仅指定 code 的 failover-only 备用） | —（暂无归档） | easyquotation 0.7.7 MIT（`licenses/easyquotation/LICENSE.md`）+ 用户非商业研究/本地缓存归档确认 | 腾讯实时快照源；volume 股、amount 元、ticktime HH:MM:SS；`order.aShareSpot=["akshare","easyquotation"]` 不配置 crosscheck；实测全市场模式对指数/个股同码有键冲突 → 仅支持指定 code 查询 |
-| `worldbank` | macro | 770 | CC BY 4.0（`licenses/worldbank/LICENSE.md`） | 15 个 WDI 指标 × 默认五国（CHN/USA/JPN/DEU/IND）；须署名 |
-| `bis` | macro | 948 | BIS（`licenses/bis/LICENSE.md`） | 汇率（E 与 A 双口径，含 NO）/政策利率（含 CA）/长期 CPI；须注明 BIS 来源 |
-| `ecb` | macro | 276 | ECB（`licenses/ecb/LICENSE.md`） | EXR 汇率 + FM 政策利率；须署名 |
-| `eurostat` | macro | 480 | Eurostat（`licenses/eurostat/LICENSE.md`） | 失业率/GDP/HICP；须注明 Eurostat 来源 |
-| `oecd` | macro | 300 | OECD（`licenses/oecd/LICENSE.md`） | CLI 复合领先指标，17 个地区有数据；须署名 |
-| `boe` | macro | 24 | UK OGL v3（`licenses/boe/LICENSE.md`） | Bank Rate `IUDBEDR` 与 SONIA `IUDSOIA`；不使用被排除的汇率序列 |
-| `treasury` | macro | 456 | Treasury Fiscal Data（`licenses/treasury/LICENSE.md`） | avg_interest_rates/debt_to_penny/每日 3M·2Y·10Y 收益率/4W·13W·26W 国库券利率 |
-| `boc` | macro | 36 | Bank of Canada（`licenses/boc/LICENSE.md`） | FXUSDCAD/V39079/V122514 |
-| `rba` | macro | 12 | RBA（`licenses/rba/LICENSE.md`） | F1.1 Cash Rate Target；须署名且不得暗示 RBA 认可 |
-| `snb` | macro | 24 | SNB（`licenses/snb/LICENSE.md`） | policy rate 与 USD/CHF； |
-| `boj` | macro | 24 | BOJ（`licenses/boj/LICENSE.md`） | USD/JPY 即期与无担保隔夜拆借利率；须注明来源 |
-| `fed` | macro | 12 | Federal Reserve Board public domain（`licenses/fed/LICENSE.md`） | H.15 月度平均联邦基金有效利率 `RIFSPFF_N.M`；须注明来源 |
-| `norges` | macro | 24 | NLOD 2.0（`licenses/norges/LICENSE.md`） | USD/NOK 与 EUR/NOK 即期；须注明来源 |
-
-## 3. 能力覆盖
-
-| capability | 已启用 Provider |
-|---|---|
-| `quote` | `synthetic`、`akshare`、`akshare_sina`、`baostock` |
-| `kline` | `synthetic`、`akshare`、`akshare_sina`、`baostock` |
-| `hot` | `synthetic`、`akshare` |
-| `finance` | `synthetic`、`akshare`、`akshare_em` |
-| `sector` | `synthetic`、`akshare`、`akshare_sector_sina` |
-| `fundFlow` | `synthetic`、`akshare` |
-| `lhb` | `synthetic`、`akshare` |
-| `news` | `synthetic`、`akshare`、`akshare_news_ths` |
-| `macro` | `synthetic`、`akshare`、`worldbank`、`bis`、`ecb`、`eurostat`、`oecd`、`boe`、`treasury`、`boc`、`rba`、`snb`、`boj`、`fed`、`norges` |
-| `tradeCalendar` | `synthetic`、`akshare`、`baostock` |
-| `technical` | `synthetic`、`akshare` |
-| `shareholderCount` | `synthetic`、`akshare`、`akshare_shareholder_cninfo` |
-| `topShareholders` | `synthetic`、`akshare` |
-| `dividend` | `synthetic`、`akshare`、`akshare_dividend_cninfo` |
-| `suspension` | `synthetic`、`akshare` |
-| `indexConstituent` | `synthetic`、`akshare`、`akshare_csindex`、`baostock` |
-| `buyback` | `synthetic`、`akshare` |
-| `blockTrade` | `synthetic`、`akshare` |
-| `limitUp` | `synthetic`、`akshare` |
-| `brokenBoard` | `synthetic`、`akshare` |
-| `restrictedRelease` | `synthetic`、`akshare` |
-| `ipoReview` | `synthetic`、`akshare` |
-| `lhbAgency` | `synthetic`、`akshare` |
-| `lhbActiveSeats` | `synthetic`、`akshare` |
-| `lhbSeats` | `synthetic`、`akshare` |
-| `lhbSeatRank` | `synthetic`、`akshare` |
-| `researchReport` | `synthetic`、`akshare` |
-| `chinaBondYield` | `synthetic`、`akshare` |
-| `chinaUsYield` | `synthetic`、`akshare` |
-| `lhbStockStats` | `synthetic`、`akshare` |
-| `lhbTraderStats` | `synthetic`、`akshare` |
-| `announcement` | `synthetic`、`akshare` |
-| `limitDown` | `synthetic`、`akshare` |
-| `strongPool` | `synthetic`、`akshare` |
-| `previousLimitUp` | `synthetic`、`akshare` |
-| `companyProfile` | `synthetic`、`akshare` |
-| `businessComposition` | `synthetic`、`akshare` |
-| `etfSpot` | `synthetic`、`akshare` |
-| `convertibleBond` | `synthetic`、`akshare` |
-| `convertibleBondTerms` | `synthetic`、`akshare` |
-| `shareCapital` | `synthetic`、`akshare` |
-| `valuation` | `synthetic`、`akshare` |
-| `controllerHoldings` | `synthetic`、`akshare` |
-| `aShareSpot` | `synthetic`、`akshare`、`easyquotation`（仅指定 code 的 failover-only 备用） |
-| `conceptSummary` | `synthetic`、`akshare` |
-| `boardIndex` | `synthetic`、`akshare` |
-| `earningsForecast` | `synthetic`、`akshare` |
-| `disclosureSchedule` | `synthetic`、`akshare` |
-| `earningsExpress` | `synthetic`、`akshare` |
-| `earningsReport` | `synthetic`、`akshare` |
-| `equityPledge` | `synthetic`、`akshare` |
-| `equityPledgeDetail` | `synthetic`、`akshare` |
-| `managementHoldings` | `synthetic`、`akshare` |
-| `managementHoldingsBse` | `synthetic`、`akshare` |
-| `managementHoldingsThs` | `synthetic`、`akshare` |
-| `institutionalResearch` | `synthetic`、`akshare` |
-| `institutionalResearchDetail` | `synthetic`、`akshare` |
-| `marginTrading` | `synthetic`、`akshare` |
-| `marginSummary` | `synthetic`、`akshare` |
-| `northboundFlow` | `synthetic`、`akshare` |
-| `southboundFlow` | `synthetic`、`akshare` |
-| `northboundHoldings` | `synthetic`、`akshare` |
-| `northboundHoldingsDetail` | `synthetic`、`akshare` |
-| `etfShares` | `synthetic`、`akshare` |
-| `indexWeights` | `synthetic`、`akshare` |
-| `indexMembership` | `synthetic`、`akshare`（300 条，2026-12-16 官方名单已归档） |
-| `newIpo` | `synthetic`、`akshare` |
-| `southboundStockStats` | `synthetic`、`akshare` |
-| `marketActivity` | `synthetic`、`akshare` |
-| `highLowStats` | `synthetic`、`akshare` |
-| `marketValuation` | `synthetic`、`akshare` |
-| `marketPb` | `synthetic`、`akshare` |
-| `indexPe` | `synthetic`、`akshare` |
-| `indexPb` | `synthetic`、`akshare` |
-| `marketDividendYield` | `synthetic`、`akshare` |
-| `institutionRatings` | `synthetic`、`akshare` |
-| `profitForecast` | `synthetic`、`akshare` |
-| `profitForecastNet` | `synthetic`、`akshare` |
-| `esgRating` | `synthetic`、`akshare` |
-| `fundHoldings` | `synthetic`、`akshare` |
-| `fundHoldingsDetail` | `synthetic`、`akshare` |
-| `buffettIndex` | `synthetic`、`akshare` |
-| `equityBondSpread` | `synthetic`、`akshare` |
-
-> 注（2026-12-17 第 27 轮更新）：`hot`（20 条）与 `fundFlow`（3 条）的 AKShare 真实记录此前因东方财富 push2 限流未取到，归档中一度只有 synthetic 记录；等限流冷却到期（`logs/akshare_rate_limit.json` 中 `until` 已过期）后经受控 CLI `aggregate hot --source akshare` / `aggregate fundFlow --source akshare` 各一次成功写入，未绕过限流。至此 **90/90 个能力均有 open-licensed 真实记录**（仅 synthetic 的能力 0 个）。
-
-## 4. 已排除（2026-12-21 更新）
-
-| 来源 | 状态 | 说明 |
+| id | 名称 | 原因 |
 |---|---|---|
-| `eastmoney`、`sina_finance`、`tencent_finance`、`nbs`、`pbc`、`sse`、`szse`（7 个） | `excluded=true`、`enabled=false`、`authorization=null` | 用户 2026-12-21 决定排除所有需要申请/另行授权的外部数据源；保留历史 `TERMS.md` 与 `blockers` 供审计，不实现 Provider、不申请、不抓取、不入库 |
-| `tushare` | `excluded=true`、`enabled=false`、`authorization=open-licensed`（历史） | 用户 2026-12-16 明确排除（收费贵）；不再请求 token |
+| `eastmoney` | 东方财富 | 用户 2026-12-21 决定排除所有需要申请/另行授权的外部数据源，仅使用免费公开数据源；本来源保留历史记录、不接入、不抓取 |
+| `sina_finance` | 新浪财经 | 用户 2026-12-21 决定排除所有需要申请/另行授权的外部数据源，仅使用免费公开数据源；本来源保留历史记录、不接入、不抓取 |
+| `tencent_finance` | 腾讯财经 | 用户 2026-12-21 决定排除所有需要申请/另行授权的外部数据源，仅使用免费公开数据源；本来源保留历史记录、不接入、不抓取 |
+| `tushare` | Tushare | 用户 2026-12-16 决定排除 Tushare（收费贵），不再作为当前接入目标 |
+| `nbs` | 国家统计局 | 用户 2026-12-21 决定排除所有需要申请/另行授权的外部数据源，仅使用免费公开数据源；本来源保留历史记录、不接入、不抓取 |
+| `pbc` | 中国人民银行 | 用户 2026-12-21 决定排除所有需要申请/另行授权的外部数据源，仅使用免费公开数据源；本来源保留历史记录、不接入、不抓取 |
+| `sse` | 上海证券交易所 | 用户 2026-12-21 决定排除所有需要申请/另行授权的外部数据源，仅使用免费公开数据源；本来源保留历史记录、不接入、不抓取 |
+| `szse` | 深圳证券交易所 | 用户 2026-12-21 决定排除所有需要申请/另行授权的外部数据源，仅使用免费公开数据源；本来源保留历史记录、不接入、不抓取 |
 
-## 5. 未登记 / 暂不可接入候选
+## 4. 多源策略与实时策略
 
-- **FRED**：条款限制通过 API 缓存/归档，不接入（见 `docs/public-data-sources.md`）。
-- **IMF**：自动化/批量访问需书面确认，暂不接入。
-- **BLS**：公开 API 探测返回 403，暂不接入。
-- **RBNZ**：站点探测返回 403，暂不接入。
-- 其他来源见 `docs/public-data-sources.md`。
+- source_policy v1（更新 2026-12-21）：容灾顺序 `order` 覆盖 32 个能力；交叉校验 `crosscheck` 覆盖 18 个能力；派生等价 `equivalents`：macro。
+- 容灾能力：`quote`、`kline`、`technical`、`finance`、`tradeCalendar`、`fundFlow`、`bigOrderFlow`、`bigOrder`、`bigOrderRank`、`bigOrderHistory`、`lhbList`、`youziSeats`、`dabanDaily`、`dabanLadder`、`lhbDetail`、`bigOrderFlowFull`、`sector`、`indexConstituent`、`indexMembership`、`valuation`、`companyProfile`、`news`、`dividend`、`shareholderCount`、`aShareSpot`、`announcement`、`topShareholders`、`lhb`、`suspension`、`earningsForecast`、`earningsExpress`、`minute`
+- 交叉校验能力：`quote`、`kline`、`finance`、`tradeCalendar`、`indexConstituent`、`dividend`、`shareholderCount`、`macro`、`indexMembership`、`companyProfile`、`valuation`、`earningsExpress`、`earningsForecast`、`lhb`、`topShareholders`、`aShareSpot`、`suspension`、`announcement`
+- realtime_policy v1：开放 55 个实时能力（仅 open-licensed，只读、不写归档）；缓存/限流/GC 参数以配置文件为准。
 
-## 6. 核验命令
+## 5. 能力覆盖与缺口入口
 
-```powershell
-node tools/academic_data_ops.js sources --json
-node tools/academic_data_ops.js check
-node tools/academic_data_ops.js sources
-npm test
-```
+- ashareapi 字段覆盖：`docs/ashareapi-pro-field-coverage.md`；未映射与数据源候选清单：`docs/coverage-gaps.md`；受控台账：`config/ashareapi-coverage.json`。
+- 项目能力与字段契约：`docs/data-dictionary.md` / `docs/data-dictionary.json`（由 `npm run data:docs` 生成）；接口：`docs/api/*`。
+- 新数据源接入流程与许可红线：`AGENTS.md`、`.dsh/skills/academic-data-focus/SKILL.md`、`docs/data-sources.md`、`docs/public-data-sources.md`、`licenses/`。
+
+> 仅为学术研究数据整理，不构成投资建议。公开可访问或免 Key 不等于许可允许程序化归档；以各来源条款与用户确认记录为准。

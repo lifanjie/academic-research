@@ -450,44 +450,60 @@ function exportArchive(dataDir, query, options) {
   return buildExportResult(format, rows, total, truncated);
 }
 
-/** exportArchive 的异步版本：分页走 queryArchiveAsync（DuckDB 读模型可用时），输出格式与上限语义一致。 */
+/** exportArchive 的异步版本：复用流式导出（DuckDB 单流可用时），输出格式与上限语义一致。 */
 async function exportArchiveAsync(dataDir, query, options) {
-  const { format, maxRows } = exportOptions(options);
-  const baseQuery = Object.assign({}, query || {});
-  const rows = [];
-  let total = 0;
-  let offset = 0;
-  let truncated = false;
-  for (;;) {
-    const page = await queryArchiveAsync(dataDir, Object.assign({}, baseQuery, { limit: 500, offset }));
-    if (offset === 0) total = page.total;
-    if (!page.items.length) break;
-    for (const item of page.items) {
-      if (rows.length >= maxRows) { truncated = true; break; }
-      rows.push(item);
-    }
-    offset += page.items.length;
-    if (offset >= page.total) break;
-    if (rows.length >= maxRows) { truncated = true; break; }
-  }
-  return buildExportResult(format, rows, total, truncated);
+  const { format } = exportOptions(options);
+  const out = await createExportStream(dataDir, query, options);
+  const chunks = [];
+  for await (const chunk of out.chunks) chunks.push(chunk);
+  return { format, count: out.count, total: out.total, truncated: out.truncated, body: chunks.join(""), contentType: out.contentType };
 }
 
 /**
- * 导出流式化：先取第一页以确定 total / X-Export-Rows / X-Export-Truncated 与 Content-Type，
- * 之后按 500 条一页异步生成文本块（async generator），调用方逐块写出并等待背压，
- * 避免在内存里拼出整份导出字符串（大归档时显著降低峰值内存）。格式与 exportArchive 完全一致。
- * 注意：这是导出开始时的快照计数；导出过程中归档若有追加，后续页按同查询参数继续分页。
+ * 导出流式化：DuckDB 读模型可用时用单条流式 SQL 按批读取，否则回退原有的每页 500 条异步分页。
+ * 调用方逐块写出并等待背压，避免在内存里拼出整份导出字符串。格式与 exportArchive 完全一致。
+ * 注意：这是导出开始时的快照计数；DuckDB 流在模型指纹变化时会在开始时回退 JSONL 分页。
  * @returns {Promise<{format:string, contentType:string, total:number, count:number, truncated:boolean, maxRows:number, chunks:AsyncGenerator<string>}>}
  */
 async function createExportStream(dataDir, query, options) {
   const { format, maxRows } = exportOptions(options);
   const baseQuery = Object.assign({}, query || {});
+  const contentType = format === "csv" ? "text/csv; charset=utf-8" : "application/x-ndjson; charset=utf-8";
+  // 优先 DuckDB 单流；任何不可用/过期/异常都自动回退后续 JSONL 分页路径。
+  try {
+    const parsed = parseArchiveQuery(baseQuery);
+    const readModel = require("./read_model");
+    if (readModel.readModelEnabled()) {
+      const modelDir = process.env.ACADEMIC_READ_MODEL_DIR || undefined;
+      const stream = await readModel.openReadModelStream(dataDir, parsed, { modelDir, maxRows });
+      if (stream) {
+        const total = stream.total;
+        const count = Math.min(total, maxRows);
+        const truncated = total > maxRows;
+        async function* generateModel() {
+          let emitted = 0;
+          if (format === "csv") yield EXPORT_COLUMNS.join(",") + "\n";
+          try {
+            for await (const item of stream.rows) {
+              if (emitted >= maxRows) break;
+              if (format === "csv") yield EXPORT_COLUMNS.map((c) => csvEscape(item[c])).join(",") + "\n";
+              else yield JSON.stringify(item) + "\n";
+              emitted += 1;
+            }
+          } finally {
+            await stream.close();
+          }
+        }
+        return { format, contentType, total, count, truncated, maxRows, chunks: generateModel(), read_model: stream.model };
+      }
+    }
+  } catch (err) {
+    try { require("./read_model").recordReadModelError(err); } catch (e) { /* ignore */ }
+  }
   const first = await queryArchiveAsync(dataDir, Object.assign({}, baseQuery, { limit: 500, offset: 0 }));
   const total = first.total;
   const count = Math.min(total, maxRows);
   const truncated = total > maxRows;
-  const contentType = format === "csv" ? "text/csv; charset=utf-8" : "application/x-ndjson; charset=utf-8";
   async function* generate() {
     let emitted = 0;
     if (format === "csv") yield EXPORT_COLUMNS.join(",") + "\n";

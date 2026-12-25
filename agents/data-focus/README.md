@@ -25,7 +25,9 @@
 | `../../tools/release.js` / `deploy/` / `tools/read_model.js` | 阿里云发布/回滚/数据同步/冒烟、DuckDB 读模型 |
 | `../../tools/download_full_history.js` / `tools/verify_history_mirror.js` | 全量历史镜像下载与逐能力行数/sha256 核对 |
 | `../../docs/` / `../../docs/api/` | 架构、来源许可、数据字典、API/MCP 文档与发布流程 |
-| `../../test/` | `node:test` 自动化测试；含 `test/agent_docs.test.js` 防止 agent 文档/体检摘要回归 |
+| `../../test/` | `node:test` 自动化测试；含 `test/agent_docs.test.js`、`test/coverage_docs.test.js` 防止 agent 文档、覆盖台账与体检摘要回归 |
+| `../../config/ashareapi-coverage.json` / `../../tools/generate_coverage_docs.js` | ashareapi 字段覆盖受控台账（mapped/derived/candidate/unavailable/platform）与自动生成报告（`npm run docs:coverage` / `docs:coverage:check`） |
+| `../../src/quant_lake.js` / `../../tools/quant_*.js` / `../../docs/quant-lake.md` | 个人量化不可变本地湖 `data-lake/`（Parquet 版本 + manifest + 物化 DuckDB 快照）与 `quant_sync/verify/build/query` CLI |
 
 ## 安装状态（本机）
 
@@ -63,12 +65,14 @@
 
 | 检查 | 结果 |
 |---|---|
-| `AGENTS.md` 字节数 | 16,819 B（preset 上限 65,536 B；旧版 204,700 B 会截断） |
+| `AGENTS.md` 字节数 | 17,831 B（preset 上限 65,536 B；旧版 204,700 B 会截断） |
 | 体检文本 | `status` 16,209 B / 160 行；`check` 685 B / 9 行（各保留 2,722 条重复快照总数；`--all-warnings` 仍为 308,533 / 282,137 B） |
 | `node tools/academic_data_ops.js check --json` | exit 0，`ok=true`，errors 0；归档 100 能力 / 127 文件 / 9,907 条；v2 9,854 / legacy 53 |
 | `node tools/academic_data_ops.js status --json` | catalog 127；sources 44：enabled 36 / excluded 8 / pending 0 / blocked 0 |
-| `npm test` | 525 项全部通过（原 518 + 新增 7：`agent_docs` 5 项、体检摘要/CLI 回归 2 项） |
-| `npm run api:docs:check` / `npm run data:docs:check` | exit 0，生成文档与代码一致 |
+| `npm test` | 537 项全部通过（原 525 + 新增 12：coverage 3、read_model_v3 3、quant_lake 6） |
+| `npm run api:docs:check` / `npm run data:docs:check` / `npm run docs:coverage:check` | exit 0，生成文档/覆盖台账与代码一致 |
+| DuckDB 读模型 | v3 全量构建 9,907 行（13,643,776 B），`read_model verify` PASS checked=311 failures=0 fallbacks=0；增量刷新/流式导出/后台走 DuckDB 有测试 |
+| 量化湖 | `data-lake`：trade_calendar 31、instruments 51、bars_daily_raw 5（sh600519 2026-12-18~24，BaoStock 不复权，一次真实小样本）；verify/build/query 通过，resume 重跑 0 上游请求 |
 | 数据副作用 | 本轮只读 `data/`；未聚合、未发布生产、未 `git push` |
 
 证据与完整计划见 `docs/agent-optimization-plan-20261225.md` 与 `docs/agent-optimization-20261225.md`。

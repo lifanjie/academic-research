@@ -1,14 +1,17 @@
 "use strict";
 
 /**
- * DuckDB 派生读模型（derived read model）。
+ * DuckDB 派生读模型（derived read model）v3。
  *
  * 定位：
  * - `data/`（append-only JSONL + manifest.json）是唯一事实来源；本模块只读归档并构建一个
  *   **可随时删除、可重建、可双跑对比**的 DuckDB 文件，用于加速归档查询（尤其是跨能力/过滤查询）。
  * - 模型文件位于 `.cache/readmodel/`（可用 ACADEMIC_READ_MODEL_DIR 覆盖）；不会写入 `data/`。
- * - 版本化文件 `readmodel-<hash>.duckdb` + 指针 `current.json`（含 manifest 指纹 `mtimeNs:size:ino`）。
+ * - 版本化文件 `readmodel-<hash>-v3.duckdb` + 指针 `current.json`（含 manifest 指纹 `mtimeNs:size:ino`）。
  *   只有指纹与当前 manifest 一致时才走读模型；否则自动回退 JSONL 内存视图（查询语义永远正确）。
+ * - v3：类型化信封列（capability/cap_rank/ord/rec_key/src/authz/dstatus/archived_at_text/search_text/record_json）；
+ *   支持在已有 v3 模型上按追加文件增量刷新（不重新解析历史 JSONL），校验后原子切 current.json；
+ *   增量失败自动退回全量重建。旧版（v2）指针会被忽略并全量重建为 v3。
  * - 读取使用 `access_mode=READ_ONLY`，每个查询短连接；多 worker 各持只读实例。
  * - 语义与 `queryArchive` 对齐：过滤字段（capability/source/data_status/authorization/q）、
  *   latest 去重（同一 source+key 取 archived_at 最大、时间相同取全局顺序后者，即 cap_rank/ord 更大者）、
@@ -25,12 +28,14 @@ const { CAPABILITY_IDS } = require("./catalog");
 const { LocalArchive } = require("./archive");
 
 const ROOT = path.resolve(__dirname, "..");
-const MODEL_VERSION = 2;
+const MODEL_VERSION = 3;
 const FACET_KINDS = [
   ["sources", "source"],
   ["data_statuses", "data_status"],
   ["authorizations", "authorization"],
 ];
+const ROW_COLUMNS = "capability VARCHAR, cap_rank INTEGER, ord INTEGER, rec_key VARCHAR, src VARCHAR, authz VARCHAR, dstatus VARCHAR, archived_at_text VARCHAR, search_text VARCHAR, record_json VARCHAR";
+const MODEL_TABLES = ["records", "latest_cap", "latest_all", "cap_counts", "facets", "meta", "source_files"];
 
 let duckModule; // undefined = not loaded yet; null = unavailable
 function loadDuckDb() {
@@ -65,7 +70,7 @@ function manifestFingerprint(dataDir) {
   }
 }
 
-const metrics = { hits: 0, cache_hits: 0, misses: 0, stale: 0, errors: 0, last_error: null, last_query_ms: 0 };
+const metrics = { hits: 0, cache_hits: 0, misses: 0, stale: 0, errors: 0, last_error: null, last_query_ms: 0, builds: 0, incremental_builds: 0, full_builds: 0, last_build_ms: 0, last_write_mode: null };
 const resultCache = new Map(); // 进程内结果缓存（LRU ≤128 条；键含模型指纹/构建时间，模型更新后不会命中旧结果）
 function getReadModelMetrics() {
   return {
@@ -77,6 +82,7 @@ function getReadModelMetrics() {
 }
 function resetReadModelMetrics() {
   metrics.hits = 0; metrics.cache_hits = 0; metrics.misses = 0; metrics.stale = 0; metrics.errors = 0; metrics.last_error = null; metrics.last_query_ms = 0;
+  metrics.builds = 0; metrics.incremental_builds = 0; metrics.full_builds = 0; metrics.last_build_ms = 0; metrics.last_write_mode = null;
   resultCache.clear();
 }
 function recordReadModelError(err) {
@@ -108,12 +114,306 @@ function toStringValue(v) {
   return typeof v === "string" ? v : null;
 }
 
+function sqlPath(p) {
+  return `'${String(p).replace(/'/g, "''")}'`;
+}
+
+function nowIso(now) {
+  return now && now().toISOString ? now().toISOString() : new Date(now ? now() : Date.now()).toISOString();
+}
+
+function appendRow(appender, row) {
+  appender.appendVarchar(row.capability);
+  appender.appendInteger(row.cap_rank);
+  appender.appendInteger(row.ord);
+  for (const v of [row.rec_key, row.src, row.authz, row.dstatus]) {
+    if (v === null || v === undefined) appender.appendNull(); else appender.appendVarchar(v);
+  }
+  appender.appendVarchar(row.archived_at_text);
+  appender.appendVarchar(row.search_text);
+  appender.appendVarchar(row.record_json);
+  appender.endRow();
+}
+
+function makeRow(rec, cap, capRank, ord, globalSeq) {
+  const searchText = [
+    rec.capability, rec.key, rec.source, rec.batch_id,
+    rec.authorization, rec.data_status, JSON.stringify(rec.value || ""),
+  ].join(" ").toLowerCase();
+  const archivedText = String(rec.archived_at || "");
+  return {
+    capability: cap, cap_rank: capRank, ord, rec_key: toStringValue(rec.key), src: toStringValue(rec.source),
+    authz: toStringValue(rec.authorization), dstatus: toStringValue(rec.data_status),
+    archived_at_text: archivedText, search_text: searchText, record_json: JSON.stringify(rec),
+    archived: archivedText, seq: globalSeq,
+  };
+}
+
+function createSchemaSql() {
+  return [
+    `CREATE TABLE records (${ROW_COLUMNS})`,
+    `CREATE TABLE latest_cap (${ROW_COLUMNS})`,
+    `CREATE TABLE latest_all (${ROW_COLUMNS})`,
+    "CREATE TABLE cap_counts (capability VARCHAR, total BIGINT)",
+    "CREATE TABLE facets (cap_scope VARCHAR, kind VARCHAR, name VARCHAR, cnt INTEGER, seq INTEGER)",
+    "CREATE TABLE meta (k VARCHAR, v VARCHAR)",
+    "CREATE TABLE source_files (rel VARCHAR, records BIGINT)",
+  ];
+}
+
+const FACETS_RECOMPUTE_SQL = `
+DELETE FROM facets;
+INSERT INTO facets
+WITH raw AS (
+  SELECT capability, cap_rank, ord, src, dstatus, authz FROM records
+), scoped AS (
+  SELECT capability AS cap_scope, MIN(cap_rank) AS scope_rank, 'source' AS kind, 0 AS kind_order,
+         COALESCE(NULLIF(src, ''), 'unknown') AS name, COUNT(*) AS cnt,
+         MIN(CAST(cap_rank AS BIGINT) * 1000000 + ord) AS first_seq
+  FROM raw GROUP BY capability, COALESCE(NULLIF(src, ''), 'unknown')
+  UNION ALL
+  SELECT capability, MIN(cap_rank), 'data_status', 1, COALESCE(NULLIF(dstatus, ''), 'unknown'), COUNT(*),
+         MIN(CAST(cap_rank AS BIGINT) * 1000000 + ord)
+  FROM raw GROUP BY capability, COALESCE(NULLIF(dstatus, ''), 'unknown')
+  UNION ALL
+  SELECT capability, MIN(cap_rank), 'authorization', 2, COALESCE(NULLIF(authz, ''), 'unknown'), COUNT(*),
+         MIN(CAST(cap_rank AS BIGINT) * 1000000 + ord)
+  FROM raw GROUP BY capability, COALESCE(NULLIF(authz, ''), 'unknown')
+  UNION ALL
+  SELECT '__all__', 1000000, 'source', 0, COALESCE(NULLIF(src, ''), 'unknown'), COUNT(*),
+         MIN(CAST(cap_rank AS BIGINT) * 1000000 + ord) FROM raw GROUP BY COALESCE(NULLIF(src, ''), 'unknown')
+  UNION ALL
+  SELECT '__all__', 1000000, 'data_status', 1, COALESCE(NULLIF(dstatus, ''), 'unknown'), COUNT(*),
+         MIN(CAST(cap_rank AS BIGINT) * 1000000 + ord) FROM raw GROUP BY COALESCE(NULLIF(dstatus, ''), 'unknown')
+  UNION ALL
+  SELECT '__all__', 1000000, 'authorization', 2, COALESCE(NULLIF(authz, ''), 'unknown'), COUNT(*),
+         MIN(CAST(cap_rank AS BIGINT) * 1000000 + ord) FROM raw GROUP BY COALESCE(NULLIF(authz, ''), 'unknown')
+)
+SELECT cap_scope, kind, name, CAST(cnt AS INTEGER) AS cnt,
+       CAST(ROW_NUMBER() OVER (ORDER BY scope_rank, kind_order, first_seq) - 1 AS INTEGER) AS seq
+FROM scoped;
+`;
+
+const LATEST_ALL_RECOMPUTE_SQL = `
+CREATE OR REPLACE TABLE latest_all AS
+SELECT capability, cap_rank, ord, rec_key, src, authz, dstatus, archived_at_text, search_text, record_json
+FROM (
+  SELECT *, ROW_NUMBER() OVER (
+    PARTITION BY src, rec_key ORDER BY archived_at_text DESC, cap_rank DESC, ord DESC
+  ) AS rn FROM records
+) WHERE rn = 1;
+`;
+
+async function replaceMeta(conn, rows) {
+  await conn.run("DELETE FROM meta");
+  const appender = await conn.createAppender("meta");
+  for (const [k, v] of rows) {
+    appender.appendVarchar(String(k));
+    appender.appendVarchar(String(v));
+    appender.endRow();
+  }
+  appender.flushSync();
+  appender.closeSync();
+}
+
+async function verifyModelCounts(conn, expectedRows, expectedCaps) {
+  const r = await conn.runAndReadAll("SELECT COUNT(*) AS n FROM records");
+  const n = Number(r.getRowObjects()[0].n);
+  if (n !== expectedRows) return false;
+  if (expectedCaps) {
+    const capRes = await conn.runAndReadAll("SELECT capability, COUNT(*) AS n FROM records GROUP BY capability");
+    const actual = new Map(capRes.getRowObjects().map((row) => [String(row.capability), Number(row.n)]));
+    for (const [cap, count] of expectedCaps) {
+      if ((actual.get(cap) || 0) !== count) return false;
+    }
+    const countsRes = await conn.runAndReadAll("SELECT capability, total FROM cap_counts");
+    const counts = new Map(countsRes.getRowObjects().map((row) => [String(row.capability), Number(row.total)]));
+    for (const [cap, count] of actual) {
+      if ((counts.get(cap) || 0) !== count) return false;
+    }
+    for (const [cap, count] of counts) if (count > 0 && (actual.get(cap) || 0) !== count) return false;
+  }
+  const latestCap = await conn.runAndReadAll("SELECT COUNT(*) AS n FROM latest_cap");
+  if (Number(latestCap.getRowObjects()[0].n) < 0) return false;
+  return true;
+}
+
+function cleanupOldModels(modelDir, keepFile) {
+  try {
+    for (const name of fs.readdirSync(modelDir)) {
+      if (!/^readmodel-[0-9a-f]+.*\.duckdb$/.test(name) || name === keepFile) continue;
+      try { fs.unlinkSync(path.join(modelDir, name)); } catch (err) { /* in use by another reader on Windows */ }
+    }
+  } catch (err) { /* ignore */ }
+}
+
+async function publishModel(tmpPath, modelDir, fp, dataDir, infoBase) {
+  await fs.promises.mkdir(modelDir, { recursive: true });
+  const hash = crypto.createHash("sha256").update(`${fp.stamp}|${dataDir}`).digest("hex").slice(0, 16);
+  const fileName = `readmodel-${hash}-v${MODEL_VERSION}.duckdb`;
+  const finalPath = path.join(modelDir, fileName);
+  let outFileName = fileName;
+  let outPath = finalPath;
+  if (fs.existsSync(finalPath)) { try { fs.unlinkSync(finalPath); } catch (err) { /* old reader on Windows */ } }
+  try {
+    await fs.promises.rename(tmpPath, finalPath);
+  } catch (err) {
+    outFileName = `readmodel-${hash}-v${MODEL_VERSION}-${crypto.randomBytes(3).toString("hex")}.duckdb`;
+    outPath = path.join(modelDir, outFileName);
+    await fs.promises.rename(tmpPath, outPath);
+  }
+  const sizeBytes = (await fs.promises.stat(outPath)).size;
+  const info = { ...infoBase, version: MODEL_VERSION, file: outFileName, fingerprint: fp.stamp, data_dir: dataDir, size_bytes: sizeBytes, engine: "duckdb" };
+  const pointer = path.join(modelDir, "current.json");
+  const tmpPointer = `${pointer}.${process.pid}.${crypto.randomBytes(3).toString("hex")}.tmp`;
+  await fs.promises.writeFile(tmpPointer, JSON.stringify(info, null, 2), "utf8");
+  await fs.promises.rename(tmpPointer, pointer);
+  cleanupOldModels(modelDir, outFileName);
+  return { ...info, path: outPath };
+}
+
 /**
- * 从 data/ 构建（或复用）DuckDB 派生读模型。返回模型信息。
+ * 尝试从已有 v3 模型增量刷新：读取旧 DB 表结构数据到临时 DB，只解析发生追加的 JSONL 尾部，
+ * 追加 `records` 并重算受影响能力的派生表；行数/主键校验通过后才由 publishModel 原子切指针。
+ * 任何不满足增量前提/解析异常/旧模型不可读 → 返回 null，由调用方回退全量重建。
+ */
+async function tryIncrementalBuild({ dataDir, modelDir, fp, archive, capsToRead, prior, now, duck, startedAt }) {
+  fs.mkdirSync(modelDir, { recursive: true });
+  const tmpPath = path.join(modelDir, `.build-inc-${process.pid}-${crypto.randomBytes(4).toString("hex")}.duckdb`);
+  let instance = null;
+  let conn = null;
+  try {
+    instance = await duck.DuckDBInstance.create(tmpPath);
+    conn = await instance.connect();
+    await conn.run(`ATTACH ${sqlPath(prior.path)} AS prev (READ_ONLY)`);
+    let meta;
+    try {
+      const metaRes = await conn.runAndReadAll("SELECT k, v FROM prev.meta");
+      meta = Object.fromEntries(metaRes.getRowObjects().map((r) => [String(r.k), String(r.v)]));
+    } catch (err) {
+      await conn.run("DETACH prev");
+      return null;
+    }
+    if (meta.version !== String(MODEL_VERSION)) { await conn.run("DETACH prev"); return null; }
+    let priorCapOrder;
+    try { priorCapOrder = JSON.parse(meta.cap_order || "[]"); } catch (err) { await conn.run("DETACH prev"); return null; }
+    if (JSON.stringify(priorCapOrder) !== JSON.stringify(capsToRead)) { await conn.run("DETACH prev"); return null; }
+    for (const table of MODEL_TABLES) await conn.run(`CREATE TABLE ${table} AS SELECT * FROM prev.${table}`);
+    await conn.run("DETACH prev");
+
+    const priorFileRows = (await conn.runAndReadAll("SELECT rel, records FROM source_files")).getRowObjects();
+    const priorFiles = new Map(priorFileRows.map((r) => [String(r.rel), Number(r.records)]));
+    const priorCountRows = (await conn.runAndReadAll("SELECT capability, total FROM cap_counts")).getRowObjects();
+    const capOrdCounts = new Map(priorCountRows.map((r) => [String(r.capability), Number(r.total)]));
+    const priorRows = Number((await conn.runAndReadAll("SELECT COUNT(*) AS n FROM records")).getRowObjects()[0].n);
+
+    const newRows = [];
+    const fileUpdates = [];
+    const affectedCaps = new Set();
+    const ordByCap = new Map();
+    let globalSeq = priorRows;
+    for (let rank = 0; rank < capsToRead.length; rank++) {
+      const cap = capsToRead[rank];
+      const capInfo = archive.manifest.capabilities && archive.manifest.capabilities[cap];
+      if (!capInfo || !capInfo.files) continue;
+      const partKeys = Object.keys(capInfo.files).sort();
+      const entries = [];
+      for (const part of partKeys) {
+        const fi = capInfo.files[part];
+        if (!fi || typeof fi.file !== "string") continue;
+        entries.push({ rel: fi.file, records: Number(fi.records) || 0 });
+      }
+      let lastPriorIndex = -1;
+      entries.forEach((e, i) => { if (priorFiles.has(e.rel)) lastPriorIndex = i; });
+      for (let i = 0; i < entries.length; i++) {
+        const e = entries[i];
+        const priorCount = priorFiles.has(e.rel) ? priorFiles.get(e.rel) : 0;
+        if (e.records < priorCount) return null;
+        if (priorCount === 0 && i < lastPriorIndex) return null; // 新分区排在旧分区之前，追加顺序会与全量构建不同
+        if (e.records === priorCount) continue;
+        const fileAbs = path.resolve(dataDir, e.rel);
+        const relBack = path.relative(dataDir, fileAbs);
+        if (!relBack || relBack === ".." || relBack.startsWith(".." + path.sep) || path.isAbsolute(relBack)) return null;
+        if (!fs.existsSync(fileAbs)) return null;
+        const lines = fs.readFileSync(fileAbs, "utf8").split("\n").filter((line) => line.trim().length > 0);
+        if (lines.length !== e.records) return null;
+        if (!ordByCap.has(cap)) ordByCap.set(cap, capOrdCounts.get(cap) || 0);
+        for (const line of lines.slice(priorCount)) {
+          let rec;
+          try { rec = JSON.parse(line); } catch (err) { return null; }
+          if (!rec || typeof rec !== "object") return null;
+          const ord = ordByCap.get(cap);
+          newRows.push(makeRow(rec, cap, rank, ord, globalSeq));
+          ordByCap.set(cap, ord + 1);
+          globalSeq += 1;
+        }
+        fileUpdates.push([e.rel, e.records]);
+        affectedCaps.add(cap);
+      }
+    }
+    if (newRows.length === 0) return null;
+
+    const recAppender = await conn.createAppender("records");
+    for (const row of newRows) appendRow(recAppender, row);
+    recAppender.flushSync();
+    recAppender.closeSync();
+
+    for (const [rel, records] of fileUpdates) {
+      await conn.run("DELETE FROM source_files WHERE rel = ?", [rel]);
+      await conn.run("INSERT INTO source_files VALUES (?, ?)", [rel, records]);
+    }
+    for (const cap of affectedCaps) {
+      await conn.run("DELETE FROM cap_counts WHERE capability = ?", [cap]);
+      await conn.run("INSERT INTO cap_counts SELECT capability, COUNT(*) FROM records WHERE capability = ? GROUP BY capability", [cap]);
+    }
+    for (const cap of affectedCaps) {
+      await conn.run("DELETE FROM latest_cap WHERE capability = ?", [cap]);
+      await conn.run(`INSERT INTO latest_cap SELECT capability, cap_rank, ord, rec_key, src, authz, dstatus, archived_at_text, search_text, record_json
+        FROM (
+          SELECT *, ROW_NUMBER() OVER (PARTITION BY src, rec_key ORDER BY archived_at_text DESC, cap_rank DESC, ord DESC) AS rn
+          FROM records WHERE capability = ?
+        ) WHERE rn = 1`, [cap]);
+    }
+    await conn.run(LATEST_ALL_RECOMPUTE_SQL);
+    await conn.run(FACETS_RECOMPUTE_SQL);
+
+    const totalRows = priorRows + newRows.length;
+    const capWithRows = Number((await conn.runAndReadAll("SELECT COUNT(DISTINCT capability) AS n FROM records")).getRowObjects()[0].n);
+    const expectedCaps = new Map();
+    for (const [cap, total] of capOrdCounts) expectedCaps.set(cap, total);
+    for (const [cap, count] of ordByCap) expectedCaps.set(cap, count);
+    const builtAt = nowIso(now);
+    await replaceMeta(conn, [
+      ["version", String(MODEL_VERSION)], ["fingerprint", fp.stamp], ["data_dir", dataDir],
+      ["updated_at", archive.manifest.updated_at || ""], ["built_at", builtAt],
+      ["rows", String(totalRows)], ["capabilities", String(capsToRead.length)],
+      ["capabilities_with_records", String(capWithRows)], ["cap_order", JSON.stringify(capsToRead)], ["write_mode", "incremental"],
+    ]);
+    if (!(await verifyModelCounts(conn, totalRows, expectedCaps))) return null;
+    conn.closeSync(); conn = null;
+    instance.closeSync(); instance = null;
+    const published = await publishModel(tmpPath, modelDir, fp, dataDir, {
+      built_at: builtAt, rows: totalRows, capabilities: capsToRead.length,
+      capabilities_with_records: capWithRows, write_mode: "incremental", build_ms: Date.now() - startedAt,
+    });
+    metrics.builds += 1; metrics.incremental_builds += 1; metrics.last_write_mode = "incremental";
+    metrics.last_build_ms = Date.now() - startedAt;
+    return { ...published, reused: false };
+  } catch (err) {
+    try { if (conn) conn.closeSync(); } catch (e) { /* ignore */ }
+    try { if (instance) instance.closeSync(); } catch (e) { /* ignore */ }
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (e) { /* ignore */ }
+    return null;
+  }
+}
+
+/**
+ * 从 data/ 构建（或复用/增量刷新）DuckDB 派生读模型。返回模型信息。
  * @param {{dataDir?: string, modelDir?: string, force?: boolean, now?: () => number}} [options]
  */
 async function buildReadModel(options) {
   const o = options || {};
+  const startedAt = Date.now();
   const dataDir = path.resolve(o.dataDir || path.join(ROOT, "data"));
   const modelDir = path.resolve(o.modelDir || defaultModelDir());
   const now = o.now || (() => new Date());
@@ -128,50 +428,29 @@ async function buildReadModel(options) {
   if (!o.force && prior && prior.fingerprint === fp.stamp && prior.data_dir === dataDir) {
     return { ...currentModelInfo(modelDir), reused: true };
   }
+  if (!o.force && prior && prior.data_dir === dataDir) {
+    const inc = await tryIncrementalBuild({ dataDir, modelDir, fp, archive, capsToRead, prior, now, duck, startedAt });
+    if (inc) return inc;
+  }
 
   fs.mkdirSync(modelDir, { recursive: true });
-  const hash = crypto.createHash("sha256").update(`${fp.stamp}|${dataDir}`).digest("hex").slice(0, 16);
-  const fileName = `readmodel-${hash}-v${MODEL_VERSION}.duckdb`;
-  const finalPath = path.join(modelDir, fileName);
   const tmpPath = path.join(modelDir, `.build-${process.pid}-${crypto.randomBytes(4).toString("hex")}.duckdb`);
   let instance = null;
   let conn = null;
   let recAppender = null;
-  let droppedTemp = false;
   try {
     instance = await duck.DuckDBInstance.create(tmpPath);
     conn = await instance.connect();
-    const ROW_COLUMNS = "capability VARCHAR, cap_rank INTEGER, ord INTEGER, rec_key VARCHAR, src VARCHAR, authz VARCHAR, dstatus VARCHAR, archived_at_text VARCHAR, search_text VARCHAR, record_json VARCHAR";
-    await conn.run(`CREATE TABLE records (${ROW_COLUMNS})`);
-    // latest_cap: 每个能力内按 source+key 取最新（archived_at 最大，其次全局顺序后者）；
-    // latest_all: 跨全部能力按 source+key 取最新（与无 capability 过滤时 queryArchive 的 dedupeLatest 完全一致）。
-    await conn.run(`CREATE TABLE latest_cap (${ROW_COLUMNS})`);
-    await conn.run(`CREATE TABLE latest_all (${ROW_COLUMNS})`);
-    await conn.run("CREATE TABLE cap_counts (capability VARCHAR, total BIGINT)");
-    await conn.run("CREATE TABLE facets (cap_scope VARCHAR, kind VARCHAR, name VARCHAR, cnt INTEGER, seq INTEGER)");
-    await conn.run("CREATE TABLE meta (k VARCHAR, v VARCHAR)");
+    for (const sql of createSchemaSql()) await conn.run(sql);
 
     const winnerOrder = (a, b) => {
       if (a.archived !== b.archived) return a.archived > b.archived ? 1 : -1;
       return a.seq > b.seq ? 1 : (a.seq < b.seq ? -1 : 0);
     };
-    const latestAll = new Map(); // `${src}|${key}` -> row
+    const latestAll = new Map();
     const latestCapRows = [];
     const capCounts = [];
     let globalSeq = 0;
-    const appendRow = (appender, row) => {
-      appender.appendVarchar(row.capability);
-      appender.appendInteger(row.cap_rank);
-      appender.appendInteger(row.ord);
-      for (const v of [row.rec_key, row.src, row.authz, row.dstatus]) {
-        if (v === null || v === undefined) appender.appendNull(); else appender.appendVarchar(v);
-      }
-      appender.appendVarchar(row.archived_at_text);
-      appender.appendVarchar(row.search_text);
-      appender.appendVarchar(row.record_json);
-      appender.endRow();
-    };
-
     recAppender = await conn.createAppender("records");
     const facetRows = [];
     const allFacets = { sources: new Map(), data_statuses: new Map(), authorizations: new Map() };
@@ -196,22 +475,11 @@ async function buildReadModel(options) {
         bump("sources", rec.source);
         bump("data_statuses", rec.data_status);
         bump("authorizations", rec.authorization);
-        const searchText = [
-          rec.capability, rec.key, rec.source, rec.batch_id,
-          rec.authorization, rec.data_status, JSON.stringify(rec.value || ""),
-        ].join(" ").toLowerCase();
-        const archivedText = String(rec.archived_at || "");
-        const row = {
-          capability: cap, cap_rank: rank, ord, rec_key: toStringValue(rec.key), src: toStringValue(rec.source),
-          authz: toStringValue(rec.authorization), dstatus: toStringValue(rec.data_status),
-          archived_at_text: archivedText, search_text: searchText, record_json: JSON.stringify(rec),
-          archived: archivedText, seq: globalSeq,
-        };
+        const row = makeRow(rec, cap, rank, ord, globalSeq);
         appendRow(recAppender, row);
         globalSeq += 1;
         rowsTotal += 1;
         capRows += 1;
-        // 同一 source+key 的 latest 胜者：archived_at 更大，或相同 archived_at 时 seq（全局顺序）更大。
         const dedupe = `${rec.source}|${rec.key}`;
         const prevCap = capLatest.get(dedupe);
         if (!prevCap || winnerOrder(row, prevCap) > 0) capLatest.set(dedupe, row);
@@ -257,63 +525,42 @@ async function buildReadModel(options) {
     facetAppender.flushSync();
     facetAppender.closeSync();
 
-    const builtAt = now().toISOString ? now().toISOString() : new Date(now()).toISOString();
-    const metaRows = [
+    const sourceFilePairs = [];
+    for (const capName of Object.keys(archive.manifest.capabilities || {})) {
+      const capInfo = archive.manifest.capabilities[capName];
+      for (const fi of Object.values((capInfo && capInfo.files) || {})) {
+        if (fi && typeof fi.file === "string") sourceFilePairs.push([fi.file, Number(fi.records) || 0]);
+      }
+    }
+    const sourceFileAppender = await conn.createAppender("source_files");
+    for (const [rel, records] of sourceFilePairs) { sourceFileAppender.appendVarchar(rel); sourceFileAppender.appendBigInt(BigInt(records)); sourceFileAppender.endRow(); }
+    sourceFileAppender.flushSync();
+    sourceFileAppender.closeSync();
+
+    const builtAt = nowIso(now);
+    await replaceMeta(conn, [
       ["version", String(MODEL_VERSION)], ["fingerprint", fp.stamp], ["data_dir", dataDir],
       ["updated_at", archive.manifest.updated_at || ""], ["built_at", builtAt],
       ["rows", String(rowsTotal)], ["capabilities", String(capsToRead.length)],
-      ["capabilities_with_records", String(capsWithRecords)],
-    ];
-    const metaAppender = await conn.createAppender("meta");
-    for (const [k, v] of metaRows) { metaAppender.appendVarchar(k); metaAppender.appendVarchar(v); metaAppender.endRow(); }
-    metaAppender.flushSync();
-    metaAppender.closeSync();
-
+      ["capabilities_with_records", String(capsWithRecords)], ["cap_order", JSON.stringify(capsToRead)], ["write_mode", "full"],
+    ]);
     conn.closeSync(); conn = null;
     instance.closeSync(); instance = null;
 
-    // 发布新版本：同指纹的旧模型可能是旧 schema（或同名文件被其它读者占用），先尝试替换；失败则用带随机后缀的新文件名。
-    let outFileName = fileName;
-    let outPath = finalPath;
-    if (fs.existsSync(finalPath)) { try { fs.unlinkSync(finalPath); } catch (err) { /* 旧读者占用时忽略，走回退文件名 */ } }
-    try {
-      fs.renameSync(tmpPath, finalPath);
-    } catch (err) {
-      outFileName = `readmodel-${hash}-v${MODEL_VERSION}-${crypto.randomBytes(3).toString("hex")}.duckdb`;
-      outPath = path.join(modelDir, outFileName);
-      fs.renameSync(tmpPath, outPath);
-    }
-    droppedTemp = true; // tmpPath 已移动或不存在，错误处理不再尝试删除原路径
-    const sizeBytes = fs.statSync(outPath).size;
-
-    const info = {
-      version: MODEL_VERSION, file: outFileName, fingerprint: fp.stamp, data_dir: dataDir,
+    const published = await publishModel(tmpPath, modelDir, fp, dataDir, {
       built_at: builtAt, rows: rowsTotal, capabilities: capsToRead.length,
-      capabilities_with_records: capsWithRecords, size_bytes: sizeBytes, engine: "duckdb",
-    };
-    const pointer = path.join(modelDir, "current.json");
-    const tmpPointer = `${pointer}.${process.pid}.${crypto.randomBytes(3).toString("hex")}.tmp`;
-    fs.writeFileSync(tmpPointer, JSON.stringify(info, null, 2), "utf8");
-    fs.renameSync(tmpPointer, pointer);
-    // 清理未被引用的旧版本（Windows 上仍被读者打开的文件删除会失败，留待下次构建重试）。
-    cleanupOldModels(modelDir, outFileName);
-    return { ...info, path: outPath, reused: false };
+      capabilities_with_records: capsWithRecords, write_mode: "full", build_ms: Date.now() - startedAt,
+    });
+    metrics.builds += 1; metrics.full_builds += 1; metrics.last_write_mode = "full";
+    metrics.last_build_ms = Date.now() - startedAt;
+    return { ...published, reused: false };
   } catch (err) {
     if (recAppender) { try { recAppender.clear(); recAppender.closeSync(); } catch (e) { /* ignore */ } }
     if (conn) { try { conn.closeSync(); } catch (e) { /* ignore */ } }
     if (instance) { try { instance.closeSync(); } catch (e) { /* ignore */ } }
-    if (!droppedTemp) { try { fs.unlinkSync(tmpPath); } catch (e) { /* ignore */ } }
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (e) { /* ignore */ }
     throw err;
   }
-}
-
-function cleanupOldModels(modelDir, keepFile) {
-  try {
-    for (const name of fs.readdirSync(modelDir)) {
-      if (!/^readmodel-[0-9a-f]+.*\.duckdb$/.test(name) || name === keepFile) continue;
-      try { fs.unlinkSync(path.join(modelDir, name)); } catch (err) { /* in use by another reader on Windows */ }
-    }
-  } catch (err) { /* ignore */ }
 }
 
 /**
@@ -347,7 +594,6 @@ async function getReadInstance(filePath) {
   let instance = instanceCache.get(filePath);
   if (!instance) {
     instance = await duck.DuckDBInstance.create(filePath, { access_mode: "READ_ONLY" });
-    // 只保留最近 4 个模型版本实例，避免多次重建累积文件句柄（被淘汰实例若仍在查询中，close 失败则忽略）。
     while (instanceCache.size >= 4) {
       const oldest = instanceCache.keys().next().value;
       const oldInstance = instanceCache.get(oldest);
@@ -358,8 +604,6 @@ async function getReadInstance(filePath) {
   }
   return instance;
 }
-
-function quoteIdentifierSafe(name) { return String(name).replace(/[^A-Za-z0-9_]/g, "_"); }
 
 /**
  * 用 DuckDB 读模型执行与 queryArchive 等价的查询；读模型缺失/过期/出错时返回 null，由调用方回退 JSONL。
@@ -393,7 +637,6 @@ async function queryReadModel(dataDir, parsed, context) {
   try {
     const instance = await getReadInstance(info.path);
     conn = await instance.connect();
-    // latest=true 直接查询构建期预去重的表（latest_cap 按能力内去重；latest_all 跨能力去重），避免每次查询做窗口排序。
     const baseTable = parsed.latest ? (parsed.capability ? "latest_cap" : "latest_all") : "records";
     const filterSql = [];
     const filterParams = [];
@@ -405,7 +648,6 @@ async function queryReadModel(dataDir, parsed, context) {
     const whereSql = filterSql.length ? `WHERE ${filterSql.join(" AND ")}` : "";
     const dir = parsed.order === "asc" ? "ASC" : "DESC";
 
-    // 一次小查询同时得到 total 与 data_status 推导所需信息（none / 单值 / mixed）。
     const statsSql = `SELECT COUNT(*) AS n, COUNT(DISTINCT CASE WHEN dstatus IS NOT NULL AND dstatus <> '' THEN dstatus END) AS nd, MIN(CASE WHEN dstatus IS NOT NULL AND dstatus <> '' THEN dstatus END) AS mn FROM ${baseTable} ${whereSql}`;
     const statsRes = await conn.runAndReadAll(statsSql, filterParams);
     const srow = statsRes.getRowObjects()[0];
@@ -413,7 +655,6 @@ async function queryReadModel(dataDir, parsed, context) {
     const nd = Number(srow.nd);
     const responseStatus = total === 0 || nd === 0 ? "none" : (nd === 1 ? String(srow.mn) : "mixed");
 
-    // total_all: 能力范围内过滤前全部快照数（cap_counts 预计算；无能力范围时等于模型总行数）。
     let totalAll;
     if (parsed.capability) {
       const r = await conn.runAndReadAll("SELECT COALESCE(SUM(total),0) AS n FROM cap_counts WHERE capability = ?", [parsed.capability]);
@@ -422,7 +663,6 @@ async function queryReadModel(dataDir, parsed, context) {
       totalAll = Number(info.rows);
     }
 
-    // 分页查询（limit/offset 已经过整数校验，直接内联避免绑定差异）
     let items = [];
     if (total > 0 && parsed.offset < total) {
       const pageSql = `SELECT record_json FROM ${baseTable} ${whereSql} ORDER BY archived_at_text ${dir}, cap_rank ${dir}, ord ${dir} LIMIT ${Number(parsed.limit)} OFFSET ${Number(parsed.offset)}`;
@@ -430,7 +670,6 @@ async function queryReadModel(dataDir, parsed, context) {
       items = pageRes.getRowObjects().map((r) => JSON.parse(r.record_json));
     }
 
-    // facets：按能力范围预计算（与 queryArchive 一致：facets 只随 capability 范围变化，不随其它过滤变化）
     const scopeKey = parsed.capability || "__all__";
     const facetRes = await conn.runAndReadAll("SELECT kind, name, cnt FROM facets WHERE cap_scope = ? ORDER BY seq", [scopeKey]);
     const facets = { sources: {}, data_statuses: {}, authorizations: {} };
@@ -442,7 +681,7 @@ async function queryReadModel(dataDir, parsed, context) {
     }
 
     metrics.hits += 1;
-    metrics.last_query_ms = Math.round(Number(process.hrtime.bigint() - started) / 1e4) / 100; // 0.01 ms precision
+    metrics.last_query_ms = Math.round(Number(process.hrtime.bigint() - started) / 1e4) / 100;
     const result = {
       ok: true,
       api_version: ctx.apiVersion || "v1",
@@ -469,17 +708,87 @@ async function queryReadModel(dataDir, parsed, context) {
         generated_at: new Date().toISOString(),
         disclaimer: ctx.disclaimer || "",
         read_model: {
-          engine: "duckdb", model: info.file, fingerprint: info.fingerprint,
-          built_at: info.built_at, rows: info.rows,
+          engine: "duckdb", version: MODEL_VERSION, model: info.file, fingerprint: info.fingerprint,
+          built_at: info.built_at, rows: info.rows, write_mode: info.write_mode || null,
         },
       },
     };
-    // 进程内结果缓存（按指纹+查询参数；指纹/构建变化自动换键），热查询与 JSONL 视图一样是内存命中。
     resultCache.set(cacheKey, result);
     while (resultCache.size > 128) resultCache.delete(resultCache.keys().next().value);
     return result;
   } finally {
     if (conn) { try { conn.closeSync(); } catch (err) { /* ignore */ } }
+  }
+}
+
+/**
+ * 为导出提供 DuckDB 流式结果集：读取查询计划后逐批调用 fetchChunk，避免按 500 行反复发起 SQL。
+ * 返回 { total, rows: async iterator<record>, close() } 或 null（模型缺失/过期/出错 → 调用方回退 JSONL）。
+ * 注意：该流会占用一个连接直到读完或 close；调用方必须在 finally 中 close()。
+ */
+async function openReadModelStream(dataDir, parsed, context) {
+  const ctx = context || {};
+  const duck = loadDuckDb();
+  if (!duck) return null;
+  const modelDir = ctx.modelDir ? path.resolve(ctx.modelDir) : defaultModelDir();
+  const info = readCurrentInfo(modelDir);
+  const fp = manifestFingerprint(dataDir);
+  if (!info || !fp.exists || info.fingerprint !== fp.stamp || info.data_dir !== path.resolve(dataDir)) return null;
+  let conn = null;
+  let streamResult = null;
+  try {
+    const instance = await getReadInstance(info.path);
+    conn = await instance.connect();
+    const baseTable = parsed.latest ? (parsed.capability ? "latest_cap" : "latest_all") : "records";
+    const filterSql = [];
+    const filterParams = [];
+    if (parsed.capability) { filterSql.push("capability = ?"); filterParams.push(parsed.capability); }
+    if (parsed.source) { filterSql.push("src = ?"); filterParams.push(parsed.source); }
+    if (parsed.dataStatus) { filterSql.push("dstatus = ?"); filterParams.push(parsed.dataStatus); }
+    if (parsed.authorization) { filterSql.push("authz = ?"); filterParams.push(parsed.authorization); }
+    if (parsed.keyword) { filterSql.push("strpos(search_text, ?) > 0"); filterParams.push(parsed.keyword); }
+    const whereSql = filterSql.length ? `WHERE ${filterSql.join(" AND ")}` : "";
+    const countRes = await conn.runAndReadAll(`SELECT COUNT(*) AS n FROM ${baseTable} ${whereSql}`, filterParams);
+    const total = Number(countRes.getRowObjects()[0].n);
+    const maxRows = Number.isInteger(ctx.maxRows) && ctx.maxRows > 0 ? ctx.maxRows : 200000;
+    const dir = parsed.order === "asc" ? "ASC" : "DESC";
+    const sql = `SELECT record_json FROM ${baseTable} ${whereSql} ORDER BY archived_at_text ${dir}, cap_rank ${dir}, ord ${dir} LIMIT ${Math.min(total, maxRows)}`;
+    streamResult = await conn.stream(sql, filterParams);
+    const chunkRows = [];
+    let done = false;
+    const rows = (async function* gen() {
+      try {
+        while (!done) {
+          const chunk = await streamResult.fetchChunk();
+          if (!chunk) break;
+          const data = chunk.getRows();
+          if (!data || data.length === 0) break;
+          for (const r of data) yield JSON.parse(r[0]);
+        }
+      } finally {
+        done = true;
+        try { if (streamResult) streamResult.closeSync(); } catch (e) { /* ignore */ }
+        streamResult = null;
+        try { if (conn) conn.closeSync(); } catch (e) { /* ignore */ }
+        conn = null;
+      }
+    })();
+    return {
+      total,
+      model: { engine: "duckdb", version: MODEL_VERSION, model: info.file, fingerprint: info.fingerprint, built_at: info.built_at, rows: info.rows },
+      rows,
+      async close() {
+        // 若尚未消费完，关闭流与连接以释放 DuckDB 锁（gen 的 finally 也会执行）
+        try { if (streamResult) streamResult.closeSync(); } catch (e) { /* ignore */ }
+        streamResult = null;
+        try { if (conn) conn.closeSync(); } catch (e) { /* ignore */ }
+        conn = null;
+      },
+    };
+  } catch (err) {
+    try { if (streamResult) streamResult.closeSync(); } catch (e) { /* ignore */ }
+    try { if (conn) conn.closeSync(); } catch (e) { /* ignore */ }
+    return null;
   }
 }
 
@@ -497,6 +806,6 @@ function modelStatus(dataDir, options) {
 
 module.exports = {
   MODEL_VERSION, loadDuckDb, readModelEnabled, defaultModelDir, manifestFingerprint,
-  buildReadModel, autoRebuildReadModel, queryReadModel, currentModelInfo, modelStatus, cleanupOldModels,
+  buildReadModel, autoRebuildReadModel, queryReadModel, openReadModelStream, currentModelInfo, modelStatus, cleanupOldModels,
   getReadModelMetrics, resetReadModelMetrics, recordReadModelError,
 };

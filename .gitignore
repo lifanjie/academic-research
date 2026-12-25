@@ -10,6 +10,7 @@
 logs/
 node_modules/
 .cache/
+data-lake/
 *.log
 releases/
 vendor/a-stock-data/.venv/

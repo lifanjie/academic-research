@@ -27,9 +27,10 @@ description: 在数据聚焦项目（D:\academic-research，学术研究数据�
    npm test
    npm run api:docs:check
    npm run data:docs:check
+   npm run docs:coverage:check
    node tools/academic_data_ops.js check --json
    ```
-   改 `src/catalog.js` / `config` 后先 `npm run api:docs` 与 `npm run data:docs` 重新生成；改 `admin/` 服务端后重启对应后台进程（不打印/落盘密码）。不得删断言、跳测试或放宽校验换绿灯。
+   改 `src/catalog.js` / `config` 后先 `npm run api:docs` 与 `npm run data:docs` 重新生成；改 `config/ashareapi-coverage.json` 或来源/策略配置后运行 `npm run docs:coverage`；改 `admin/` 服务端后重启对应后台进程（不打印/落盘密码）。不得删断言、跳测试或放宽校验换绿灯。
 7. 产出可核验证据并按本文件 §6 汇报。
 
 ## 1. 当前事实与基线（2026-12-25 实测）
@@ -39,8 +40,8 @@ description: 在数据聚焦项目（D:\academic-research，学术研究数据�
 | 能力契约 | `catalog --json` / `src/catalog.js` | 127 个能力；记录结构 v2 |
 | 归档 | `check --json` | 100 个能力有记录 / 127 文件 / 9,907 条；v2 9,854、legacy 53；`errors=0`；重复快照告警 2,722（非错误）；synthetic 契约 127/127 |
 | 数据源 | `sources --json` | 登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（外部源 43） |
-| 测试 | `npm test` | 525 通过 / 0 失败 / 0 跳过（约 4.2 s） |
-| 文档门禁 | `npm run api:docs:check`、`npm run data:docs:check` | exit 0，生成文档与代码一致 |
+| 测试 | `npm test` | 537 通过 / 0 失败 / 0 跳过（约 5.6 s） |
+| 文档门禁 | `npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check` | exit 0，生成文档/覆盖台账与代码一致 |
 | 体检文本 | `status` / `check` | 约 16.2 KB；约 0.7 KB（`--all-warnings` 仍可展开全部 2,722 条 WARN） |
 | 运行手册 | `AGENTS.md` | ≤ 65,536 B（preset `agent-instructions.maxBytes`）；旧版原件在 `docs/history/AGENTS-20261224-full.md` |
 | 生产 | `docs/aliyun-production-release.md` | API `127.0.0.1:8787`（4 worker、`--require-key`）；后台 `127.0.0.1:8766`（`--cookie-secure`）；nginx `/academic-api/` 与 `/academic-admin/`；DuckDB 读模型需生产机 build+verify |
@@ -105,6 +106,12 @@ node tools/release.js sync-data
 node tools/download_full_history.js --out .cache/history-full --latest false --json
 node tools/verify_history_mirror.js --mirror .cache/history-full --data-dir data --json
 node tools/read_model.js verify
+
+# 个人量化本地湖（data-lake/；详见 docs/quant-lake.md）
+node tools/quant_sync.js plan --datasets trade_calendar,instruments --from archive --json
+node tools/quant_verify.js --lake-dir data-lake --json
+node tools/quant_build.js --lake-dir data-lake --json
+node tools/quant_query.js --lake-dir data-lake --sql "SELECT COUNT(*) AS n FROM trade_calendar" --json
 ```
 
 - `aggregate` 不传 `--source` 会用该能力全部已启用 provider（含 synthetic）并追加；`--source` 限定单源；`--failover` 按 `config/source_policy.json` 的 `order` 自动切换并记录 `attempts/fallback_used`；`aggregate all --params` 或 `--failover --params` 返回 `INVALID_PARAM`。
@@ -124,7 +131,8 @@ node tools/read_model.js verify
 
 - 覆盖缺口、实时上游未决项与 DSH 本地接入现状以最新专题文档/报告与命令为准：`docs/institution-capability-gaps-20261224.md`、`docs/dsh-local-deployment.md`、`docs/query-efficiency-cache-strategy.md`、`docs/source-coverage.md`、`reports/`。不要把旧轮次的覆盖数字当现状。
 - 来源与授权：`config/data_sources.json`、`licenses/<id>/`、`docs/data-sources-*.md`、`docs/source-resilience.md`、`docs/source-coverage.md`。
-- 数据与接口契约：`src/catalog.js`、`src/integrity.js`、`docs/data-dictionary.*`（自动生成）、`docs/api/*`（`openapi.json`/`capabilities.md` 自动生成并 `api:docs:check`）。
+- 数据与接口契约：`src/catalog.js`、`src/integrity.js`、`docs/data-dictionary.*`（自动生成）、`docs/api/*`（`openapi.json`/`capabilities.md` 自动生成并 `api:docs:check`）；ashareapi 覆盖：`config/ashareapi-coverage.json`（受控台账）+ `docs/ashareapi-pro-field-coverage.md`、`docs/coverage-gaps.md`、`docs/source-coverage.md`（`npm run docs:coverage` 自动生成并 `docs:coverage:check`）。
+- 个人量化本地湖：`docs/quant-lake.md`、`src/quant_lake.js`、`tools/quant_sync.js` / `quant_verify.js` / `quant_build.js` / `quant_query.js`；`data-lake/` 为 gitignored 本地不可变 Parquet + manifest + 物化 `quant.duckdb`，不写 `data/`，读取路径不访问上游。
 - 后台/架构：`docs/information-architecture.md`、`docs/data-architecture.md`、`docs/api/admin-access-keys.md`、`docs/api/concurrency-strategy.md`。
 - agent 自身：`AGENTS.md`（运行时核心手册，≤65,536 B）、`agents/data-focus/cordis.patch.yml`、`agents/data-focus/README.md`、`docs/history/AGENTS-20261224-full.md`（旧版原件）；改 persona 后已有会话不热更，需新会话验证。
 - 本机证据目录 `reports/` 已被 gitignore；重要结论可另写 `docs/` 计划/报告并引用 `reports/` 路径。
