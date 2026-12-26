@@ -9,6 +9,11 @@ const fs = require("fs");
 const path = require("path");
 const { spawn } = require("child_process");
 const { ProviderError } = require("./provider");
+const {
+  resolveEgressConfig,
+  isEgressAction,
+  buildEgressChildEnv,
+} = require("./akshare_egress");
 
 const DEFAULT_SCRIPT = path.join(__dirname, "..", "scripts", "akshare_bridge.py");
 const MAX_OUTPUT_BYTES = 20 * 1024 * 1024;
@@ -143,10 +148,13 @@ function enterCooldown(scope, cooldownMs, reason, stateFile) {
   return next.until;
 }
 
-function blockedByCooldown(action) {
+function blockedByCooldown(action, options) {
   const scope = actionScope(action);
   const checks = ["global"];
-  if (scope !== "global") checks.push(scope);
+  // Egress Pool 的节点各自有冷却；开启 Egress 后，历史遗留的
+  // eastmoney 整体冷却不再阻断代理尝试（global 仍阻断）。
+  const ignoreEastmoney = options && options.ignoreEastmoney;
+  if (scope !== "global" && !(ignoreEastmoney && scope === "eastmoney")) checks.push(scope);
   let blocked = null;
   const now = Date.now();
   for (const key of checks) {
@@ -158,16 +166,35 @@ function blockedByCooldown(action) {
   return blocked;
 }
 
-function rateLimitError(originalCode, originalMessage, cooldownMs, scope) {
+function rateLimitError(originalCode, originalMessage, cooldownMs, scope, egressManaged) {
   const prefix = originalCode ? `[${originalCode}] ` : "";
   const scopeLabel = scope === "eastmoney" ? "eastmoney（东方财富）" : "global（全局）";
-  const suffix = cooldownMs > 0
-    ? `；已进入 ${scopeLabel} 限流冷却约 ${Math.ceil(cooldownMs / 1000)} 秒，期间不请求该范围（不做自动重试，避免加剧限流）`
-    : "";
+  const suffix = egressManaged
+    ? "；本次由 Egress Pool 逐请求轮换节点，不写入东财全局限流冷却"
+    : (cooldownMs > 0
+      ? `；已进入 ${scopeLabel} 限流冷却约 ${Math.ceil(cooldownMs / 1000)} 秒，期间不请求该范围（不做自动重试，避免加剧限流）`
+      : "");
   return new ProviderError(
     "AKSHARE_RATE_LIMITED",
     `AKShare 来源限流：${prefix}${originalMessage || "来源返回限流信号"}${suffix}`
   );
+}
+
+function isRetryableEgressError(err) {
+  if (!err) return false;
+  if ([
+    "AKSHARE_EGRESS_UNAVAILABLE",
+    "AKSHARE_EGRESS_CONFIG",
+    "AKSHARE_EGRESS_INIT_FAILED",
+    "AKSHARE_PYTHON_ERROR",
+    "AKSHARE_OUTPUT_TOO_LARGE",
+  ].includes(err.code)) return false;
+  if (err.code === "AKSHARE_RATE_LIMITED" || err.code === "AKSHARE_TIMEOUT") return true;
+  if (err.code === "AKSHARE_BRIDGE_INVALID_JSON") {
+    return detectRateLimitSignal({ message: err.message });
+  }
+  return /Timeout|timed out|ConnectionError|ProxyError|RemoteDisconnected|Connection aborted|connection reset|ECONNRESET|ECONNREFUSED/i
+    .test(String(err.message || ""));
 }
 
 function runAkshareBridge(request, options) {
@@ -189,10 +216,20 @@ function runAkshareBridge(request, options) {
   const skipEastmoney = opts.skipEastmoney !== undefined
     ? Boolean(opts.skipEastmoney)
     : (process.env.AKSHARE_SKIP_EASTMONEY === "1" || process.env.AKSHARE_SKIP_EASTMONEY === "true");
-  if (skipEastmoney && actionScope(request && request.action) === "eastmoney") {
+  const action = request && request.action;
+  const isEastmoney = actionScope(action) === "eastmoney";
+  const egressConfig = resolveEgressConfig(opts);
+  const egressActive = isEgressAction(egressConfig, action, isEastmoney);
+  if (skipEastmoney && isEastmoney) {
     return Promise.reject(new ProviderError(
       "AKSHARE_EASTMONEY_DISABLED",
-      `开发模式已跳过东方财富 action：${request && request.action}（AKSHARE_SKIP_EASTMONEY=1）；不发起外部请求，非东财 action 不受影响`
+      `开发模式已跳过东方财富 action：${action}（AKSHARE_SKIP_EASTMONEY=1）；不发起外部请求，非东财 action 不受影响`
+    ));
+  }
+  if (egressActive && egressConfig.configError) {
+    return Promise.reject(new ProviderError(
+      "AKSHARE_EGRESS_CONFIG",
+      `AKShare Egress 配置无效：${egressConfig.configError}；本次不发起请求`
     ));
   }
   const dedupeKey = JSON.stringify(request || {});
@@ -201,9 +238,7 @@ function runAkshareBridge(request, options) {
 
   const task = async () => {
     mergePersistedCooldowns(stateFile);
-    const action = request && request.action;
-    const isEastmoney = actionScope(action) === "eastmoney";
-    const blocked = blockedByCooldown(action);
+    const blocked = blockedByCooldown(action, { ignoreEastmoney: egressActive });
     if (blocked) {
       const remaining = Math.ceil((blocked.until - Date.now()) / 1000);
       throw new ProviderError(
@@ -211,18 +246,28 @@ function runAkshareBridge(request, options) {
         `AKShare 来源处于限流冷却期（范围：${blocked.scope}，约剩 ${remaining} 秒，原因：${blocked.reason || "来源限流"}）；本次不发起请求，避免加剧限流`
       );
     }
-    const now = Date.now();
-    const waitGlobalMs = lastLaunchAt + minIntervalMs - now;
-    const waitEastmoneyMs = isEastmoney ? lastEastmoneyLaunchAt + eastmoneyMinIntervalMs - now : 0;
-    const waitMs = Math.max(waitGlobalMs, waitEastmoneyMs);
-    if (waitMs > 0) await sleep(waitMs);
-    const launchAt = Date.now();
-    lastLaunchAt = launchAt;
-    if (isEastmoney) lastEastmoneyLaunchAt = launchAt;
-    return spawnBridge();
+    const attempts = egressActive ? egressConfig.maxAttempts : 1;
+    let lastError = null;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      const now = Date.now();
+      const waitGlobalMs = lastLaunchAt + minIntervalMs - now;
+      const waitEastmoneyMs = isEastmoney ? lastEastmoneyLaunchAt + eastmoneyMinIntervalMs - now : 0;
+      const waitMs = Math.max(waitGlobalMs, waitEastmoneyMs);
+      if (waitMs > 0) await sleep(waitMs);
+      const launchAt = Date.now();
+      lastLaunchAt = launchAt;
+      if (isEastmoney) lastEastmoneyLaunchAt = launchAt;
+      try {
+        return await spawnBridge(egressActive);
+      } catch (err) {
+        lastError = err;
+        if (!egressActive || attempt + 1 >= attempts || !isRetryableEgressError(err)) throw err;
+      }
+    }
+    throw lastError || new ProviderError("AKSHARE_BRIDGE_ERROR", "AKShare bridge 未返回结果");
   };
 
-  const spawnBridge = () => new Promise((resolve, reject) => {
+  const spawnBridge = (egressMode) => new Promise((resolve, reject) => {
     let settled = false;
     let stdout = "";
     let stderr = "";
@@ -236,9 +281,12 @@ function runAkshareBridge(request, options) {
       else resolve(value);
     };
     try {
+      const childEnv = egressMode
+        ? buildEgressChildEnv(egressConfig, process.env)
+        : process.env;
       child = spawnImpl(python, [script], {
         windowsHide: true,
-        env: Object.assign({}, process.env, { PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" }),
+        env: Object.assign({}, childEnv, { PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" }),
         stdio: ["pipe", "pipe", "pipe"],
       });
     } catch (err) {
@@ -273,8 +321,16 @@ function runAkshareBridge(request, options) {
         const tail = (stderr || "").slice(-300).replace(/\s+/g, " ").trim();
         if (detectRateLimitSignal({ message: stderr || tail })) {
           const scope = rateLimitScope({ message: stderr || tail }, request && request.action);
-          enterCooldown(scope, cooldownMs, tail || "来源限流", stateFile);
-          finish(rateLimitError("AKSHARE_BRIDGE_INVALID_JSON", tail || `AKShare bridge 返回非法 JSON（exit=${code}）`, cooldownMs, scope));
+          if (!egressMode) {
+            enterCooldown(scope, cooldownMs, tail || "来源限流", stateFile);
+          }
+          finish(rateLimitError(
+            "AKSHARE_BRIDGE_INVALID_JSON",
+            tail || `AKShare bridge 返回非法 JSON（exit=${code}）`,
+            egressMode ? 0 : cooldownMs,
+            scope,
+            egressMode
+          ));
           return;
         }
         finish(new ProviderError(
@@ -289,8 +345,16 @@ function runAkshareBridge(request, options) {
         const originalMessage = error.message || `AKShare bridge 调用失败（exit=${code}）`;
         if (detectRateLimitSignal({ code: originalCode, message: originalMessage })) {
           const scope = rateLimitScope({ code: originalCode, message: originalMessage }, request && request.action);
-          enterCooldown(scope, cooldownMs, originalMessage, stateFile);
-          finish(rateLimitError(originalCode, originalMessage, cooldownMs, scope));
+          if (!egressMode) {
+            enterCooldown(scope, cooldownMs, originalMessage, stateFile);
+          }
+          finish(rateLimitError(
+            originalCode,
+            originalMessage,
+            egressMode ? 0 : cooldownMs,
+            scope,
+            egressMode
+          ));
           return;
         }
         finish(new ProviderError(originalCode, originalMessage));

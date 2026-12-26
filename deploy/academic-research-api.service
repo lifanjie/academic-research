@@ -10,6 +10,7 @@ Environment=NODE_ENV=production
 Environment=NODE_OPTIONS=--max-old-space-size=768
 Environment=AKSHARE_PYTHON=/opt/academic-research-venv/bin/python
 Environment=BAOSTOCK_PYTHON=/opt/academic-research-venv/bin/python
+EnvironmentFile=-/etc/academic-research/egress.env
 ExecStart=/usr/local/bin/node api/server.js --require-key --port 8787 --workers 4 --rate-limit-per-minute 60000 --keys-file /opt/academic-research/logs/api_keys.json
 Restart=always
 RestartSec=3

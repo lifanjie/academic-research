@@ -15,14 +15,14 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - **只读访问**：`api/server.js`（HTTP REST + `POST /mcp`，默认 `127.0.0.1:8787`）、`mcp/server.js`（stdio）、`src/data_access.js`（共享核心）；生产 8787 强制 API Key（`--require-key`）。
 - **后台管理**：`admin/server.js`，localhost/生产回环 8766；强制密码、HttpOnly Cookie、CSRF、CSP、无会员管理。后台与 CLI 共用 `src/integrity.js`、`src/catalog.js`、`src/data_access.js`。
 - **2026-12-25 实测基线**（只作漂移参照，不作实时结论）：
-  - catalog 130 个能力；归档 123 个能力 / 152 文件 / 31,195 条；结构 v2 31,142、legacy 53；`errors=0`；append-only 重复快照 WARN 2,737 条（非损坏）；synthetic provider 契约 130/130 通过。
+  - catalog 130 个能力；归档 123 个能力 / 155 文件 / 32,659 条；结构 v2 32,606、legacy 53；`errors=0`；append-only 重复快照 WARN 2,741 条（非损坏）；synthetic provider 契约 130/130 通过。
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
-  - `npm test` 582 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
+  - `npm test` 592 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。
   - `academic-research-api.service`：`127.0.0.1:8787`，4 worker，`--require-key`，`--rate-limit-per-minute 60000`；nginx `https://lifanjie.cn/academic-api/` → 8787。
   - `academic-research-admin.service`：`127.0.0.1:8766`，`--cookie-secure`，`EnvironmentFile=/etc/academic-research/admin.env`（root 600，密码不入库/不打印）；nginx `https://lifanjie.cn/academic-admin/` → 8766。
   - 同机 `dashboard.service`（8008）与 `zhidaapi-site.service`（8765）不得受影响。
-  - 生产 Python venv `/opt/academic-research-venv`（Python 3.13.3、akshare 1.20.81、baostock 0.9.3），systemd 通过 `AKSHARE_PYTHON`/`BAOSTOCK_PYTHON` 指向；上游仍受限流/预算约束，不重试不绕过。
+  - 生产 Python venv `/opt/academic-research-venv`（Python 3.13.3、akshare 1.20.81、baostock 0.9.3），systemd 通过 `AKSHARE_PYTHON`/`BAOSTOCK_PYTHON` 指向；上游仍受限流/预算约束，不重试不绕过。唯一已授权例外：用户 2026-12-26 明确要求把东财 action 接入已购商业 Egress Pool（逐请求租约/回写，见 `docs/data-sources-akshare.md §15`）。
   - 生产 DuckDB 读模型必须在生产机重建并 `verify`；本地 `.cache/readmodel` 含本机 inode/mtime 指纹，不可直接复制。
   - 生产 `data/` 与 `logs/` 默认保留；只有用户明确要求覆盖时才用 `--sync-data`，覆盖前自动备份。`data/`、`logs/`、`releases/` 不入 git。
 
@@ -55,7 +55,7 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 ## 2. 数据与合规红线（违反即事故）
 
 - `ProviderService` 只接受 `authorization` 为 `synthetic` 或 `open-licensed`；`open-licensed` 必须有非空 `authorizationRef` 指向项目内许可文件。没有许可就先阻断并问用户，不编造授权。
-- 不抓取未授权源，不绕过验证码/登录/限流/访问控制，不添加依赖未授权站点的代码；不宣称交易所或 L2 官方授权。实时上游遇限流/冷却按既有策略失败/降级，不重试绕过。
+- 不抓取未授权源，不绕过验证码/登录/限流/访问控制，不添加依赖未授权站点的代码；不宣称交易所或 L2 官方授权。实时上游遇限流/冷却按既有策略失败/降级，不重试绕过。唯一已授权例外：用户 2026-12-26 明确要求使用已购商业 Egress Pool 对东财 action 逐请求轮换出口；仍保留串行/最小间隔、不绕过验证码/登录，不重试同一被限节点，且池不可用时不偷偷回直连 IP（见 `docs/data-sources-akshare.md §15`）。
 - 外部数据源只有在许可原文在 `licenses/<id>/`、使用范围经用户确认、Provider 已实现接入并通过测试后才可 `enabled=true`；未确认源保持 `authorization=null`/`enabled=false`。已排除（`excluded=true`）的源不再申请、不抓取、不重新启用。
 - 合成数据必须保持 `data_status="sample"` 与免责声明；不得把样例描述成真实行情、真实财报或真实新闻。
 - 每条归档记录保留 `source / authorization / data_status / archived_at / value`；新写入为结构 v2（`schema_version / batch_id / params / authorization_ref`）；历史缺省 `schema_version` 为 legacy，不是损坏。多源冲突经 `conflicts` 显式暴露，不静默覆盖。
@@ -142,7 +142,7 @@ node tools/quant_loadtest.js --lake-dir data-lake --clients 64 --duration 15 --p
 | `admin/` | 7 模块管理后台：总览/数据目录/归档数据/数据质量/接口文档/数据源与聚合/日志；含 API Key 与用户管理（仅管理员会话+CSRF） |
 | `src/provider_loader.js` / `src/source_registry.js` / `config/data_sources.json` | 合规加载 / 许可状态 / 源清单（以 `sources --json` 为准） |
 | `src/source_router.js` / `config/source_policy.json` | 容灾顺序、交叉校验、等价指标、规范化、取样参数 |
-| `src/akshare_provider.js` / `scripts/akshare_bridge.py` | AKShare 主源与备用通道（限流/预算由 bridge 管控） |
+| `src/akshare_provider.js` / `src/akshare_bridge.js` / `scripts/akshare_bridge.py` / `src/akshare_egress.js` / `scripts/akshare_egress.py` | AKShare 主源与备用通道（限流/预算由 bridge 管控；东财 action 经 Egress Pool 逐请求租约，见 `docs/data-sources-akshare.md §15`） |
 | `src/baostock_provider.js` / `scripts/baostock_bridge.py` | BaoStock 备份源（串行、每日预算、黑名单停用保护） |
 | 其他 `src/*_provider.js` | 开放许可宏观/市场源（World Bank、BIS、ECB、Eurostat、OECD、BoE、Treasury、BoC、RBA、SNB、BOJ、Fed、Norges、StatCan、IMF、Bundesbank、BCB 等，以配置为准） |
 | `src/realtime_gateway.js` / `config/realtime_policy.json` | 实时网关（open-licensed、TTL/SWR、共享缓存、并发/队列、只读不归档） |

@@ -10,6 +10,8 @@ import json
 import re
 import sys
 
+import akshare_egress
+
 HIST_ACTION = "hist_tx"
 HIST_SINA_ACTION = "hist_sina"
 FINANCE_ACTION = "financial_abstract"
@@ -325,11 +327,13 @@ def call_fund_flow_minute(ak, pd, params):
         "fields1": "f1,f2,f3,f7", "fields2": "f51,f52,f53,f54,f55,f56,f57",
     }
     try:
-        response = requests.get(url, params=query, headers={
+        response = akshare_egress.requests_get(url, params=query, headers={
             "User-Agent": "Mozilla/5.0",
             "Referer": "https://quote.eastmoney.com/",
             "Origin": "https://quote.eastmoney.com",
         }, timeout=15)
+    except akshare_egress.EgressPoolUnavailable:
+        raise
     except Exception as exc:
         raise RuntimeError(f"Push2RateLimitError: 东方财富分钟资金流请求失败：{type(exc).__name__}: {exc}")
     if response.status_code != 200:
@@ -382,7 +386,9 @@ def call_fund_flow_batch(ak, pd, params):
         chunk = codes[start:start + 600]
         secids = ",".join(f"{1 if code[:2] == 'sh' else 0}.{code[2:]}" for code in chunk)
         try:
-            response = requests.get(url, params={"fltt": 2, "invt": 2, "secids": secids, "fields": "f12,f14,f62,f184,f66"}, headers=headers, timeout=15)
+            response = akshare_egress.requests_get(url, params={"fltt": 2, "invt": 2, "secids": secids, "fields": "f12,f14,f62,f184,f66"}, headers=headers, timeout=15)
+        except akshare_egress.EgressPoolUnavailable:
+            raise
         except Exception as exc:
             raise RuntimeError(f"Push2RateLimitError: 东方财富批量资金流请求失败：{type(exc).__name__}: {exc}")
         if response.status_code != 200:
@@ -2451,6 +2457,19 @@ def main():
         emit({"ok": False, "error": {"code": "AKSHARE_IMPORT_FAILED", "message": f"无法导入 AKShare：{type(exc).__name__}: {exc}"}})
         return 0
     action = request.get("action")
+    egress_client = None
+    try:
+        if akshare_egress.load_config() is not None:
+            egress_client = akshare_egress.install()
+    except Exception as exc:
+        emit({
+            "ok": False,
+            "error": {
+                "code": "AKSHARE_EGRESS_INIT_FAILED",
+                "message": f"Egress Pool 初始化失败：{type(exc).__name__}: {str(exc)[:300]}",
+            },
+        })
+        return 0
     try:
         if action == HIST_ACTION:
             result = call_hist_tx(ak, pd, params)
@@ -2968,11 +2987,21 @@ def main():
         payload.update(result)
         emit(payload)
     except Exception as exc:
+        code = "AKSHARE_CALL_FAILED"
+        message = f"{type(exc).__name__}: {str(exc)[:600]}"
+        if egress_client is not None:
+            if isinstance(exc, akshare_egress.EgressPoolUnavailable):
+                code = "AKSHARE_EGRESS_UNAVAILABLE"
+                message = str(exc)[:600] or "Egress Pool 暂时无可用节点"
+            elif akshare_egress.is_rate_limit_exception(exc):
+                egress_client.report_last_rate_limit(
+                    f"{type(exc).__name__}: {str(exc)[:160]}"
+                )
         emit({
             "ok": False,
             "error": {
-                "code": "AKSHARE_CALL_FAILED",
-                "message": f"{type(exc).__name__}: {str(exc)[:600]}",
+                "code": code,
+                "message": message,
             },
         })
     return 0

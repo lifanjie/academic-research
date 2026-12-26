@@ -414,7 +414,7 @@
   7. **开发模式东财开关（2026-12-17）**：设置环境变量 `AKSHARE_SKIP_EASTMONEY=1`（或 `true`，测试/代码可传 `options.skipEastmoney`）时，所有东方财富 action 立即返回 `AKSHARE_EASTMONEY_DISABLED`，不启动 Python、不访问任何来源；新浪/同花顺/腾讯/乐咕/交易所/巨潮/中证等非东财 action 不受影响。该开关默认关闭；开发调试前端/接口时可开启以完全避免东财调用。
   8. **错误信息作用域标签**：限流错误中的范围标签为 `eastmoney（东方财富）` 或 `global（全局）`，与实际冷却范围一致。
 - 新增 `test/akshare_bridge.test.js`（注入 fake spawn，不访问网络）覆盖：限流信号识别、限流冷却、东方财富作用域隔离（push2 触发时同时阻塞其它东财 action、非东财 action 仍放行）、串行与最小间隔、相同请求在途合并、跨进程冷却状态持久化；`npm test` 当前基线 **174/174 通过**（原 163 项 + 8 项限流/去重/开发开关/东财间隔测试 + 1 项 fundHoldingsDetail + 1 项 buffettIndex + 1 项 equityBondSpread 测试）。
-- 合规说明：该机制只是降低自身请求频率、尊重来源限流提示并快速失败；不修改第三方库、不更换 IP/代理、不伪造请求头、不绕过验证码/访问控制，也不自动重试限流请求。
+- 合规说明（2026-12-16 当时）：该机制只是降低自身请求频率、尊重来源限流提示并快速失败；不修改第三方库、不更换 IP/代理、不伪造请求头、不绕过验证码/访问控制，也不自动重试限流请求。**2026-12-26 用户明确要求接入已购合法商业 Egress Pool 后，出口调度改为 §15；仍保留串行/最小间隔，且不绕过验证码/登录，不重试同一被限节点。**
 
 ## 7. 2026-12-17 新增备用通道：`akshare_sina`（新浪 `stock_zh_a_hist_sina`）
 
@@ -575,6 +575,48 @@
 - 该通道仅覆盖巨潮「分红派息-实施方案」公告：不含预案/预披露、每股指标、股息率、总股本、方案进度等；`plan_notice_date` 故意置 null（巨潮只有实施方案公告日，已映射到 `latest_notice_date`）；`bonus_total_ratio` 置 null（不自行加总）；`progress` 置 null；输出 `degraded=true`。
 - 自动切换/交叉校验仅覆盖 policy 配置的 `dividend`；未改变既有 `aggregate` 默认行为；本轮未写正式归档。
 - 验证：`npm test` **224/224 通过**；`npm run api:docs:check`、`npm run data:docs:check` exit 0。
+
+## 15. 2026-12-26 Egress Pool 逐请求接入（东财 push2 生产改造）
+
+### 15.1 背景与边界
+
+- 本项目此前对东财 action 的限流策略是：触发后冷却整个 eastmoney 范围 300 秒、不重试；但 2026-12-24 的 `logs/akshare_rate_limit.json` 记录到 `fund_flow_batch` 的 push2 `RemoteDisconnected`，5 分钟后仍可能再次撞限。用户明确要求把这部分生产链路改接到 **已购商业代理 Egress Pool**（`D:\egress-pool`，公网 `https://egress.lifanjie.cn`）的青果 30 分钟动态 IP。
+- 接入仍保留：Node bridge 串行队列、全局最小间隔 250ms、东财最小间隔 1000ms；不修改请求参数/URL/请求头，不绕过验证码或登录，不抓未授权源。限流节点由 Egress Pool 自己冷却（动态节点 `upstream_rejected` 冷却到 `expires_at`），不会再把全东财 action 一起冷却 5 分钟。
+
+### 15.2 实现（Node + Python）
+
+- 新增 `src/akshare_egress.js`：解析 `AKSHARE_EGRESS_*` 环境；action scope 默认 `eastmoney`（可写 `all` 或逗号列表）；把 URL、业务 Key、lease JSON、池超时放进 Python 子进程环境，不写当前进程的 `HTTP_PROXY`、不打印 Key 或 `proxy_url`。
+- 新增 `scripts/akshare_egress.py`：每次底层 HTTP 请求向 Egress Pool `POST /v1/proxies/lease`，把下一次请求的 `proxies` 显式设为新租约；回写 `/v1/proxies/{node_id}/report`：
+  - HTTP 403/429、`Push2RateLimitError`/`RateLimitError`、`Push2RateLimitError: data empty` 顶层兜底 → `upstream_rejected`；
+  - 超时 → `timeout`；连接/代理错误 → `connect_error`；2xx–4xx（非 403/429）→ `success`；5xx 保持中性；
+  - 安装到 `akshare.utils.http` 的 `request`、`Session.request`，以及存在时的 `curl_request`/`CurlSession.request`；因此 AkShare 内部分页/重试的每次 HTTP 请求都会重新领租约。bridge 里 `fund_flow_minute`、`fund_flow_batch` 的直接 `requests.get` 也走同一 helper。
+  - `EGRESS_UNAVAILABLE`（池空/503）保留为 `AKSHARE_EGRESS_UNAVAILABLE`，不会伪装成限流，也不会偷偷回直连 IP。
+- 修改 `src/akshare_bridge.js`：
+  - 只对 scope 命中的 action 注入 Egress 环境；egress 模式忽略历史遗留的 `eastmoney` 范围冷却，但 `global` 冷却仍阻断；
+  - egress 限流不写全局冷却；可按 `AKSHARE_EGRESS_MAX_ATTEMPTS`（默认 2，1–5）整 action 重试，重试之间仍走最小间隔；非 egress 的旧行为完全保留；
+  - 新增错误码 `AKSHARE_EGRESS_CONFIG` / `AKSHARE_EGRESS_UNAVAILABLE`，便于 SourceRouter failover 和监控区分“配置错/池空”。
+- 修改 `scripts/akshare_bridge.py`：初始化时按环境安装 Egress；顶层捕获 rate-limit 时对最后租用节点补写 `upstream_rejected`；Egress 无租约不被两个 push2 直接调用的异常包装吞掉。
+
+### 15.3 生产环境变量（激活前必须确认池中已有节点）
+
+```dotenv
+AKSHARE_EGRESS_ENABLED=1
+AKSHARE_EGRESS_URL=https://egress.lifanjie.cn
+AKSHARE_EGRESS_API_KEY=<Egress Pool 业务 Key，仅写 /etc/academic-research/egress.env，权限 600>
+AKSHARE_EGRESS_ACTION_SCOPE=eastmoney
+AKSHARE_EGRESS_MAX_ATTEMPTS=2
+AKSHARE_EGRESS_LEASE_REQUEST={"country":"CN","protocols":["http"],"sources":["commercial_list"],"providers":["qingguo"]}
+AKSHARE_EGRESS_POOL_TIMEOUT_MS=5000
+```
+
+- **截至本记录，ECS 尚无 `/etc/egress-pool/qingguo.env`，生产池 0 节点，因此生产没有设置 `AKSHARE_EGRESS_ENABLED=1`；避免把东财实时请求全部切到空池导致失败。** 待青果 Key 到位，先执行 `D:\egress-pool\docs\QINGGUO.md` 的激活步骤，等 `summary.available_now > 0`，再写 `/etc/academic-research/egress.env`、`systemctl restart academic-research-api` 并验证 1 次小流量 push2 action。
+- 未启用时 `AKSHARE_EGRESS_ENABLED` 缺失/0，所有代码路径与原行为一致；无需改 `deploy/academic-research-api.service` 的默认值（service 使用可选 `EnvironmentFile=-/etc/academic-research/egress.env`）。
+
+### 15.4 测试（离线，不访问真实东财/青果）
+
+- 新增 `test/akshare_egress.test.js`：配置解析/默认 scope/禁用/非法 JSON；并用 `test/akshare_egress_harness.py` 启动本地假 Egress Pool，验证每个 HTTP 原语分别领租约、success/429/异常 outcome、顶层 rate-limit 兜底、`requests_get` helper，以及在真实 `akshare.utils.http`（1.20.81）上 `request_with_retry(fresh_session=True)` 也能被拦截并携带 proxies。
+- 新增 `test/akshare_bridge.test.js` 4 项：仅东财 action 注入 Egress 环境；egress 限流重试且不写全局冷却；旧 eastmoney 冷却不阻断 egress 重试且成功后返回；配置无效不 spawn。原 8 项未改。
+- 本轮 `npm test` **592/592 通过**（基线 585 + 7 项新增）；`node --check src/akshare_bridge.js`、`node --check src/akshare_egress.js`、`python -m py_compile scripts/akshare_egress.py scripts/akshare_bridge.py` exit 0。未改变数据归档，`node tools/academic_data_ops.js check --json` 通过（详见本轮报告）。
 
 ## 13. 2026-12-17 新增股东户数备用/交叉校验通道：`akshare_shareholder_cninfo`（巨潮资讯 `stock_hold_num_cninfo`）
 

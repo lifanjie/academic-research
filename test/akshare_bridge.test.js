@@ -219,3 +219,114 @@ test("akshare bridge persists cooldown for the next process", async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("akshare bridge injects egress env only for configured Eastmoney actions", async () => {
+  resetAkshareBridgeState();
+  const seen = [];
+  const spawnImpl = (cmd, args, options) => {
+    seen.push(options.env);
+    return fakeChild({ ok: true, rows: [] });
+  };
+  const egress = {
+    url: "http://egress.test",
+    apiKey: "egress-test-key",
+    leaseRequest: { country: "CN", providers: ["qingguo"] },
+    actionScope: "eastmoney",
+    maxAttempts: 2,
+    poolTimeoutMs: 1000,
+  };
+  const options = { spawnImpl, stateFile: null, minIntervalMs: 0, eastmoneyMinIntervalMs: 0, egress };
+  try {
+    await runAkshareBridge({ action: "fund_flow_minute", params: { code: "sh600519" } }, options);
+    await runAkshareBridge({ action: "index_pe" }, options);
+    assert.equal(seen.length, 2);
+    assert.equal(seen[0].AKSHARE_EGRESS_ENABLED, "1");
+    assert.equal(seen[0].AKSHARE_EGRESS_URL, "http://egress.test");
+    assert.equal(seen[0].AKSHARE_EGRESS_API_KEY, "egress-test-key");
+    assert.deepEqual(JSON.parse(seen[0].AKSHARE_EGRESS_LEASE_JSON), { country: "CN", providers: ["qingguo"] });
+    assert.equal(seen[1].AKSHARE_EGRESS_ENABLED, undefined);
+    assert.equal(seen[1].AKSHARE_EGRESS_API_KEY, undefined);
+  } finally {
+    resetAkshareBridgeState();
+  }
+});
+
+test("akshare bridge retries Eastmoney via egress without writing global cooldown", async () => {
+  resetAkshareBridgeState();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "akshare-egress-"));
+  const stateFile = path.join(dir, "state.json");
+  let spawnCount = 0;
+  const spawnImpl = () => {
+    spawnCount += 1;
+    return fakeChild({ ok: false, error: { code: "Push2RateLimitError", message: "push2 rate limit exceeded" } });
+  };
+  const egress = { url: "http://egress.test", apiKey: "key", maxAttempts: 2, poolTimeoutMs: 1000 };
+  try {
+    await assert.rejects(
+      runAkshareBridge(
+        { action: "fund_flow_minute", params: { code: "sh600519" } },
+        { spawnImpl, stateFile, minIntervalMs: 0, eastmoneyMinIntervalMs: 0, cooldownMs: 60000, egress }
+      ),
+      (err) => err.code === "AKSHARE_RATE_LIMITED"
+        && /Egress Pool/.test(err.message)
+        && !/已进入/.test(err.message)
+    );
+    assert.equal(spawnCount, 2);
+    assert.equal(fs.existsSync(stateFile), false);
+  } finally {
+    resetAkshareBridgeState();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("akshare bridge returns success after an egress retry and ignores old eastmoney cooldown", async () => {
+  resetAkshareBridgeState();
+  let spawnCount = 0;
+  const spawnImpl = () => {
+    spawnCount += 1;
+    if (spawnCount === 1) {
+      return fakeChild({ ok: false, error: { code: "Push2RateLimitError", message: "push2 rate limit exceeded" } });
+    }
+    return fakeChild({ ok: true, rows: [{ code: "sh600519" }] });
+  };
+  const egress = {
+    url: "http://egress.test", apiKey: "key", maxAttempts: 2, poolTimeoutMs: 1000,
+  };
+  try {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "akshare-egress-cooldown-"));
+    const stateFile = path.join(dir, "state.json");
+    fs.writeFileSync(stateFile, JSON.stringify({
+      scopes: { eastmoney: { until: Date.now() + 60000, reason: "old event" } },
+    }));
+    const result = await runAkshareBridge(
+      { action: "fund_flow_minute", params: { code: "sh600519" } },
+      { spawnImpl, stateFile, minIntervalMs: 0, eastmoneyMinIntervalMs: 0, egress }
+    );
+    assert.equal(result.ok, true);
+    assert.equal(spawnCount, 2);
+    fs.rmSync(dir, { recursive: true, force: true });
+  } finally {
+    resetAkshareBridgeState();
+  }
+});
+
+test("akshare bridge rejects invalid egress config without spawning Python", async () => {
+  resetAkshareBridgeState();
+  let spawnCount = 0;
+  const spawnImpl = () => {
+    spawnCount += 1;
+    return fakeChild({ ok: true, rows: [] });
+  };
+  try {
+    await assert.rejects(
+      runAkshareBridge(
+        { action: "fund_flow_minute", params: { code: "sh600519" } },
+        { spawnImpl, stateFile: null, minIntervalMs: 0, egress: { url: "http://egress.test" } }
+      ),
+      { code: "AKSHARE_EGRESS_CONFIG" }
+    );
+    assert.equal(spawnCount, 0);
+  } finally {
+    resetAkshareBridgeState();
+  }
+});
