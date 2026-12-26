@@ -81,3 +81,22 @@
   `prod-postdeploy-checks-20261226.txt`、`prod-records-parity-after-deploy-20261226.json`、
   `prod-logs-preservation-check-20261226.json`、`prod-extra-smoke-round4-20261226.json`、
   `prod-etf-nav-egress-check-20261226.txt`、`prod-verify-data-after-round4-20261226.json`。
+
+### 最终补充发布（含 etfNavHistory sh510300 全历史，21:26 +08:00）
+
+- 第二轮 `node tools/release.js deploy --sync-data` exit 0，commit `4a6c4fe`；bundle
+  `academic-research-0.4.0-4a6c4fe-20261226-212627.tar.gz`，sha256
+  `6e68e576cdc8e5bc5762b66bfa10018feb24c8892d5334ceb30a02f9a9df9d06`；备份
+  `/opt/academic-research-backup-20261226-212629`。
+- 远端 check：`true / errors 0 / 184,378 条 / 123 能力 / 1 文件`；verify PASS 380/0/0；
+  prod_smoke、prod_admin_smoke、prod_python_smoke 全 ok；4 worker、API/admin、dashboard、
+  zhidaapi-site、nginx active；`source_commit=4a6c4fe`。
+- 生产 `records=184,378`、`logs=455`（admin_audit 225 / aggregation_log 230）；
+  第二轮发布前 453 条 logs 全部保留（missing=0）；本地与生产 records 双向 EXCEPT 为 0；
+  生产 archive 29,896,704 B / sha256 `1ffe61e3f47e556afa31dECD41b392eec506f9d11f046069b85446ecc2a63826`。
+- 生产 API `etfNavHistory?latest=true&limit=2&code=sh510300` 返回 `duckdb/direct-sql`、
+  total **3,561** / total_all **3,626**，最早 key `sh510300|2012-05-04` 可查。
+- 证据：`prod-deploy-round4-final-20261226.json` / `-tail.txt`、
+  `prod-postdeploy-checks-final-20261226.txt`、`prod-records-parity-final-20261226.json`、
+  `prod-logs-preservation-final-20261226.json`、`prod-etfnav-api-smoke-final-20261226.json`、
+  `archive-check-after-etfnav-round4-20261226.json`、`readmodel-primary-verify-after-etfnav-20261226.json`。
