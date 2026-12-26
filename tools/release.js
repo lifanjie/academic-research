@@ -247,7 +247,7 @@ else
 fi
 mkdir -p "$REMOTE_DIR" || exit 13
 echo "[3/8] extract"
-if [ -f "$REMOTE_DIR/data/manifest.json" ] && [ "$SYNC_DATA" != "1" ]; then
+if { [ -f "$REMOTE_DIR/data/manifest.json" ] || [ -f "$REMOTE_DIR/data/archive.duckdb" ]; } && [ "$SYNC_DATA" != "1" ]; then
   tar -xzf "$BUNDLE" -C "$REMOTE_DIR" --exclude='./data' --exclude='./data/*' --exclude='./logs' --exclude='./logs/*' || exit 14
   echo "preserved remote data/ and logs/"
 else
@@ -264,6 +264,11 @@ cd "$REMOTE_DIR" || exit 15
 export PATH="/usr/local/bin:$PATH"
 echo "[4/8] npm ci --omit=dev (node $(node -v), npm $(npm -v))"
 npm ci --omit=dev --no-audit --no-fund --loglevel=error || exit 16
+if [ "$SYNC_DATA" = "1" ] && [ -n "$BACKUP" ] && [ -f "$BACKUP/data/archive.duckdb" ] && [ -f "$REMOTE_DIR/data/archive.duckdb" ]; then
+  echo "[4b/8] merge previous production logs into synced DuckDB archive"
+  node tools/merge_archive_logs.js --from "$BACKUP/data/archive.duckdb" --to "$REMOTE_DIR/data/archive.duckdb" --backup-dir /tmp/academic-log-merge-$TS --json > /tmp/academic-log-merge-$TS.json || exit 16
+  node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));console.log(JSON.stringify({logs_inserted:j.inserted,logs_total:j.target_logs_after,records:j.target_records}));if(!j.ok)process.exit(1)' /tmp/academic-log-merge-$TS.json || exit 16
+fi
 echo "[5/8] archive check"
 node tools/academic_data_ops.js check --json > /tmp/academic-check-$TS.json 2>/dev/null || { echo "check exited nonzero"; node tools/academic_data_ops.js check 2>&1 | tail -5; exit 17; }
 node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("/tmp/academic-check-"+"${ts}"+".json","utf8").replace(/^\\uFEFF/,"").trim());console.log(JSON.stringify({check:j.ok,errors:j.archive.errors.length,records:j.archive.summary.parsed_records,capabilities:j.archive.summary.capabilities,files:j.archive.summary.files,legacy:j.archive.summary.legacy_records,v2:j.archive.summary.schema_v2_records}));if(!j.ok)process.exit(1)' || exit 17
@@ -375,20 +380,39 @@ function verifyData(opts) {
     return { rel: e.rel, sha256: sha256File(e.abs), bytes: fs.statSync(e.abs).size };
   });
   const localArchiveSha = entries.find((e) => e.rel === "archive.duckdb")?.sha256 || entries.find((e) => e.rel === "manifest.json")?.sha256;
+  const duckEntry = entries.find((e) => e.rel === "archive.duckdb");
+  let localRecordsDigest = null;
+  if (duckEntry) {
+    try {
+      localRecordsDigest = JSON.parse(run(process.execPath, [
+        path.join(ROOT, "tools", "duckdb_archive_digest.js"),
+        "--archive", path.join(dataDir, "archive.duckdb"), "--json",
+      ], { cwd: ROOT }).stdout);
+    } catch (err) {
+      localRecordsDigest = { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
   const coverage = dataSummary(dataDir);
 const script = `cd "${remoteDir}/data" || exit 1
 echo "ARCHIVE_SHA $(sha256sum archive.duckdb 2>/dev/null | awk '{print $1}')"
 echo "MANIFEST_SHA $(sha256sum manifest.json 2>/dev/null | awk '{print $1}')"
 find . -type f ! -name manifest.json ! -name admin_audit.jsonl ! -name aggregation_log.jsonl -print0 | sort -z | xargs -0 sha256sum
-echo "LOG_SIZES $(stat -c '%n:%s:%y' admin_audit.jsonl 2>/dev/null || echo 'admin_audit.jsonl:missing') | $(stat -c '%n:%s:%y' aggregation_log.jsonl 2>/dev/null || echo 'aggregation_log.jsonl:missing')"`;
+echo "LOG_SIZES $(stat -c '%n:%s:%y' admin_audit.jsonl 2>/dev/null || echo 'admin_audit.jsonl:missing') | $(stat -c '%n:%s:%y' aggregation_log.jsonl 2>/dev/null || echo 'aggregation_log.jsonl:missing')"
+if [ -f "${remoteDir}/data/archive.duckdb" ]; then
+  echo "RECORD_DIGEST_JSON $(node "${remoteDir}/tools/duckdb_archive_digest.js" --archive "${remoteDir}/data/archive.duckdb" --json)"
+fi`;
   const r = sshScript(host, user, script, { timeoutMs: 120000 });
   const remoteMap = new Map();
-  let remoteManifestSha = null, remoteArchiveSha = null, logSizes = "";
+  let remoteManifestSha = null, remoteArchiveSha = null, logSizes = "", remoteRecordsDigest = null;
   for (const rawLine of String(r.stdout || "").split(/\r?\n/)) {
     const line = rawLine.trim();
     if (line.startsWith("MANIFEST_SHA ")) { remoteManifestSha = line.slice("MANIFEST_SHA ".length).trim(); continue; }
     if (line.startsWith("ARCHIVE_SHA ")) { remoteArchiveSha = line.slice("ARCHIVE_SHA ".length).trim(); continue; }
     if (line.startsWith("LOG_SIZES ")) { logSizes = line.slice("LOG_SIZES ".length); continue; }
+    if (line.startsWith("RECORD_DIGEST_JSON ")) {
+      try { remoteRecordsDigest = JSON.parse(line.slice("RECORD_DIGEST_JSON ".length)); } catch (err) { /* leave null */ }
+      continue;
+    }
     const m = /^([0-9a-f]{64})\s+\*?\.\/(.+)$/.exec(line);
     if (m) remoteMap.set(m[2].replace(/\\/g, "/"), m[1]);
   }
@@ -402,17 +426,156 @@ echo "LOG_SIZES $(stat -c '%n:%s:%y' admin_audit.jsonl 2>/dev/null || echo 'admi
   for (const rel of remoteMap.keys()) if (!localMap.has(rel)) extraOnRemote.push(rel);
   const expectedSha = entries.some((e) => e.rel === "archive.duckdb") ? localArchiveSha : localArchiveSha;
   const actualSha = entries.some((e) => e.rel === "archive.duckdb") ? remoteArchiveSha : remoteManifestSha;
-  const ok = r.status === 0 && actualSha === expectedSha && missingOnRemote.length === 0 && contentMismatch.length === 0 && extraOnRemote.length === 0;
+  const rawRecordsMatch = Boolean(actualSha && expectedSha && actualSha === expectedSha);
+  const logicalRecordsMatch = Boolean(duckEntry && localRecordsDigest && localRecordsDigest.ok
+    && remoteRecordsDigest && remoteRecordsDigest.ok
+    && localRecordsDigest.records === remoteRecordsDigest.records
+    && localRecordsDigest.records === coverage.records
+    && localRecordsDigest.digest === remoteRecordsDigest.digest);
+  const logicalFilesClean = missingOnRemote.length === 0 && extraOnRemote.length === 0
+    && contentMismatch.every((rel) => rel === "archive.duckdb");
+  const ok = r.status === 0 && missingOnRemote.length === 0 && extraOnRemote.length === 0
+    && ((rawRecordsMatch && contentMismatch.length === 0) || (logicalRecordsMatch && logicalFilesClean));
   return {
     ok, host, remote_dir: remoteDir,
     local: { manifest_sha256: localArchiveSha, records: coverage.records, capabilities: coverage.capabilities, files: coverage.files, archive_files: entries.length },
     remote: { manifest_sha256: remoteArchiveSha || remoteManifestSha, files_listed: remoteMap.size, append_logs: logSizes },
+    logical_records: {
+      checked: Boolean(duckEntry), ok: logicalRecordsMatch, raw_sha_match: rawRecordsMatch,
+      local_records: localRecordsDigest && localRecordsDigest.ok ? localRecordsDigest.records : null,
+      remote_records: remoteRecordsDigest && remoteRecordsDigest.ok ? remoteRecordsDigest.records : null,
+      local_digest: localRecordsDigest && localRecordsDigest.ok ? localRecordsDigest.digest : null,
+      remote_digest: remoteRecordsDigest && remoteRecordsDigest.ok ? remoteRecordsDigest.digest : null,
+    },
     differences: {
       missing_on_remote: missingOnRemote.slice(0, 50), missing_on_remote_count: missingOnRemote.length,
       content_mismatch: contentMismatch.slice(0, 50), content_mismatch_count: contentMismatch.length,
       extra_on_remote: extraOnRemote.slice(0, 50), extra_on_remote_count: extraOnRemote.length,
     },
     remote_exit: r.status, stderr_tail: String(r.stderr || "").slice(-1000),
+  };
+}
+
+/** DuckDB-only 归档的数据同步：单文件 archive.duckdb 上传、计数守卫、备份、原子替换、合并旧 logs、验证。 */
+function syncDuckDBData(opts, ctx) {
+  const host = opts.host || DEFAULTS.host, user = opts.user || DEFAULTS.user;
+  const remoteDir = opts.remoteDir || DEFAULTS.remoteDir;
+  const dataDir = ctx.dataDir, outDir = ctx.outDir, entries = ctx.entries;
+  const ts = timestamp();
+  const staging = path.join(outDir, `.data-sync-duckdb-${ts}-${process.pid}`);
+  fs.mkdirSync(staging, { recursive: true });
+  const bundlePath = path.join(outDir, `data-sync-duckdb-${ts}.tar.gz`);
+  const archivePath = path.join(dataDir, "archive.duckdb");
+  try {
+    fs.copyFileSync(archivePath, path.join(staging, "archive.duckdb"));
+    run("tar", ["-czf", bundlePath, "-C", staging, "."], { cwd: ROOT });
+  } finally {
+    try { fs.rmSync(staging, { recursive: true, force: true }); } catch (err) { /* ignore */ }
+  }
+  const bundleSha = sha256File(bundlePath);
+  const localArchiveSha = sha256File(archivePath);
+  const coverage = dataSummary(dataDir);
+  const remoteBundle = "/opt/academic-research-data-sync-duckdb-new.tar.gz";
+  const scp = spawnSync("scp", [...SSH_OPTS, bundlePath, `${user}@${host}:${remoteBundle}`], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+  if (scp.status !== 0) return { ok: false, failed_at: "scp", stderr: String(scp.stderr || "").slice(0, 1500) };
+  const remoteSha = sshScript(host, user, `sha256sum ${remoteBundle} | awk '{print $1}'`, { timeoutMs: 60000 }).stdout.trim();
+  if (remoteSha !== bundleSha) return { ok: false, failed_at: "remote_sha256", local: bundleSha, remote: remoteSha };
+
+  const script = `#!/bin/bash
+REMOTE_DIR="${remoteDir}"
+BUNDLE="${remoteBundle}"
+TS="${ts}"
+FORCE="${opts.force ? "1" : "0"}"
+EXPECTED_BUNDLE_SHA="${bundleSha}"
+EXPECTED_ARCHIVE_SHA="${localArchiveSha}"
+echo "[data-sync-duckdb] host=$(hostname) ts=$TS remote_dir=$REMOTE_DIR force=$FORCE"
+echo "[1/5] verify upload sha256 + staged archive"
+echo "$EXPECTED_BUNDLE_SHA  $BUNDLE" | sha256sum -c - || exit 51
+TMP="/tmp/academic-data-sync-duckdb-$TS"
+rm -rf "$TMP" || exit 52
+mkdir -p "$TMP" || exit 52
+tar -xzf "$BUNDLE" -C "$TMP" || exit 52
+STAGED_SHA=$(sha256sum "$TMP/archive.duckdb" | awk '{print $1}')
+if [ "$STAGED_SHA" != "$EXPECTED_ARCHIVE_SHA" ]; then echo "staged archive sha mismatch"; exit 52; fi
+cd "$REMOTE_DIR" || exit 53
+export PATH="/usr/local/bin:$PATH"
+BACKUP=""
+if [ -f "$REMOTE_DIR/data/archive.duckdb" ]; then
+  echo "[2/5] compare remote DuckDB counts with local staged archive"
+  GUARD=$(node - "$REMOTE_DIR/data/archive.duckdb" "$TMP/archive.duckdb" "$FORCE" <<'NODE'
+const { inspectArchive } = require('./tools/duckdb_archive_digest.js');
+(async () => {
+  const remote = await inspectArchive(process.argv[2], { countsOnly: true });
+  const local = await inspectArchive(process.argv[3], { countsOnly: true });
+  const force = process.argv[4] === '1';
+  const issues = [];
+  for (const [c, n] of Object.entries(remote.capabilities || {})) {
+    const ln = Number((local.capabilities || {})[c] || 0);
+    if (n > ln) issues.push(c + ': remote ' + n + ' > local ' + ln);
+  }
+  for (const [c, n] of Object.entries(local.capabilities || {})) {
+    if (n > 0 && !(remote.capabilities || {})[c]) issues.push(c + ': local-only capability ' + n + ' records');
+  }
+  console.log(JSON.stringify({
+    ok: issues.length === 0, force, remote_records: remote.records, local_records: local.records,
+    remote_capabilities: Object.keys(remote.capabilities || {}).length,
+    local_capabilities: Object.keys(local.capabilities || {}).length,
+    issues: issues.slice(0, 30)
+  }));
+})().catch((e) => { console.log(JSON.stringify({ ok: false, error: e.message })); process.exit(1); });
+NODE
+)
+  GUARD_OK=$(echo "$GUARD" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).ok?"1":"0")}catch(e){console.log("0")}})')
+  echo "guard=$GUARD"
+  if [ "$GUARD_OK" != "1" ] && [ "$FORCE" != "1" ]; then echo "ABORT: remote archive has records not in local staged archive; review and use --force to override"; rm -rf "$TMP"; exit 54; fi
+  BACKUP="$REMOTE_DIR-data-backup-$TS"
+  cp -a "$REMOTE_DIR/data" "$BACKUP" || { rm -rf "$TMP"; exit 55; }
+  echo "data_backup=$BACKUP size=$(du -sh "$BACKUP" | cut -f1)"
+else
+  echo "[2/5] no existing remote DuckDB data (fresh data sync)"
+fi
+echo "[3/5] stop API/admin + replace archive.duckdb + merge production logs"
+systemctl stop academic-research-api 2>/dev/null || true
+systemctl stop academic-research-admin 2>/dev/null || true
+mkdir -p "$REMOTE_DIR/data" || exit 56
+cp "$TMP/archive.duckdb" "$REMOTE_DIR/data/archive.duckdb.new-$TS" || { echo "copy staged archive failed"; systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; rm -rf "$TMP"; exit 56; }
+mv "$REMOTE_DIR/data/archive.duckdb.new-$TS" "$REMOTE_DIR/data/archive.duckdb" || { echo "replace archive failed"; systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; rm -rf "$TMP"; exit 56; }
+if [ -n "$BACKUP" ] && [ -f "$BACKUP/archive.duckdb" ]; then
+  node tools/merge_archive_logs.js --from "$BACKUP/archive.duckdb" --to "$REMOTE_DIR/data/archive.duckdb" --backup-dir "/tmp/academic-log-merge-$TS" --json > /tmp/academic-datasync-logmerge-$TS.json || { echo "merge logs failed"; systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; rm -rf "$TMP"; exit 57; }
+  node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));console.log(JSON.stringify({logs_inserted:j.inserted,logs_total:j.target_logs_after,records:j.target_records}));if(!j.ok)process.exit(1)' /tmp/academic-datasync-logmerge-$TS.json || { systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; rm -rf "$TMP"; exit 57; }
+fi
+rm -rf "$TMP"
+echo "data_archive_sha=$(sha256sum "$REMOTE_DIR/data/archive.duckdb" | awk '{print $1}')"
+echo "[4/5] archive check + read model rebuild/verify"
+node tools/academic_data_ops.js check --json > /tmp/academic-datasync-check-$TS.json 2>/dev/null || { echo "check failed"; node tools/academic_data_ops.js check 2>&1 | tail -5; systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; exit 58; }
+node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("/tmp/academic-datasync-check-"+"${ts}"+".json","utf8").replace(/^\\uFEFF/,"").trim());console.log(JSON.stringify({check:j.ok,errors:j.archive.errors.length,records:j.archive.summary.parsed_records,capabilities:j.archive.summary.capabilities,files:j.archive.summary.files,legacy:j.archive.summary.legacy_records,v2:j.archive.summary.schema_v2_records}));if(!j.ok)process.exit(1)' || { systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; exit 58; }
+node tools/read_model.js build --json > /tmp/academic-datasync-model-$TS.json || { echo "read model build failed"; tail -20 /tmp/academic-datasync-model-$TS.json; systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; exit 59; }
+node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("/tmp/academic-datasync-model-"+"${ts}"+".json","utf8").replace(/^\\uFEFF/,"").trim());console.log(JSON.stringify({read_model_action:j.action,file:j.model.file,rows:j.model.rows,version:j.model.version,engine:j.model.engine,reused:j.model.reused}));' || exit 59
+node tools/read_model.js verify | tail -1 || { systemctl start academic-research-api 2>/dev/null || true; systemctl start academic-research-admin 2>/dev/null || true; exit 60; }
+echo "[5/5] restart services + smoke"
+systemctl start academic-research-api || exit 61
+systemctl start academic-research-admin || exit 62
+sleep 3
+echo "api_service=$(systemctl is-active academic-research-api) admin_service=$(systemctl is-active academic-research-admin)"
+echo "api_local_health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/v1/health) admin_local_health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8766/api/health)"
+echo "api_public_health=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-api/api/v1/health) admin_public_html=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-admin/)"
+echo "api_public_metrics_no_key=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-api/api/v1/metrics) admin_public_api_no_cookie=$(curl -s -o /dev/null -w '%{http_code}' --resolve lifanjie.cn:443:127.0.0.1 https://lifanjie.cn/academic-admin/api/overview)"
+node deploy/prod_smoke.js > /tmp/academic-datasync-smoke-$TS.json || { echo "prod_smoke failed"; cat /tmp/academic-datasync-smoke-$TS.json; exit 63; }
+echo "api_smoke_ok=$(cat /tmp/academic-datasync-smoke-$TS.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s.replace(/^\\uFEFF/,"").trim()).ok===true?"true":"false")}catch(e){console.log("false")}})')"
+node deploy/prod_admin_smoke.js > /tmp/academic-datasync-admin-$TS.json || { echo "prod_admin_smoke failed"; cat /tmp/academic-datasync-admin-$TS.json; exit 64; }
+echo "admin_smoke_ok=$(cat /tmp/academic-datasync-admin-$TS.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s.replace(/^\\uFEFF/,"").trim()).ok===true?"true":"false")}catch(e){console.log("false")}})')"
+echo "data_backup=$BACKUP"
+echo "ACADEMIC_DATASYNC_OK"
+`;
+  const remote = sshScript(host, user, script, { timeoutMs: 300000 });
+  const stdout = remote.stdout || "";
+  return {
+    ok: remote.status === 0 && stdout.includes("ACADEMIC_DATASYNC_OK"),
+    host, remote_dir: remoteDir, mode: "duckdb", bundle: path.basename(bundlePath),
+    local_archive_files: entries.length, bundle_sha256: bundleSha,
+    local_archive_sha256: localArchiveSha, local_records: coverage.records,
+    data_backup: (stdout.match(/data_backup=(.*)/) || [])[1] || null,
+    remote_exit: remote.status, stdout_tail: stdout.slice(-5000), stderr_tail: String(remote.stderr || "").slice(-2000),
   };
 }
 
@@ -427,6 +590,9 @@ function syncData(opts) {
   fs.mkdirSync(staging, { recursive: true });
   const bundlePath = path.join(outDir, `data-sync-${ts}.tar.gz`);
   const entries = localArchiveEntries(dataDir);
+  if (entries.length === 1 && entries[0].rel === "archive.duckdb") {
+    return syncDuckDBData(opts, { dataDir, outDir, entries });
+  }
   try {
     for (const e of entries) {
       if (!fs.existsSync(e.abs)) throw new Error(`本地归档文件缺失：${e.abs}`);
