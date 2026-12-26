@@ -74,22 +74,46 @@ function releaseSlot(dbPath) {
   if (state.active <= 0) limiterByPath.delete(dbPath);
 }
 
-/** 以短生命周期只读实例执行一项查询；退出前关闭连接与实例，避免阻塞后续归档写入。 */
-async function withReadOnlyConnection(dbPath, fn) {
+/** 获取一个占用并发 slot 的短生命周期只读连接 lease；调用方必须在完成后 close()。 */
+async function openReadOnlyLease(dbPath) {
   const duck = loadDuckDb();
   if (!duck) throw new Error("DuckDB 引擎不可用（缺少 @duckdb/node-api）");
   await acquireSlot(dbPath);
   let instance = null;
   let conn = null;
+  let closed = false;
   try {
     instance = await duck.DuckDBInstance.create(dbPath, { access_mode: "READ_ONLY" });
     queryMetrics.sql_readonly_opens += 1;
     conn = await instance.connect();
-    return await fn((sql, params) => conn.runAndReadAll(sql, params || []));
-  } finally {
+  } catch (err) {
     try { if (conn) conn.closeSync(); } catch (err) { /* ignore */ }
     try { if (instance) instance.closeSync(); } catch (err) { /* ignore */ }
     releaseSlot(dbPath);
+    throw err;
+  }
+  return {
+    dbPath,
+    instance,
+    conn,
+    run: (sql, params) => conn.runAndReadAll(sql, params || []),
+    close() {
+      if (closed) return;
+      closed = true;
+      try { conn.closeSync(); } catch (err) { /* ignore */ }
+      try { instance.closeSync(); } catch (err) { /* ignore */ }
+      releaseSlot(dbPath);
+    },
+  };
+}
+
+/** 以短生命周期只读实例执行一项查询；退出前关闭连接与实例，避免阻塞后续归档写入。 */
+async function withReadOnlyConnection(dbPath, fn) {
+  const lease = await openReadOnlyLease(dbPath);
+  try {
+    return await fn(lease.run);
+  } finally {
+    lease.close();
   }
 }
 
@@ -210,6 +234,36 @@ function facetsForCache(cache, run, capability) {
   return cache.facets.get(scopeKey);
 }
 
+/** 构造与 queryArchive 对齐的过滤 / latest 去重 CTE；查询与导出流共用。 */
+function buildSelection(parsed) {
+  const where = [];
+  const params = [];
+  if (parsed.capability) { where.push("capability = ?"); params.push(parsed.capability); }
+  if (parsed.source) { where.push("source = ?"); params.push(parsed.source); }
+  if (parsed.dataStatus) { where.push("data_status = ?"); params.push(parsed.dataStatus); }
+  if (parsed.authorization) { where.push("authz = ?"); params.push(parsed.authorization); }
+  if (parsed.keyword) {
+    // 与 queryArchive 的 search haystack 一致：capability/key/source/batch_id/authorization/
+    // data_status/JSON.stringify(value)，空格连接后小写；JSON 列 CAST 为紧凑 JSON 文本。
+    where.push(`contains(lower(concat_ws(' ', capability, "key", source, batch_id, authz, data_status, COALESCE(CAST(value AS VARCHAR), 'null'))), ?)`);
+    params.push(parsed.keyword);
+  }
+  const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  const filteredSelect = `SELECT id, capability, "key", source, authz, authorization_ref, data_status, archived_at, batch_id, params, value,
+    ${CAP_RANK_SQL} AS cap_rank FROM records ${whereSql}`;
+  const cte = parsed.latest
+    ? `WITH filtered AS (${filteredSelect}), ranked AS (
+         SELECT *, ROW_NUMBER() OVER (
+           PARTITION BY COALESCE(source, '') || '|' || COALESCE("key", '')
+           ORDER BY archived_at DESC, cap_rank DESC, id DESC
+         ) AS rn FROM filtered
+       )`
+    : `WITH filtered AS (${filteredSelect})`;
+  const base = parsed.latest ? "ranked" : "filtered";
+  const dedupeWhere = parsed.latest ? "WHERE rn = 1" : "";
+  return { cte, base, dedupeWhere, params };
+}
+
 /**
  * 直接查询主归档，返回与 queryArchive 相同的响应主体。
  * @param {string} dataDir
@@ -238,31 +292,7 @@ async function queryArchiveDuckDB(dataDir, parsed, context) {
   return withReadOnlyConnection(dbPath, async (run) => {
     const archiveStats = await archiveMetaForCache(cache, run);
 
-    const where = [];
-    const params = [];
-    if (parsed.capability) { where.push("capability = ?"); params.push(parsed.capability); }
-    if (parsed.source) { where.push("source = ?"); params.push(parsed.source); }
-    if (parsed.dataStatus) { where.push("data_status = ?"); params.push(parsed.dataStatus); }
-    if (parsed.authorization) { where.push("authz = ?"); params.push(parsed.authorization); }
-    if (parsed.keyword) {
-      // 与 queryArchive 的 search haystack 一致：capability/key/source/batch_id/authorization/
-      // data_status/JSON.stringify(value)，空格连接后小写；JSON 列 CAST 为紧凑 JSON 文本。
-      where.push(`contains(lower(concat_ws(' ', capability, "key", source, batch_id, authz, data_status, COALESCE(CAST(value AS VARCHAR), 'null'))), ?)`);
-      params.push(parsed.keyword);
-    }
-    const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-    const filteredSelect = `SELECT id, capability, "key", source, authz, authorization_ref, data_status, archived_at, batch_id, params, value,
-      ${CAP_RANK_SQL} AS cap_rank FROM records ${whereSql}`;
-    const cte = parsed.latest
-      ? `WITH filtered AS (${filteredSelect}), ranked AS (
-           SELECT *, ROW_NUMBER() OVER (
-             PARTITION BY COALESCE(source, '') || '|' || COALESCE("key", '')
-             ORDER BY archived_at DESC, cap_rank DESC, id DESC
-           ) AS rn FROM filtered
-         )`
-      : `WITH filtered AS (${filteredSelect})`;
-    const base = parsed.latest ? "ranked" : "filtered";
-    const dedupeWhere = parsed.latest ? "WHERE rn = 1" : "";
+    const { cte, base, dedupeWhere, params } = buildSelection(parsed);
 
     const statRes = await run(
       `${cte} SELECT COUNT(*) AS n,
@@ -344,8 +374,84 @@ async function queryArchiveDuckDB(dataDir, parsed, context) {
   });
 }
 
+/**
+ * 主归档单流导出：在一个只读连接上先计算 total，再按导出顺序逐 chunk 读取 records。
+ * 调用方必须消费 rows 或调用 close()；生成器 finally 与 close() 都是幂等的。
+ * @param {string} dataDir
+ * @param {object} parsed parseArchiveQuery 结果（limit/offset 被忽略）
+ * @param {{maxRows?:number}} [options]
+ */
+async function openDuckDBArchiveStream(dataDir, parsed, options) {
+  const dir = path.resolve(dataDir);
+  const dbPath = path.join(dir, "archive.duckdb");
+  const stamp = statStamp(dbPath);
+  const opts = options || {};
+  const maxRows = Number.isInteger(opts.maxRows) && opts.maxRows > 0 ? opts.maxRows : 200000;
+  const lease = await openReadOnlyLease(dbPath);
+  let streamResult = null;
+  let closed = false;
+  function close() {
+    if (closed) return;
+    closed = true;
+    try { if (streamResult) streamResult.closeSync(); } catch (err) { /* ignore */ }
+    streamResult = null;
+    lease.close();
+  }
+  try {
+    const { cte, base, dedupeWhere, params } = buildSelection(parsed);
+    const countRes = await lease.run(`${cte} SELECT COUNT(*) AS n FROM ${base} ${dedupeWhere}`, params);
+    const total = numberValue(countRes.getRowObjects()[0].n);
+    const count = Math.min(total, maxRows);
+    const truncated = total > maxRows;
+    const model = {
+      engine: "duckdb", version: 1, model: "archive.duckdb", storage: "primary-archive",
+      query_mode: "direct-sql-stream", fingerprint: stamp, rows: total, built_at: null, write_mode: "primary",
+    };
+    if (count === 0) {
+      close();
+      const emptyRows = (async function* emptyStream() { /* closed above */ })();
+      return { total, count, truncated, maxRows, rows: emptyRows, model, close };
+    }
+    const dirSql = parsed.order === "asc" ? "ASC" : "DESC";
+    const sql = `${cte}
+      SELECT capability, "key", source, authz, authorization_ref, data_status, archived_at, batch_id,
+             CAST(params AS VARCHAR) AS params, CAST(value AS VARCHAR) AS value
+      FROM ${base} ${dedupeWhere}
+      ORDER BY archived_at ${dirSql}, cap_rank ${dirSql}, id ${dirSql}
+      LIMIT ${Number(maxRows)}`;
+    streamResult = await lease.conn.stream(sql, params);
+    const rows = (async function* recordStream() {
+      let emitted = 0;
+      try {
+        while (emitted < count) {
+          const chunk = await streamResult.fetchChunk();
+          if (!chunk) break;
+          const data = chunk.getRows();
+          if (!data || data.length === 0) break;
+          for (const value of data) {
+            if (emitted >= count) break;
+            yield toRecord({
+              capability: value[0], key: value[1], source: value[2], authz: value[3],
+              authorization_ref: value[4], data_status: value[5], archived_at: value[6],
+              batch_id: value[7], params: value[8], value: value[9],
+            });
+            emitted += 1;
+          }
+        }
+      } finally {
+        close();
+      }
+    })();
+    return { total, count, truncated, maxRows, rows, model, close };
+  } catch (err) {
+    close();
+    throw err;
+  }
+}
+
 module.exports = {
   queryArchiveDuckDB,
+  openDuckDBArchiveStream,
   clearArchiveQueryCaches,
   closeArchiveQueryPools,
   getArchiveQueryMetrics,

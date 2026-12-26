@@ -16,7 +16,7 @@ const {
 } = require("./catalog");
 const { LocalArchive } = require("./archive");
 const { DuckDBArchive } = require("./duckdb_archive");
-const { queryArchiveDuckDB, closeArchiveQueryPools, getArchiveQueryMetrics, resetArchiveQueryMetrics } = require("./duckdb_archive_query");
+const { queryArchiveDuckDB, openDuckDBArchiveStream, closeArchiveQueryPools, getArchiveQueryMetrics, resetArchiveQueryMetrics } = require("./duckdb_archive_query");
 const { SyntheticProvider } = require("./synthetic_provider");
 const { ProviderService } = require("./service");
 const { runCheck, logSummary } = require("./integrity");
@@ -489,10 +489,38 @@ async function exportArchiveAsync(dataDir, query, options) {
   return { format, count: out.count, total: out.total, truncated: out.truncated, body: chunks.join(""), contentType: out.contentType };
 }
 
+/** 将主归档单流记录按 500 条聚合为输出块；finally 必须关闭只读 lease。 */
+function exportChunksFromStream(stream, format, maxRows) {
+  return (async function* exportDirectStream() {
+    let emitted = 0;
+    let batch = [];
+    const flush = () => {
+      if (!batch.length) return "";
+      const rows = batch;
+      batch = [];
+      if (format === "csv") return rows.map((r) => EXPORT_COLUMNS.map((c) => csvEscape(r[c])).join(",")).join("\n") + "\n";
+      return rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
+    };
+    if (format === "csv") yield EXPORT_COLUMNS.join(",") + "\n";
+    try {
+      for await (const item of stream.rows) {
+        if (emitted >= maxRows) break;
+        batch.push(item);
+        emitted += 1;
+        if (batch.length >= 500) yield flush();
+      }
+      const last = flush();
+      if (last) yield last;
+    } finally {
+      await stream.close();
+    }
+  })();
+}
+
 /**
- * 导出流式化：DuckDB 读模型可用时用单条流式 SQL 按批读取，否则回退原有的每页 500 条异步分页。
- * 调用方逐块写出并等待背压，避免在内存里拼出整份导出字符串。格式与 exportArchive 完全一致。
- * 注意：这是导出开始时的快照计数；DuckDB 流在模型指纹变化时会在开始时回退 JSONL 分页。
+ * 导出流式化：DuckDB-only 主归档直接用 READ_ONLY 单流按 chunk 读取；旧 JSONL 目录仍走派生
+ * 读模型流，不可用时回退每页 500 条异步分页。调用方逐块写出并等待背压，避免在内存里拼出
+ * 整份导出字符串。格式与 exportArchive 完全一致；流计数为导出开始时快照。
  * @returns {Promise<{format:string, contentType:string, total:number, count:number, truncated:boolean, maxRows:number, chunks:AsyncGenerator<string>}>}
  */
 async function createExportStream(dataDir, query, options) {
@@ -502,6 +530,17 @@ async function createExportStream(dataDir, query, options) {
   // 优先 DuckDB 单流；任何不可用/过期/异常都自动回退后续 JSONL 分页路径。
   try {
     const parsed = parseArchiveQuery(baseQuery);
+    const resolvedDataDir = path.resolve(dataDir);
+    if (fs.existsSync(path.join(resolvedDataDir, "archive.duckdb"))) {
+      const stream = await openDuckDBArchiveStream(resolvedDataDir, parsed, { maxRows });
+      const total = stream.total;
+      const count = Math.min(total, maxRows);
+      return {
+        format, contentType, total, count, truncated: total > maxRows, maxRows,
+        chunks: exportChunksFromStream(stream, format, maxRows),
+        read_model: stream.model,
+      };
+    }
     const readModel = require("./read_model");
     if (readModel.readModelEnabled()) {
       const modelDir = process.env.ACADEMIC_READ_MODEL_DIR || undefined;

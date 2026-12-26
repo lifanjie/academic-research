@@ -83,6 +83,19 @@ node tools/duckdb_query_benchmark.js --data-dir data --cold-runs 3 --warm-runs 2
 386.1 ms / 0.09 ms。证据为 `reports/evidence/duckdb-query-after-history-20261226.json` 与
 `reports/evidence/duckdb-query-after-kline-backfill-20261226.json`。
 
+### 主归档单流导出
+
+`createExportStream` / `exportArchiveAsync` 检测到 `archive.duckdb` 后直接用一个只读
+lease 计算 total，再用 `conn.stream` 按归档顺序逐 chunk 读取（每次最多 500 条聚合输出），
+不经 `.cache/readmodel`、不分页重跑 SQL。生成器结束或调用方提前 `return()` 都会关闭连接；
+JSONL/CSV 列顺序与转义、`maxRows`、`truncated` 语义与同步导出一致。旧 JSONL 目录仍走
+原有派生读模型流式路径。
+
+2026-12-26 实测（归档 180,817 条）：`kline latest` 导出 5,000 行 **985 → 286 ms**；
+全库 latest 导出 20,000 行 **10,727 → 522 ms**；全库 latest 176,882 行（100,857,589 字节）
+单流导出 **2,139 ms**。证据：`reports/evidence/duckdb-export-baseline-20261226.json`、
+`duckdb-export-after-20261226.json`、`duckdb-export-full-after-20261226.json`。
+
 ### 已知边界
 
 - 结果缓存与 facets 缓存以文件 stat 指纹失效；同 stat 的被替换文件不会自动识别（正常写入

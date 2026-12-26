@@ -10,7 +10,7 @@ const path = require("path");
 const { LocalArchive } = require("../src/archive.js");
 const { DuckDBArchive } = require("../src/duckdb_archive.js");
 const {
-  queryArchive, queryArchiveAsync, clearArchiveCache,
+  queryArchive, queryArchiveAsync, exportArchive, createExportStream, clearArchiveCache,
   getArchiveMetrics, resetArchiveMetrics,
 } = require("../src/data_access.js");
 const { verify } = require("../tools/read_model.js");
@@ -33,6 +33,12 @@ function comparable(res) {
     items: res.items, facets: res.facets, archive: res.archive,
     data_status: res.meta && res.meta.data_status,
   };
+}
+
+async function collectChunks(gen) {
+  const chunks = [];
+  for await (const chunk of gen) chunks.push(chunk);
+  return chunks;
 }
 
 function seedArchive(dir) {
@@ -164,6 +170,75 @@ test("primary DuckDB direct SQL supports concurrent readers and verify covers ev
     assert.equal(v.fallbacks, 0);
     assert.ok(v.queries_checked >= 17);
     assert.equal(v.query_modes["direct-sql"], v.queries_checked);
+  } finally {
+    clearArchiveCache();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("primary DuckDB export stream equals sync export for JSONL/CSV, filters, truncation and empty", async () => {
+  const dir = tmpDir("ar-duckdb-export-stream-");
+  try {
+    seedArchive(dir);
+    clearArchiveCache();
+    const cases = [
+      { format: "jsonl", query: { capability: "quote", latest: true } },
+      { format: "csv", query: { capability: "quote", latest: true } },
+      { format: "jsonl", query: { latest: true, q: "shared", order: "asc" } },
+      { format: "csv", query: { latest: true, q: "SH600519" }, maxRows: 2 },
+      { format: "jsonl", query: { latest: true }, maxRows: 3 },
+      { format: "jsonl", query: { latest: true, q: "no-such-keyword-xyz" } },
+      { format: "csv", query: { latest: true, q: "no-such-keyword-xyz" } },
+    ];
+    for (const c of cases) {
+      const expected = exportArchive(dir, c.query, { format: c.format, maxRows: c.maxRows });
+      const out = await createExportStream(dir, c.query, { format: c.format, maxRows: c.maxRows });
+      assert.equal(out.read_model.engine, "duckdb");
+      assert.equal(out.read_model.query_mode, "direct-sql-stream");
+      assert.equal(out.total, expected.total);
+      assert.equal(out.count, expected.count);
+      assert.equal(out.truncated, expected.truncated);
+      assert.equal(out.contentType, expected.contentType);
+      const chunks = await collectChunks(out.chunks);
+      assert.equal(chunks.join(""), expected.body, `stream body differs for ${JSON.stringify(c)}`);
+      assert.equal(getArchiveMetrics().sql_readers_active, 0, "stream lease must be released");
+    }
+  } finally {
+    clearArchiveCache();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("primary DuckDB export stream releases its reader on early cancellation and writers still work", async () => {
+  const dir = tmpDir("ar-duckdb-export-cancel-");
+  try {
+    const archive = new LocalArchive(dir, { backend: "duckdb" });
+    const records = [];
+    for (let i = 0; i < 600; i++) {
+      records.push({
+        key: `sh600519|2026-01-${String((i % 28) + 1).padStart(2, "0")}|${i}`,
+        source: "synthetic_a", authorization: "synthetic", data_status: "sample",
+        value: { date: "2026-01-01", close: 100 + i },
+      });
+    }
+    archive.append("quote", records, { batch_id: "export-cancel-fixture" });
+    clearArchiveCache();
+    const out = await createExportStream(dir, { capability: "quote", latest: true }, { format: "jsonl" });
+    assert.ok(out.count > 500);
+    const iterator = out.chunks[Symbol.asyncIterator]();
+    const first = await iterator.next();
+    assert.equal(first.done, false);
+    assert.ok(first.value.endsWith("\n"));
+    assert.equal(getArchiveMetrics().sql_readers_active, 1, "stream reader should be active while paused");
+    await iterator.return();
+    assert.equal(getArchiveMetrics().sql_readers_active, 0, "early return must close the stream lease");
+
+    archive.append("quote", [{
+      key: "after-export-cancel", source: "synthetic_a", authorization: "synthetic",
+      data_status: "sample", value: { date: "2026-01-01", close: 1 },
+    }], { batch_id: "export-cancel-append" });
+    const after = await queryArchiveAsync(dir, { capability: "quote", latest: true, limit: 1, q: "after-export-cancel" });
+    assert.equal(after.total, 1);
   } finally {
     clearArchiveCache();
     fs.rmSync(dir, { recursive: true, force: true });
