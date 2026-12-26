@@ -297,7 +297,7 @@
 - 域：市场行情
 - 主键：`code|date`（code 为带市场前缀的股票代码（如 sh600519），date 为交易日）
 - 默认参数：`{"code":"sh600519","limit":5}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -317,7 +317,7 @@
 - 域：市场行情
 - 主键：`code|date`（code 为带市场前缀的股票代码，date 为 K 线日期）
 - 默认参数：`{"code":"sh600519","period":"day","count":5}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -337,7 +337,7 @@
 - 域：市场关注
 - 主键：`category|rank`（category 为榜单类型，rank 为榜内排名）
 - 默认参数：`{"category":"stock"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -362,7 +362,7 @@
 - 域：基本面
 - 主键：`code|report_period|metric`（code 为股票代码，report_period 为报告期，metric 为指标名）
 - 默认参数：`{"code":"sh600519"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -378,7 +378,7 @@
 - 域：市场行情
 - 主键：`code|name`（code 优先，缺省时使用 name）
 - 默认参数：`{}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -402,7 +402,7 @@
 - 域：资金面
 - 主键：`period|name`（周期 + 同花顺行业名称 唯一标识一条行业资金流记录）
 - 默认参数：`{"period":"即时","limit":90}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -425,7 +425,7 @@
 - 域：资金面
 - 主键：`code|date`（code 为股票代码，date 为交易日）
 - 默认参数：`{"code":"sh600519"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -455,7 +455,7 @@ A 股个股当日分钟级资金流（东方财富 push2 fflow/kline/get klt=1�
 - 域：资金面
 - 主键：`code|time`（code 为带市场前缀的 A 股代码，time 为分钟时间）
 - 默认参数：`{"code":"sh600519","limit":500}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -473,7 +473,7 @@ A 股个股实时资金流批量快照（东方财富 push2 ulist.np 的 f62/f18
 - 域：资金面
 - 主键：`code`（证券代码唯一标识一只股票的实时资金流快照）
 - 默认参数：`{"codes":"sh600519,sz000001"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -491,7 +491,7 @@ A 股个股实时资金流批量快照（东方财富 push2 ulist.np 的 f62/f18
 - 域：资金面
 - 主键：`date|code`（date 为上榜日期，code 为股票代码）
 - 默认参数：`{}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -523,7 +523,7 @@ A 股个股实时资金流批量快照（东方财富 push2 ulist.np 的 f62/f18
 - 域：资讯
 - 主键：`time|title`（time 为发布时间，title 为资讯标题）
 - 默认参数：`{"limit":5}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -540,7 +540,7 @@ A 股个股实时资金流批量快照（东方财富 push2 ulist.np 的 f62/f18
 - 域：宏观
 - 主键：`indicator|period`（indicator 为指标标识，period 为统计期）
 - 默认参数：`{}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -556,7 +556,7 @@ A 股交易日历：按日期给出是否开市，以及本周/本月/本季/本
 - 域：市场日历
 - 主键：`date`（date 为日期（YYYY-MM-DD））
 - 默认参数：`{}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -574,7 +574,7 @@ A 股交易日历：按日期给出是否开市，以及本周/本月/本季/本
 - 域：技术面
 - 主键：`code|date`（code 为带市场前缀的股票代码，date 为交易日）
 - 默认参数：`{"code":"sh600519","count":5}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -644,7 +644,7 @@ A 股交易日历：按日期给出是否开市，以及本周/本月/本季/本
 - 域：股本股东
 - 主键：`code|report_period`（code 为带市场前缀的股票代码，report_period 为股东户数统计截止日）
 - 默认参数：`{"code":"sh600519","limit":8}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -669,7 +669,7 @@ A 股交易日历：按日期给出是否开市，以及本周/本月/本季/本
 - 域：股本股东
 - 主键：`code|report_period|holder_scope|rank`（code 为带市场前缀的股票代码，report_period 为报告期，holder_scope 为股东名册类型，rank 为名次）
 - 默认参数：`{"code":"sh600519"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -692,7 +692,7 @@ A 股交易日历：按日期给出是否开市，以及本周/本月/本季/本
 - 域：股本股东
 - 主键：`code|report_period`（code 为带市场前缀的股票代码，report_period 为报告期）
 - 默认参数：`{"code":"sh600519","limit":8}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -727,7 +727,7 @@ A 股交易日历：按日期给出是否开市，以及本周/本月/本季/本
 - 域：市场日历
 - 主键：`date|code`（date 为查询日期，code 为带市场前缀的证券代码）
 - 默认参数：`{}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -748,7 +748,7 @@ A 股交易日历：按日期给出是否开市，以及本周/本月/本季/本
 - 域：市场参考
 - 主键：`index_code|code`（index_code 为指数代码，code 为成分股代码）
 - 默认参数：`{"index":"sh000300","limit":300}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -770,7 +770,7 @@ A 股股份回购事件（对应 ashareapi /v1/buyback）：计划回购价格/�
 - 域：股本股东
 - 主键：`code|start_date`（code 为带市场前缀的股票代码，start_date 为回购起始时间）
 - 默认参数：`{"limit":10}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -799,7 +799,7 @@ A 股股份回购事件（对应 ashareapi /v1/buyback）：计划回购价格/�
 - 域：交易参考
 - 主键：`code|date|trade_price|buyer|seller|volume`（code、交易日期、成交价、买卖营业部与成交量组合唯一标识一笔大宗交易）
 - 默认参数：`{"code":"sh600519","limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -823,7 +823,7 @@ A 股股份回购事件（对应 ashareapi /v1/buyback）：计划回购价格/�
 - 域：市场情绪
 - 主键：`date|code`（date 为查询日期，code 为带市场前缀的证券代码）
 - 默认参数：`{"limit":500}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -851,7 +851,7 @@ A 股股份回购事件（对应 ashareapi /v1/buyback）：计划回购价格/�
 - 域：市场情绪
 - 主键：`date|code`（date 为查询日期，code 为带市场前缀的证券代码）
 - 默认参数：`{"limit":500}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -879,7 +879,7 @@ A 股股份回购事件（对应 ashareapi /v1/buyback）：计划回购价格/�
 - 域：股本股东
 - 主键：`code|date`（code 为带市场前缀的证券代码，date 为解禁时间）
 - 默认参数：`{"code":"sh600000","limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -904,7 +904,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：新股发行
 - 主键：`company_name|review_date`（company_name 为企业名称，review_date 为上会日期）
 - 默认参数：`{"limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -928,7 +928,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：交易参考
 - 主键：`code|date|reason`（code、上榜日期与上榜原因组合唯一标识一条龙虎榜机构记录）
 - 默认参数：`{"limit":100}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -955,7 +955,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：交易参考
 - 主键：`seat_code|date`（seat_code 为营业部代码，date 为上榜日期；代码缺失时用营业部名称）
 - 默认参数：`{"limit":100}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -976,7 +976,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：交易参考
 - 主键：`code|date|side|rank`（code、上榜日期、买卖方向与名次组合唯一标识一个席位）
 - 默认参数：`{"code":"sh603991","date":"2026-12-15","limit":10}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -999,7 +999,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：交易参考
 - 主键：`period|seat_name`（统计周期与营业部名称组合唯一标识一条胜率排行记录）
 - 默认参数：`{"period":"近一月","limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1028,7 +1028,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：研报观点
 - 主键：`stock_code|date|report_title|institution`（股票代码、报告日期、报告名称与机构组合唯一标识一条研报）
 - 默认参数：`{"code":"sh600519","limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1058,7 +1058,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：宏观
 - 主键：`curve_name|date`（曲线名称与日期组合唯一标识一条收益率记录）
 - 默认参数：`{"limit":100}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1080,7 +1080,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：宏观
 - 主键：`date`（日期唯一标识一天的收益率曲线记录）
 - 默认参数：`{"limit":100}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1105,7 +1105,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：交易参考
 - 主键：`period|code`（统计周期与证券代码组合唯一标识一条机构统计记录）
 - 默认参数：`{"period":"近一月","limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1133,7 +1133,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：交易参考
 - 主键：`period|seat_name`（统计周期与营业部名称组合唯一标识一条营业部成交统计记录）
 - 默认参数：`{"period":"近一月","limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1153,7 +1153,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：公告
 - 主键：`code|date|title`（证券代码、公告日期与公告标题组合唯一标识一条公告元数据）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1171,7 +1171,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：市场情绪
 - 主键：`code`（证券代码唯一标识当日跌停板池中的个股（按日期归档））
 - 默认参数：`{"limit":500}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1198,7 +1198,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：市场情绪
 - 主键：`code`（证券代码唯一标识当日强势股池中的个股（按日期归档））
 - 默认参数：`{"limit":500}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1225,7 +1225,7 @@ IPO 上会/审核 pipeline（对应 ashareapi /v1/ipo 新股审核方向）：�
 - 域：市场情绪
 - 主键：`code`（证券代码唯一标识当日昨日涨停池中的个股（按日期归档））
 - 默认参数：`{"limit":500}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1252,7 +1252,7 @@ A 股公司简况（对应 ashareapi /v1/profile 公司资料方向）：公司�
 - 域：公司资料
 - 主键：`code`（A 股代码唯一标识一家公司的简况记录）
 - 默认参数：`{"code":"sh600519"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1292,7 +1292,7 @@ A 股主营构成（按产品/地区/行业分类的营收、成本、利润与�
 - 域：公司资料
 - 主键：`code|report_date|category_type|composition`（证券代码、报告日期、分类类型与主营构成组合唯一标识一条主营构成记录）
 - 默认参数：`{"code":"sh600519","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1315,7 +1315,7 @@ ETF 行情列表（对应 ashareapi /v1/etf 的 ETF 行情方向）：代码/名
 - 域：ETF
 - 主键：`code`（基金代码唯一标识一只 ETF 的行情记录（按日期归档））
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1340,7 +1340,7 @@ ETF 行情列表（对应 ashareapi /v1/etf 的 ETF 行情方向）：代码/名
 - 域：可转债
 - 主键：`code`（转债代码唯一标识一只可转债的行情记录（按日期归档））
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1366,7 +1366,7 @@ ETF 行情列表（对应 ashareapi /v1/etf 的 ETF 行情方向）：代码/名
 - 域：可转债
 - 主键：`code`（转债代码唯一标识一只可转债的条款与估值快照（按日期归档））
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1397,7 +1397,7 @@ A 股股本变动（对应 ashareapi snapshot 的股本方向）：证券代码/
 - 域：公司资料
 - 主键：`code|change_date|change_reason`（证券代码、变动日期与变动原因组合唯一标识一条股本变动记录）
 - 默认参数：`{"code":"sh600519","limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1430,7 +1430,7 @@ A 股估值/市值历史序列（对应 ashareapi snapshot 的估值与市值方
 - 域：估值
 - 主键：`code|indicator|date`（证券代码、估值指标与日期组合唯一标识一条估值历史记录）
 - 默认参数：`{"code":"sh600519","indicator":"市盈率(TTM)","period":"近一年","limit":30}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1447,7 +1447,7 @@ A 股估值/市值历史序列（对应 ashareapi snapshot 的估值与市值方
 - 域：股东股本
 - 主键：`code|change_date|controller_name|control_type`（证券代码、变动日期、实际控制人名称与控制类型组合唯一标识一条控制人持股变动记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1467,7 +1467,7 @@ A 股全市场实时行情快照（对应 ashareapi snapshot 的价格与盘口�
 - 域：行情
 - 主键：`code`（证券代码唯一标识一只 A 股的实时行情快照（按日期归档））
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1527,7 +1527,7 @@ A 股全市场实时行情快照（对应 ashareapi snapshot 的价格与盘口�
 - 域：板块题材
 - 主键：`date|concept_name`（日期与概念名称组合唯一标识一条概念题材动态）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1544,7 +1544,7 @@ A 股全市场实时行情快照（对应 ashareapi snapshot 的价格与盘口�
 - 域：板块题材
 - 主键：`board_type|symbol|date`（板块类型、板块名称与日期组合唯一标识一条板块指数历史记录）
 - 默认参数：`{"board_type":"industry","symbol":"半导体","limit":30}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1565,7 +1565,7 @@ A 股业绩预告（对应 ashareapi 事件/财务方向）：报告期、证券
 - 域：财务事件
 - 主键：`report_date|code|indicator`（报告期、证券代码与预测指标组合唯一标识一条业绩预告记录）
 - 默认参数：`{"report_date":"20260930","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1588,7 +1588,7 @@ A 股定期报告预约披露时间（对应 ashareapi disclosure 方向）：�
 - 域：财务事件
 - 主键：`report_date|market|code`（报告期、市场板块与证券代码组合唯一标识一条预约披露记录）
 - 默认参数：`{"market":"沪深A股","report_date":"20260930","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1609,7 +1609,7 @@ A 股业绩快报（对应 ashareapi 财务/事件方向）：报告期、证券
 - 域：财务事件
 - 主键：`report_date|code`（报告期与证券代码组合唯一标识一条业绩快报）
 - 默认参数：`{"report_date":"20260930","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1637,7 +1637,7 @@ A 股业绩报表（对应 ashareapi 财务/事件方向）：报告期、证券
 - 域：财务事件
 - 主键：`report_date|code`（报告期与证券代码组合唯一标识一条业绩报表）
 - 默认参数：`{"report_date":"20260930","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1665,7 +1665,7 @@ A 股股权质押市场概况（对应 ashareapi 股东风险/事件方向）：
 - 域：股东风险
 - 主键：`trade_date`（交易日期唯一标识一条股权质押市场概况记录）
 - 默认参数：`{"limit":30}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1685,7 +1685,7 @@ A 股股权质押市场概况（对应 ashareapi 股东风险/事件方向）：
 - 域：股东风险
 - 主键：`code|shareholder|pledge_start_date|pledge_shares|announcement_date`（证券代码、股东名称、质押开始日期、质押数量与公告日期组合唯一标识一条质押明细）
 - 默认参数：`{"code":"sz002008","limit":30}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1711,7 +1711,7 @@ A 股股权质押市场概况（对应 ashareapi 股东风险/事件方向）：
 - 域：股东风险
 - 主键：`code|person|change_date|change_shares|filing_date`（公司代码、姓名、变动日期、变动数与填报日期组合唯一标识一条董监高持股变动）
 - 默认参数：`{"code":"sh600000","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1736,7 +1736,7 @@ A 股股权质押市场概况（对应 ashareapi 股东风险/事件方向）：
 - 域：股东风险
 - 主键：`code|person|change_date|change_shares|shares_after`（证券代码、姓名、变动日期、变动股数与变动后持股数组合唯一标识一条北交所董监高持股变动）
 - 默认参数：`{"code":"bj430489","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1758,7 +1758,7 @@ A 股董监高及相关人员持股变动（对应 ashareapi 高管/事件方向
 - 域：股东风险
 - 主键：`code|person|change_date|change_direction|change_shares|change_channel`（证券代码、变动人、变动日期、方向、变动数量与途径组合唯一标识一条持股变动）
 - 默认参数：`{"code":"sz002008","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1780,7 +1780,7 @@ A 股机构调研统计（对应 ashareapi 机构调研/事件方向）：证券
 - 域：机构动向
 - 主键：`code|reception_date|announcement_date|reception_mode`（证券代码、接待日期、公告日期与接待方式组合唯一标识一条机构调研统计）
 - 默认参数：`{"date":"20261201","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1802,7 +1802,7 @@ A 股机构调研明细（对应 ashareapi 机构调研/事件方向）：证券
 - 域：机构动向
 - 主键：`code|research_date|announcement_date|institution|reception_mode`（证券代码、调研日期、公告日期、调研机构与接待方式组合唯一标识一条机构调研明细）
 - 默认参数：`{"date":"20261201","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1826,7 +1826,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：机构动向
 - 主键：`code|research_date|announcement_date`（证券代码、调研日期与公告日期组合唯一标识一次机构调研的调研对象汇总）
 - 默认参数：`{"date":"20261201","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1847,7 +1847,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：资金动向
 - 主键：`trade_date|code`（信用交易日期与标的证券代码组合唯一标识一条融资融券明细）
 - 默认参数：`{"date":"20261215","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1868,7 +1868,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：资金动向
 - 主键：`trade_date`（信用交易日期唯一标识一条沪市融资融券汇总记录）
 - 默认参数：`{"start_date":"20261201","end_date":"20261215","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1887,7 +1887,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：资金动向
 - 主键：`trade_date`（交易日期唯一标识一条北向资金历史流向记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1913,7 +1913,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：资金动向
 - 主键：`trade_date`（交易日期唯一标识一条南向资金历史流向记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1939,7 +1939,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：资金动向
 - 主键：`trade_date`（持股日期唯一标识个股北向持股的一条日度记录）
 - 默认参数：`{"code":"sh600519","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1960,7 +1960,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：资金动向
 - 主键：`trade_date|institution`（持股日期与机构名称组合唯一标识一条个股北向持股机构明细）
 - 默认参数：`{"code":"sh600519","start_date":"20240801","end_date":"20240816","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1982,7 +1982,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：ETF
 - 主键：`trade_date|code`（统计日期与基金代码组合唯一标识一只 ETF 的份额记录）
 - 默认参数：`{"date":"20261215","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -1999,7 +1999,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：指数
 - 主键：`trade_date|index_code|code`（日期、指数代码与成分券代码组合唯一标识一条指数成分权重）
 - 默认参数：`{"index":"000300","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2021,7 +2021,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：指数
 - 主键：`trade_date|index_code|code`（日期、指数代码与成分券代码组合唯一标识一条指数成分名单记录）
 - 默认参数：`{"index":"000300","limit":300}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2042,7 +2042,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：新股
 - 主键：`code`（证券代码唯一标识一只新股的发行记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2067,7 +2067,7 @@ A 股机构调研对象汇总（供 DSH events_data 的 dy.obj 替换使用）�
 - 域：资金动向
 - 主键：`trade_date|code`（持股日期与股票代码组合唯一标识一只南向持股个股的每日统计）
 - 默认参数：`{"date":"20261215","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2090,7 +2090,7 @@ A股市场活跃度快照（对应 ashareapi 市场情绪方向）：统计日�
 - 域：市场情绪
 - 主键：`trade_date`（统计日期唯一标识一个市场活跃度快照）
 - 默认参数：`{}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2115,7 +2115,7 @@ A股新高/新低股票统计（对应 ashareapi 市场情绪方向）：样本�
 - 域：市场情绪
 - 主键：`universe|trade_date`（样本范围与日期组合唯一标识一条新高新低统计）
 - 默认参数：`{"universe":"all","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2136,7 +2136,7 @@ A股全市场市盈率估值历史（对应 ashareapi 市场估值方向）：�
 - 域：估值
 - 主键：`trade_date`（日期唯一标识一条市场市盈率估值记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2162,7 +2162,7 @@ A股全市场市净率估值历史（对应 ashareapi 市场估值方向）：�
 - 域：估值
 - 主键：`trade_date`（日期唯一标识一条市场市净率估值记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2182,7 +2182,7 @@ A股全市场市净率估值历史（对应 ashareapi 市场估值方向）：�
 - 域：估值
 - 主键：`index_name|trade_date`（指数名称与日期组合唯一标识一条指数市盈率记录）
 - 默认参数：`{"index":"沪深300","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2203,7 +2203,7 @@ A股全市场市净率估值历史（对应 ashareapi 市场估值方向）：�
 - 域：估值
 - 主键：`index_name|trade_date`（指数名称与日期组合唯一标识一条指数市净率记录）
 - 默认参数：`{"index":"沪深300","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2221,7 +2221,7 @@ A股市场股息率历史（对应 ashareapi 市场估值/股息方向）：日�
 - 域：估值
 - 主键：`universe|trade_date`（样本范围与日期组合唯一标识一条市场股息率记录）
 - 默认参数：`{"universe":"上证A股","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2236,7 +2236,7 @@ A股市场股息率历史（对应 ashareapi 市场估值/股息方向）：日�
 - 域：研报观点
 - 主键：`code|rating_date|institution`（股票代码、评级日期与评级机构组合唯一标识一条机构评级记录）
 - 默认参数：`{"code":"sh600519","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2256,7 +2256,7 @@ A 股机构评级汇总（对应 ashareapi rating 的评级分布与目标价字
 - 域：研报观点
 - 主键：`code`（股票代码唯一标识一只股票的机构评级汇总）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2283,7 +2283,7 @@ A 股机构评级汇总（对应 ashareapi rating 的评级分布与目标价字
 - 域：研报观点
 - 主键：`code|year`（股票代码与预测年度组合唯一标识一条盈利预测记录）
 - 默认参数：`{"code":"sh600519","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2302,7 +2302,7 @@ A 股机构评级汇总（对应 ashareapi rating 的评级分布与目标价字
 - 域：研报观点
 - 主键：`code|year`（股票代码与预测年度组合唯一标识一条净利润盈利预测记录）
 - 默认参数：`{"code":"sh600519","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2321,7 +2321,7 @@ MSCI ESG 评级（对应 ashareapi ESG 方向）：股票代码、ESG评分、�
 - 域：ESG
 - 主键：`code`（股票代码唯一标识一条 MSCI ESG 评级记录）
 - 默认参数：`{"market":"CN","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2340,7 +2340,7 @@ MSCI ESG 评级（对应 ashareapi ESG 方向）：股票代码、ESG评分、�
 - 域：机构持仓
 - 主键：`code|report_date`（股票代码与报告期组合唯一标识一条基金持股统计记录）
 - 默认参数：`{"date":"2026-09-30","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2361,7 +2361,7 @@ MSCI ESG 评级（对应 ashareapi ESG 方向）：股票代码、ESG评分、�
 - 域：机构持仓
 - 主键：`fund_code|code|report_date`（基金代码、股票代码与报告期组合唯一标识一条基金持仓明细记录）
 - 默认参数：`{"fund_code":"008286","date":"2026-09-30","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2381,7 +2381,7 @@ A股总市值与GDP的巴菲特指标原始序列（对应 ashareapi 市值/GDP 
 - 域：估值
 - 主键：`trade_date`（日期唯一标识一条巴菲特指标记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2397,7 +2397,7 @@ A股股债利差与均线（对应 ashareapi 股债性价比方向）：日期�
 - 域：估值
 - 主键：`trade_date`（日期唯一标识一条股债利差记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2413,7 +2413,7 @@ A股股债利差与均线（对应 ashareapi 股债性价比方向）：日期�
 - 域：指数
 - 主键：`code`（指数代码唯一标识一条指数清单记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2427,7 +2427,7 @@ ETF 历史日线（对应 ashareapi 专业版 /v1/etf-kline-history 的 time/ope
 - 域：ETF
 - 主键：`code|time`（code 为带市场前缀的 ETF 代码（查询参数），time 为交易日期）
 - 默认参数：`{"code":"sh510300","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2467,7 +2467,7 @@ ETF 历史日线（对应 ashareapi 专业版 /v1/etf-kline-history 的 time/ope
 - 域：指数
 - 主键：`code|time`（code 为带市场前缀的指数代码（查询参数，如 sh000300），time 为交易日期）
 - 默认参数：`{"code":"sh000300","limit":60}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2485,7 +2485,7 @@ ETF 历史日线（对应 ashareapi 专业版 /v1/etf-kline-history 的 time/ope
 - 域：市场行情
 - 主键：`code|time`（code 为带市场前缀的证券代码，time 为分钟时间）
 - 默认参数：`{"code":"sh600519","period":"5","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2502,7 +2502,7 @@ ETF 历史日线（对应 ashareapi 专业版 /v1/etf-kline-history 的 time/ope
 - 域：板块
 - 主键：`code`（板块代码唯一标识一条板块目录记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2517,7 +2517,7 @@ ETF 历史日线（对应 ashareapi 专业版 /v1/etf-kline-history 的 time/ope
 - 域：资讯
 - 主键：`id`（来源文章 id 唯一标识一条快讯）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2534,7 +2534,7 @@ ETF 历史日线（对应 ashareapi 专业版 /v1/etf-kline-history 的 time/ope
 - 域：参考数据
 - 主键：`code`（带市场前缀的证券代码唯一标识一条搜索结果）
 - 默认参数：`{"q":"沪深300","limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2549,7 +2549,7 @@ A 股股票清单（部分对应 ashareapi 专业版 /v1/stocks 的 name/market/
 - 域：参考数据
 - 主键：`code`（带市场前缀的股票代码唯一标识一条股票清单记录）
 - 默认参数：`{"limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2567,7 +2567,7 @@ A 股股票清单（部分对应 ashareapi 专业版 /v1/stocks 的 name/market/
 - 域：市场估值
 - 主键：`change_date|industry_classification|industry_code`（变动日期 + 行业分类 + 行业编码 唯一标识一条行业市盈率记录）
 - 默认参数：`{"symbol":"证监会行业分类","date":"20261218","limit":500}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2591,7 +2591,7 @@ A 股股票清单（部分对应 ashareapi 专业版 /v1/stocks 的 name/market/
 - 域：公司财务
 - 主键：`code|report_date|metric_name`（code（查询参数）+ 报告期日期 + 指标名 唯一标识一条利润表指标）
 - 默认参数：`{"code":"sh600519","statement":"profit","indicator":"按报告期","limit":120}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2614,7 +2614,7 @@ A 股股票清单（部分对应 ashareapi 专业版 /v1/stocks 的 name/market/
 - 域：公司财务
 - 主键：`code|report_date`（股票代码 + 报告期 唯一标识一条财务派生比率记录）
 - 默认参数：`{"code":"sh600519","limit":8}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2653,7 +2653,7 @@ A 股股票清单（部分对应 ashareapi 专业版 /v1/stocks 的 name/market/
 - 域：基金
 - 主键：`code|trade_date`（基金代码 + 份额统计日期 唯一标识一条 ETF 规模估算记录）
 - 默认参数：`{"date":"20261222","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2678,7 +2678,7 @@ A 股股票清单（部分对应 ashareapi 专业版 /v1/stocks 的 name/market/
 - 域：基金
 - 主键：`code`（基金代码唯一标识一条 ETF 档案）
 - 默认参数：`{"code":"sh510300"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2706,7 +2706,7 @@ A 股股票清单（部分对应 ashareapi 专业版 /v1/stocks 的 name/market/
 - 域：基金
 - 主键：`code`（ETF 代码唯一标识一条持仓汇总）
 - 默认参数：`{"code":"sh510300"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2723,7 +2723,7 @@ A 股股票清单（部分对应 ashareapi 专业版 /v1/stocks 的 name/market/
 - 域：基金
 - 主键：`code|market_code|security_code`（ETF 代码 + 市场代码 + 成分证券代码 唯一标识一条申赎篮子估值明细）
 - 默认参数：`{"code":"sh510300","limit":300}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2746,7 +2746,7 @@ ETF 单位净值与累计净值历史（AKShare fund_open_fund_info_em，天天�
 - 域：基金
 - 主键：`code|date`（基金代码（查询参数）+ 净值日期唯一标识一条净值记录）
 - 默认参数：`{"code":"sh510300","limit":60}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2762,7 +2762,7 @@ ETF 每日申购赎回清单（PCF，对应 etf 的 prlistDate/prlistCashBalance
 - 域：基金
 - 主键：`fund_code|trade_date|security_code|market_code`（基金代码 + 交易日期 + 成分证券代码 + 市场代码 唯一标识一条 PCF 成分记录）
 - 默认参数：`{"code":"sh510300","limit":300}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2791,7 +2791,7 @@ AKShare stock_financial_analysis_indicator(symbol, start_year) 的财务分析�
 - 域：公司财务
 - 主键：`code|report_date`（code（查询参数）+ report_date 唯一标识一条财务分析指标记录）
 - 默认参数：`{"code":"sh600519","start_year":"2024","limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2826,7 +2826,7 @@ AKShare stock_financial_analysis_indicator(symbol, start_year) 的财务分析�
 - 域：基金
 - 主键：`fund_code|latest_trade_date`（基金代码 + 最新交易日 唯一标识一条 ETF 净值快照）
 - 默认参数：`{"limit":500}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2854,7 +2854,7 @@ AKShare stock_financial_analysis_indicator(symbol, start_year) 的财务分析�
 - 域：公司财务
 - 主键：`code|report_date|metric_name`（code（查询参数）+ report_date + metric_name 唯一标识一条关键指标记录）
 - 默认参数：`{"code":"sh600519","indicator":"按报告期","limit":300}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2876,7 +2876,7 @@ AKShare stock_us_hist_sina 个股历史行情及 index_us_daily_sina 指数日�
 - 域：美股行情
 - 主键：`symbol|date`（symbol 为美股代码，date 为交易日）
 - 默认参数：`{"symbol":"AAPL","count":5}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2895,7 +2895,7 @@ AKShare stock_us_hist_sina 个股历史行情及 index_us_daily_sina 指数日�
 - 域：期货行情
 - 主键：`code|date`（期货代码和交易日唯一标识一根日线）
 - 默认参数：`{"code":"hf_CL","count":500}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2914,7 +2914,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：期货行情
 - 主键：`code|date|time`（code（含市场前缀）+ date + time 唯一标识一条快照）
 - 默认参数：`{"codes":"hf_CL,hf_GC"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2942,7 +2942,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：外汇行情
 - 主键：`pair|time`（pair + time 唯一标识一条快照）
 - 默认参数：`{}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2961,7 +2961,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：美股行情
 - 主键：`code|time`（code（DSH 风格美股代码）+ time（行情时间）唯一标识一条美股实时报价）
 - 默认参数：`{"codes":"usAAPL,usNVDA"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -2985,7 +2985,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：L2 微观结构
 - 主键：`code|time`（代码 + 分钟时间）
 - 默认参数：`{"code":"sh600519"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3002,7 +3002,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：L2 微观结构
 - 主键：`code|time|price|volume`（代码 + 时间 + 价格 + 成交量）
 - 默认参数：`{"code":"sh600519","limit":200}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3020,7 +3020,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：L2 微观结构
 - 主键：`code|time|side|price`（代码 + 时间 + 方向 + 价格）
 - 默认参数：`{"code":"sh600519","limit":200}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3038,7 +3038,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：L2 微观结构
 - 主键：`code|date`（代码 + 交易日）
 - 默认参数：`{"code":"sh600519","limit":100}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3055,7 +3055,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：L2 微观结构
 - 主键：`code|time`（代码 + 分钟时间）
 - 默认参数：`{"code":"sh600519"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3073,7 +3073,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：L2 微观结构
 - 主键：`date|rank`（交易日 + 排名）
 - 默认参数：`{"limit":100}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3092,7 +3092,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：L2 微观结构
 - 主键：`code|time|price|volume`（代码 + 时间 + 价格 + 成交量）
 - 默认参数：`{"code":"sh600519","limit":2000}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3110,7 +3110,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：市场情绪
 - 主键：`date`（交易日）
 - 默认参数：`{"limit":9}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3127,7 +3127,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：板块题材
 - 主键：`date|theme`（交易日 + 题材）
 - 默认参数：`{"date":"2026-12-23","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3144,7 +3144,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：市场情绪
 - 主键：`date|code`（交易日 + 代码）
 - 默认参数：`{"code":"sh600519","limit":20}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3163,7 +3163,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：资金动向
 - 主键：`date|code`（交易日 + 代码）
 - 默认参数：`{"limit":300}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3184,7 +3184,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：市场情绪
 - 主键：`date`（交易日）
 - 默认参数：`{"date":"2026-12-23"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3204,7 +3204,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：市场情绪
 - 主键：`date|code`（交易日 + 代码）
 - 默认参数：`{"date":"2026-12-23","limit":100}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3223,7 +3223,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：龙虎榜
 - 主键：`date|code|group_name|seat_name`（交易日 + 代码 + 榜单组 + 营业部）
 - 默认参数：`{"code":"sh600519","date":"2026-12-23"}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3246,7 +3246,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：龙虎榜
 - 主键：`date|code`（交易日 + 代码）
 - 默认参数：`{"date":"2026-12-23","limit":100}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3269,7 +3269,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：资金动向
 - 主键：`date|broker_id`（交易日 + 营业部 ID）
 - 默认参数：`{"date":"2026-12-23","limit":100}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|
@@ -3289,7 +3289,7 @@ AKShare 外盘实时行情和国内连续合约快照。国内使用源交易日
 - 域：资金动向
 - 主键：`report_date|plate_code`（报告期 + 板块代码）
 - 默认参数：`{"report_date":"2026-09-30","limit":50}`
-- 分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 
 | 字段 | 类型 | 单位 | 说明 |
 |---|---|---|---|

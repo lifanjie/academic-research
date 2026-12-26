@@ -3,7 +3,7 @@
 由 `node tools/generate_data_docs.js` 从 `src/catalog.js` 与 `config/data_sources.json` 生成；请勿手改。
 
 - 记录结构版本：v2
-- 归档分区：按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl
+- 归档分区：所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序
 - 数据状态：`synthetic` provider 为 `data_status=sample`；已启用的开放许可 provider 为 `open-licensed`，每条记录带 `authorization_ref`。
 
 ## 1. 归档记录结构

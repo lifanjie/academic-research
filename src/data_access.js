@@ -15,6 +15,7 @@ const {
   CAPABILITY_IDS, DEFAULT_PARAMS, getCapability,
 } = require("./catalog");
 const { LocalArchive } = require("./archive");
+const { DuckDBArchive } = require("./duckdb_archive");
 const { SyntheticProvider } = require("./synthetic_provider");
 const { ProviderService } = require("./service");
 const { runCheck, logSummary } = require("./integrity");
@@ -48,6 +49,10 @@ function readArchiveMeta(dataDir) {
     dir, exists: false, created_at: null, updated_at: null,
     version: null, record_schema: null, capabilities: {},
   };
+  if (!fs.existsSync(manifestPath) && fs.existsSync(path.join(dir, "archive.duckdb"))) {
+    const stats = new DuckDBArchive(dir, { readOnly: true }).stats();
+    return { ...base, exists: true, storage: "duckdb", updated_at: stats.updated_at || null, version: 1, record_schema: RECORD_SCHEMA_VERSION, capabilities: stats.capabilities || {} };
+  }
   if (!fs.existsSync(manifestPath)) return base;
   try {
     const m = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
@@ -143,7 +148,7 @@ function dedupeLatest(rows) {
 }
 
 /**
- * 归档只读视图缓存（数据 API / MCP / 后台共用）。
+ * 归档只读视图缓存（数据 API / MCP / 后台共用）。主存储为 DuckDB，旧 JSONL 仅在迁移兼容目录使用。
  *
  * 以 manifest.json 的 stat 指纹（mtimeNs:size:ino）作为失效依据：任何一次 LocalArchive.append
  * 都会原子替换 manifest.json，指纹随之变化，下一次查询自动重建缓存。
@@ -174,11 +179,15 @@ function resetArchiveMetrics() {
 
 function manifestFingerprint(dir) {
   const manifestPath = path.join(dir, "manifest.json");
+  const duckPath = path.join(dir, "archive.duckdb");
   try {
     const st = fs.statSync(manifestPath, { bigint: true });
     return { exists: true, stamp: `${st.mtimeNs}:${st.size}:${st.ino}` };
   } catch (err) {
-    return { exists: false, stamp: "missing" };
+    try {
+      const st = fs.statSync(duckPath, { bigint: true });
+      return { exists: true, stamp: `duckdb:${st.mtimeNs}:${st.size}:${st.ino}`, duckdb: true };
+    } catch (err2) { return { exists: false, stamp: "missing" }; }
   }
 }
 
@@ -194,7 +203,8 @@ function getArchiveView(dataDir) {
   let view;
   if (fp.exists) {
     const archive = new LocalArchive(dir, { readOnly: true });
-    view = { stamp: fp.stamp, exists: true, archive, manifest: archive.manifest, caps: new Map() };
+    const manifest = archive.manifest || (fp.duckdb ? archive.stats() : null) || { capabilities: {} };
+    view = { stamp: fp.stamp, exists: true, archive, manifest, caps: new Map() };
   } else {
     view = {
       stamp: fp.stamp, exists: false, archive: null,
@@ -356,8 +366,7 @@ function queryArchive(dataDir, query) {
 }
 
 /**
- * 归档查询的异步入口：当 DuckDB 派生读模型可用且与当前 manifest 指纹一致时由读模型提供结果
- * （响应 meta.read_model 标记 engine=duckdb），否则自动回退 queryArchive（JSONL 视图）。
+ * 归档查询的异步入口：当派生读模型可用时使用它，否则直接查询主 DuckDB 归档。
  * 校验规则、返回结构（除 meta.read_model 这一附加字段）与 queryArchive 一致；读模型异常绝不外抛。
  */
 async function queryArchiveAsync(dataDir, query) {

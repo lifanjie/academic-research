@@ -7,6 +7,8 @@ After=network.target
 Type=simple
 WorkingDirectory=/opt/academic-research
 Environment=NODE_ENV=production
+Environment=ACADEMIC_STORAGE_BACKEND=duckdb
+Environment=ACADEMIC_UPSTREAM_MODE=realtime-only
 Environment=NODE_OPTIONS=--max-old-space-size=512
 EnvironmentFile=/etc/academic-research/admin.env
 ExecStart=/usr/local/bin/node admin/server.js --host 127.0.0.1 --port 8766 --data-dir /opt/academic-research/data --keys-file /opt/academic-research/logs/api_keys.json --call-log /opt/academic-research/logs/api_calls.jsonl --cookie-secure

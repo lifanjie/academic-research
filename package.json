@@ -41,7 +41,8 @@
     "history:download-full": "node tools/download_full_history.js --out .cache/history-full --latest false --json",
     "history:verify-full": "node tools/verify_history_mirror.js --mirror .cache/history-full --data-dir data --json",
     "release:verify-data": "node tools/release.js verify-data --json",
-    "release:sync-data": "node tools/release.js sync-data"
+    "release:sync-data": "node tools/release.js sync-data",
+    "storage:migrate-duckdb": "node tools/migrate_to_duckdb.js"
   },
   "engines": {
     "node": ">=18"

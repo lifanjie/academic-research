@@ -15,6 +15,7 @@ const crypto = require("crypto");
 const { URL } = require("url");
 
 const ROOT = path.resolve(__dirname, "..");
+const { DuckDBArchive } = require(path.join(ROOT, "src", "duckdb_archive.js"));
 const STATIC_DIR = path.join(__dirname, "static");
 const DEFAULT_DATA_DIR = path.join(ROOT, "data");
 const { Aggregator } = require(path.join(ROOT, "index.js"));
@@ -256,6 +257,9 @@ function readSignedJson(req) {
 }
 
 function appendJsonl(file, obj) {
+  if (process.env.ACADEMIC_STORAGE_BACKEND === "duckdb" && path.resolve(file).startsWith(path.join(ROOT, "data") + path.sep)) {
+    return new DuckDBArchive(path.join(ROOT, "data"), { backend: "duckdb" }).appendLog(path.basename(file, ".jsonl"), obj);
+  }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.appendFileSync(file, JSON.stringify(obj) + "\n", "utf8");
 }

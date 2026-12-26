@@ -180,7 +180,7 @@ function keyFor(capability, params, row) {
 /**
  * 多源聚合器：只接受通过 ProviderService 合规门禁的 provider；
  * 聚合结果保留每条记录的来源；不静默覆盖冲突，冲突以 conflict 列表标出；
- * 可选写入 LocalArchive 本地 JSONL 归档。
+ * 可选写入 LocalArchive 本地 DuckDB 归档。
  */
 class Aggregator {
   /**
@@ -197,6 +197,9 @@ class Aggregator {
   }
 
   async aggregate(capability, params, options) {
+    if (process.env.ACADEMIC_UPSTREAM_MODE === "realtime-only") {
+      throw new Error("历史归档聚合已停用：DuckDB-only 模式只允许实时网关访问上游");
+    }
     const p = params || {};
     const sourceResults = [];
     const errors = [];

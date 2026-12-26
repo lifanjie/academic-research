@@ -5,14 +5,21 @@ const path = require("path");
 const crypto = require("crypto");
 const { RECORD_SCHEMA_VERSION } = require("./catalog");
 const { ALLOWED_AUTHORIZATION } = require("./service");
+const { DuckDBArchive } = require("./duckdb_archive");
 
 /**
- * 本地归档层：把归一化记录按 capability 分区写入 JSONL，并维护 manifest.json。
+ * 本地归档层：把归一化记录追加写入 DuckDB 文件。旧 JSONL 仅用于迁移兼容。
  * 每条记录保留来源 provider、授权类型、data_status 与归档时间，支持后续多源对拍。
  */
 class LocalArchive {
   constructor(archiveDir, opts) {
     this.dir = path.resolve(archiveDir);
+    this.backend = (opts && opts.backend) || process.env.ACADEMIC_STORAGE_BACKEND
+      || (fs.existsSync(path.join(this.dir, "archive.duckdb")) ? "duckdb" : "jsonl");
+    if (this.backend === "duckdb") {
+      this.duckdb = new DuckDBArchive(this.dir, opts);
+      return;
+    }
     this.now = (opts && opts.now) || (() => Date.now());
     this.readOnly = Boolean(opts && opts.readOnly);
     // 只读打开（数据 API / 后台浏览）不创建目录，避免只读接口产生文件系统副作用。
@@ -59,6 +66,7 @@ class LocalArchive {
    * 返回 {file, written, total_records}
    */
   append(capability, records, meta) {
+    if (this.duckdb) return this.duckdb.append(capability, records, meta);
     if (this.readOnly) throw new Error("LocalArchive 以只读模式打开，禁止 append");
     if (!Array.isArray(records) || records.length === 0) {
       return { file: null, written: 0, total_records: this._total(capability) };
@@ -133,6 +141,7 @@ class LocalArchive {
 
   /** 读取某 capability 的全部归档记录（按写入顺序）。 */
   read(capability) {
+    if (this.duckdb) return this.duckdb.read(capability);
     const cap = this.manifest.capabilities[capability];
     if (!cap || !cap.files) return [];
     const out = [];
@@ -153,6 +162,7 @@ class LocalArchive {
   }
 
   stats() {
+    if (this.duckdb) return this.duckdb.stats();
     return {
       dir: this.dir,
       exists: fs.existsSync(this.manifestPath),

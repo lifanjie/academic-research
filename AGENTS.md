@@ -14,8 +14,8 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - **数据与契约**：`src/catalog.js` 是能力/字段/主键/默认参数/记录结构 v2 的唯一契约；`src/integrity.js` 与 `src/archive.js` 负责校验；`data/` 是本地归档事实来源。
 - **只读访问**：`api/server.js`（HTTP REST + `POST /mcp`，默认 `127.0.0.1:8787`）、`mcp/server.js`（stdio）、`src/data_access.js`（共享核心）；生产 8787 强制 API Key（`--require-key`）。
 - **后台管理**：`admin/server.js`，localhost/生产回环 8766；强制密码、HttpOnly Cookie、CSRF、CSP、无会员管理。后台与 CLI 共用 `src/integrity.js`、`src/catalog.js`、`src/data_access.js`。
-- **2026-12-25 实测基线**（只作漂移参照，不作实时结论）：
-  - catalog 130 个能力；归档 123 个能力 / 155 文件 / 32,659 条；结构 v2 32,606、legacy 53；`errors=0`；append-only 重复快照 WARN 2,741 条（非损坏）；synthetic provider 契约 130/130 通过。
+- **2026-12-26 DuckDB 迁移基线**（只作漂移参照，不作实时结论）：
+  - catalog 130 个能力；DuckDB 归档 123 个能力 / 1 文件 / 32,664 条；结构 v2 32,664、legacy 0；`errors=0`；append-only 重复快照 WARN 3,079 条（非损坏）；synthetic provider 契约 130/130 通过。
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
   - `npm test` 593 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。
@@ -59,8 +59,8 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - 外部数据源只有在许可原文在 `licenses/<id>/`、使用范围经用户确认、Provider 已实现接入并通过测试后才可 `enabled=true`；未确认源保持 `authorization=null`/`enabled=false`。已排除（`excluded=true`）的源不再申请、不抓取、不重新启用。
 - 合成数据必须保持 `data_status="sample"` 与免责声明；不得把样例描述成真实行情、真实财报或真实新闻。
 - 每条归档记录保留 `source / authorization / data_status / archived_at / value`；新写入为结构 v2（`schema_version / batch_id / params / authorization_ref`）；历史缺省 `schema_version` 为 legacy，不是损坏。多源冲突经 `conflicts` 显式暴露，不静默覆盖。
-- **不手改** `data/` 下 JSONL、`manifest.json`、`aggregation_log.jsonl`、`admin_audit.jsonl`；日志文件也不手改。写入只经 CLI/API/受控代码。发现损坏、缺失、计数不一致或非法 JSON：保留证据并报告，不伪造数字、不静默删记录。
-- `LocalArchive` 对损坏 manifest fail-closed；不要绕过重建或覆盖。`open-licensed` 记录的 `authorization_ref` 必须存在且不越界，由 `check`/后台质量页校验；`synthetic` 此字段为 `null`。
+- **不手改** `data/archive.duckdb` 或其表；日志与缓存也不手改。写入只经 CLI/API/受控代码。发现损坏、缺失、计数不一致或非法记录：保留证据并报告，不伪造数字、不静默删记录。
+- `LocalArchive` 对损坏 DuckDB 文件 fail-closed；不要绕过重建或覆盖。`open-licensed` 记录的 `authorization_ref` 必须存在且不越界，由 `check`/后台质量页校验；`synthetic` 此字段为 `null`。
 - 同一 `source+key` 重复追加是 append-only 快照，`check` 的重复告警不等于故障；不得把它当作清理归档的理由。
 - 不提供投资建议、不荐股、不承诺收益；示例与报告标注「仅为学术研究数据整理，不构成投资建议」。
 - 后台保留密码强制、HttpOnly Cookie、CSRF、CSP，无会员管理；不写死/泄露密码，不改监听为非回环。密码只从环境变量/`--password`/生产 `admin.env` 读取，不入命令回显、日志、报告或 git。

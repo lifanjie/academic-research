@@ -1,6 +1,6 @@
 {
   "record_schema_version": 2,
-  "partition_rule": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl",
+  "partition_rule": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序",
   "record_schema_fields": [
     {
       "name": "schema_version",
@@ -130,7 +130,7 @@
         "code": "sh600519",
         "limit": 5
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "kline",
@@ -193,7 +193,7 @@
         "period": "day",
         "count": 5
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "hot",
@@ -348,7 +348,7 @@
       "defaultParams": {
         "category": "stock"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "finance",
@@ -383,7 +383,7 @@
       "defaultParams": {
         "code": "sh600519"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "sector",
@@ -464,7 +464,7 @@
       "key": "code|name",
       "key_description": "code 优先，缺省时使用 name",
       "defaultParams": {},
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "sectorFundFlow",
@@ -541,7 +541,7 @@
         "period": "即时",
         "limit": 90
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "fundFlow",
@@ -662,7 +662,7 @@
       "defaultParams": {
         "code": "sh600519"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "fundFlowMinute",
@@ -712,7 +712,7 @@
         "code": "sh600519",
         "limit": 500
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "fundFlowBatch",
@@ -759,7 +759,7 @@
       "defaultParams": {
         "codes": "sh600519,sz000001"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "lhb",
@@ -886,7 +886,7 @@
       "key": "date|code",
       "key_description": "date 为上榜日期，code 为股票代码",
       "defaultParams": {},
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "news",
@@ -925,7 +925,7 @@
       "defaultParams": {
         "limit": 5
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "macro",
@@ -958,7 +958,7 @@
       "key": "indicator|period",
       "key_description": "indicator 为指标标识，period 为统计期",
       "defaultParams": {},
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "tradeCalendar",
@@ -1000,7 +1000,7 @@
       "key": "date",
       "key_description": "date 为日期（YYYY-MM-DD）",
       "defaultParams": {},
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "technical",
@@ -1361,7 +1361,7 @@
         "code": "sh600519",
         "count": 5
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "shareholderCount",
@@ -1451,7 +1451,7 @@
         "code": "sh600519",
         "limit": 8
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "topShareholders",
@@ -1524,7 +1524,7 @@
       "defaultParams": {
         "code": "sh600519"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "dividend",
@@ -1664,7 +1664,7 @@
         "code": "sh600519",
         "limit": 8
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "suspension",
@@ -1721,7 +1721,7 @@
       "key": "date|code",
       "key_description": "date 为查询日期，code 为带市场前缀的证券代码",
       "defaultParams": {},
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "indexConstituent",
@@ -1793,7 +1793,7 @@
         "index": "sh000300",
         "limit": 300
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "buyback",
@@ -1904,7 +1904,7 @@
       "defaultParams": {
         "limit": 10
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "blockTrade",
@@ -1986,7 +1986,7 @@
         "code": "sh600519",
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "limitUp",
@@ -2087,7 +2087,7 @@
       "defaultParams": {
         "limit": 500
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "brokenBoard",
@@ -2190,7 +2190,7 @@
       "defaultParams": {
         "limit": 500
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "restrictedRelease",
@@ -2279,7 +2279,7 @@
         "code": "sh600000",
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "ipoReview",
@@ -2355,7 +2355,7 @@
       "defaultParams": {
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "lhbAgency",
@@ -2453,7 +2453,7 @@
       "defaultParams": {
         "limit": 100
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "lhbActiveSeats",
@@ -2515,7 +2515,7 @@
       "defaultParams": {
         "limit": 100
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "lhbSeats",
@@ -2591,7 +2591,7 @@
         "date": "2026-12-15",
         "limit": 10
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "lhbSeatRank",
@@ -2701,7 +2701,7 @@
         "period": "近一月",
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "researchReport",
@@ -2813,7 +2813,7 @@
         "code": "sh600519",
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "chinaBondYield",
@@ -2885,7 +2885,7 @@
       "defaultParams": {
         "limit": 100
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "chinaUsYield",
@@ -2976,7 +2976,7 @@
       "defaultParams": {
         "limit": 100
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "lhbStockStats",
@@ -3081,7 +3081,7 @@
         "period": "近一月",
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "lhbTraderStats",
@@ -3139,7 +3139,7 @@
         "period": "近一月",
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "announcement",
@@ -3183,7 +3183,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "limitDown",
@@ -3280,7 +3280,7 @@
       "defaultParams": {
         "limit": 500
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "strongPool",
@@ -3377,7 +3377,7 @@
       "defaultParams": {
         "limit": 500
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "previousLimitUp",
@@ -3475,7 +3475,7 @@
       "defaultParams": {
         "limit": 500
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "companyProfile",
@@ -3630,7 +3630,7 @@
       "defaultParams": {
         "code": "sh600519"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "businessComposition",
@@ -3707,7 +3707,7 @@
         "code": "sh600519",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "etfSpot",
@@ -3797,7 +3797,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "convertibleBond",
@@ -3892,7 +3892,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "convertibleBondTerms",
@@ -4010,7 +4010,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "shareCapital",
@@ -4145,7 +4145,7 @@
         "code": "sh600519",
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "valuation",
@@ -4187,7 +4187,7 @@
         "period": "近一年",
         "limit": 30
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "controllerHoldings",
@@ -4243,7 +4243,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "aShareSpot",
@@ -4538,7 +4538,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "conceptSummary",
@@ -4578,7 +4578,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "boardIndex",
@@ -4641,7 +4641,7 @@
         "symbol": "半导体",
         "limit": 30
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "earningsForecast",
@@ -4714,7 +4714,7 @@
         "report_date": "20260930",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "disclosureSchedule",
@@ -4775,7 +4775,7 @@
         "report_date": "20260930",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "earningsExpress",
@@ -4881,7 +4881,7 @@
         "report_date": "20260930",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "earningsReport",
@@ -4987,7 +4987,7 @@
         "report_date": "20260930",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "equityPledge",
@@ -5047,7 +5047,7 @@
       "defaultParams": {
         "limit": 30
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "equityPledgeDetail",
@@ -5138,7 +5138,7 @@
         "code": "sz002008",
         "limit": 30
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "managementHoldings",
@@ -5222,7 +5222,7 @@
         "code": "sh600000",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "managementHoldingsBse",
@@ -5291,7 +5291,7 @@
         "code": "bj430489",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "managementHoldingsThs",
@@ -5359,7 +5359,7 @@
         "code": "sz002008",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "institutionalResearch",
@@ -5427,7 +5427,7 @@
         "date": "20261201",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "institutionalResearchDetail",
@@ -5504,7 +5504,7 @@
         "date": "20261201",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "institutionalResearchObjects",
@@ -5565,7 +5565,7 @@
         "date": "20261201",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "marginTrading",
@@ -5631,7 +5631,7 @@
         "date": "20261215",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "marginSummary",
@@ -5688,7 +5688,7 @@
         "end_date": "20261215",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "northboundFlow",
@@ -5782,7 +5782,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "southboundFlow",
@@ -5876,7 +5876,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "northboundHoldings",
@@ -5944,7 +5944,7 @@
         "code": "sh600519",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "northboundHoldingsDetail",
@@ -6019,7 +6019,7 @@
         "end_date": "20240816",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "etfShares",
@@ -6060,7 +6060,7 @@
         "date": "20261215",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "indexWeights",
@@ -6126,7 +6126,7 @@
         "index": "000300",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "indexMembership",
@@ -6186,7 +6186,7 @@
         "index": "000300",
         "limit": 300
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "newIpo",
@@ -6271,7 +6271,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "southboundStockStats",
@@ -6349,7 +6349,7 @@
         "date": "20261215",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "marketActivity",
@@ -6438,7 +6438,7 @@
       "key": "trade_date",
       "key_description": "统计日期唯一标识一个市场活跃度快照",
       "defaultParams": {},
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "highLowStats",
@@ -6505,7 +6505,7 @@
         "universe": "all",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "marketValuation",
@@ -6602,7 +6602,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "marketPb",
@@ -6663,7 +6663,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "indexPe",
@@ -6730,7 +6730,7 @@
         "index": "沪深300",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "indexPb",
@@ -6779,7 +6779,7 @@
         "index": "沪深300",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "marketDividendYield",
@@ -6810,7 +6810,7 @@
         "universe": "上证A股",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "institutionRatings",
@@ -6866,7 +6866,7 @@
         "code": "sh600519",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "institutionRatingSummary",
@@ -6966,7 +6966,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "profitForecast",
@@ -7021,7 +7021,7 @@
         "code": "sh600519",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "profitForecastNet",
@@ -7076,7 +7076,7 @@
         "code": "sh600519",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "esgRating",
@@ -7129,7 +7129,7 @@
         "market": "CN",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "fundHoldings",
@@ -7194,7 +7194,7 @@
         "date": "2026-09-30",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "fundHoldingsDetail",
@@ -7254,7 +7254,7 @@
         "date": "2026-09-30",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "buffettIndex",
@@ -7291,7 +7291,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "equityBondSpread",
@@ -7328,7 +7328,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "indexList",
@@ -7352,7 +7352,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "etfKlineHistory",
@@ -7534,7 +7534,7 @@
         "code": "sh510300",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "indexKline",
@@ -7583,7 +7583,7 @@
         "code": "sh000300",
         "limit": 60
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "minute",
@@ -7627,7 +7627,7 @@
         "period": "5",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "sectorList",
@@ -7656,7 +7656,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "flash",
@@ -7695,7 +7695,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "search",
@@ -7725,7 +7725,7 @@
         "q": "沪深300",
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "stockList",
@@ -7769,7 +7769,7 @@
       "defaultParams": {
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "industryPe",
@@ -7852,7 +7852,7 @@
         "date": "20261218",
         "limit": 500
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "financeSheet",
@@ -7924,7 +7924,7 @@
         "indicator": "按报告期",
         "limit": 120
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "financeRatios",
@@ -8099,7 +8099,7 @@
         "code": "sh600519",
         "limit": 8
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "etfSize",
@@ -8188,7 +8188,7 @@
         "date": "20261222",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "etfProfile",
@@ -8287,7 +8287,7 @@
       "defaultParams": {
         "code": "sh510300"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "etfHoldingsSummary",
@@ -8330,7 +8330,7 @@
       "defaultParams": {
         "code": "sh510300"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "etfHoldingsDetail",
@@ -8402,7 +8402,7 @@
         "code": "sh510300",
         "limit": 300
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "etfNavHistory",
@@ -8440,7 +8440,7 @@
         "code": "sh510300",
         "limit": 60
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "etfPcf",
@@ -8548,7 +8548,7 @@
         "code": "sh510300",
         "limit": 300
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "financeIndicator",
@@ -8692,7 +8692,7 @@
         "start_year": "2024",
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "etfThsSpot",
@@ -8792,7 +8792,7 @@
       "defaultParams": {
         "limit": 500
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "financeKeyIndicator",
@@ -8858,7 +8858,7 @@
         "indicator": "按报告期",
         "limit": 300
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "usKline",
@@ -8913,7 +8913,7 @@
         "symbol": "AAPL",
         "count": 5
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "futuresKline",
@@ -8968,7 +8968,7 @@
         "code": "hf_CL",
         "count": 500
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "futuresSpot",
@@ -9069,7 +9069,7 @@
       "defaultParams": {
         "codes": "hf_CL,hf_GC"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "fxSpot",
@@ -9117,7 +9117,7 @@
       "key": "pair|time",
       "key_description": "pair + time 唯一标识一条快照",
       "defaultParams": {},
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "usSpot",
@@ -9200,7 +9200,7 @@
       "defaultParams": {
         "codes": "usAAPL,usNVDA"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "bigOrder",
@@ -9242,7 +9242,7 @@
       "defaultParams": {
         "code": "sh600519"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "bigOrderFlow",
@@ -9290,7 +9290,7 @@
         "code": "sh600519",
         "limit": 200
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "bigOrderQueue",
@@ -9337,7 +9337,7 @@
         "code": "sh600519",
         "limit": 200
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "bigOrderHistory",
@@ -9380,7 +9380,7 @@
         "code": "sh600519",
         "limit": 100
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "bigOrderSplit",
@@ -9428,7 +9428,7 @@
       "defaultParams": {
         "code": "sh600519"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "bigOrderRank",
@@ -9480,7 +9480,7 @@
       "defaultParams": {
         "limit": 100
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "bigOrderFlowFull",
@@ -9528,7 +9528,7 @@
         "code": "sh600519",
         "limit": 2000
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "marketMood",
@@ -9571,7 +9571,7 @@
       "defaultParams": {
         "limit": 9
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "newHigh",
@@ -9612,7 +9612,7 @@
         "date": "2026-12-23",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "limitReason",
@@ -9662,7 +9662,7 @@
         "code": "sh600519",
         "limit": 20
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "tailChase",
@@ -9725,7 +9725,7 @@
       "defaultParams": {
         "limit": 300
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "dabanDaily",
@@ -9786,7 +9786,7 @@
       "defaultParams": {
         "date": "2026-12-23"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "dabanLadder",
@@ -9838,7 +9838,7 @@
         "date": "2026-12-23",
         "limit": 100
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "lhbDetail",
@@ -9913,7 +9913,7 @@
         "code": "sh600519",
         "date": "2026-12-23"
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "lhbList",
@@ -9991,7 +9991,7 @@
         "date": "2026-12-23",
         "limit": 100
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "youziSeats",
@@ -10050,7 +10050,7 @@
         "date": "2026-12-23",
         "limit": 100
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     },
     {
       "id": "northboundSector",
@@ -10098,7 +10098,7 @@
         "report_date": "2026-09-30",
         "limit": 50
       },
-      "partition": "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl"
+      "partition": "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序"
     }
   ],
   "providers": [

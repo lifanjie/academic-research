@@ -18,6 +18,7 @@ const {
 const { ALLOWED_AUTHORIZATION } = require("./service");
 const { SyntheticProvider } = require("./synthetic_provider");
 const { ProviderService } = require("./service");
+const { DuckDBArchive } = require("./duckdb_archive");
 
 function nowIso() {
   return new Date().toISOString();
@@ -127,6 +128,7 @@ function checkArchive(dataDir, options) {
   const errors = [];
   const warnings = [];
   const manifestPath = path.join(dir, "manifest.json");
+  if (fs.existsSync(path.join(dir, "archive.duckdb")) && !fs.existsSync(manifestPath)) return checkDuckdbArchive(dir, options);
   let manifest = null;
   if (!fs.existsSync(dir)) {
     errors.push(`归档目录不存在：${dir}`);
@@ -311,6 +313,27 @@ function checkArchive(dataDir, options) {
     warnings,
     summary,
   };
+}
+
+function checkDuckdbArchive(dir, options) {
+  const errors = [], warnings = [];
+  const summary = { capabilities: 0, files: 1, manifest_records: 0, parsed_records: 0, duplicate_snapshots: 0, legacy_records: 0, schema_v2_records: 0, sources: {}, data_statuses: {}, authorizations: {}, by_capability: {} };
+  let archive;
+  try { archive = new DuckDBArchive(dir, { readOnly: true }); } catch (err) { return { ok: false, checked_at: nowIso(), dir, errors: [err.message], warnings, summary }; }
+  const stats = archive.stats(); const caps = Object.keys(stats.capabilities || {}); summary.capabilities = caps.length;
+  for (const capability of caps) {
+    const rows = archive.read(capability); const capSummary = emptyCapSummary(rows.length); capSummary.files = 1; summary.by_capability[capability] = capSummary; const seen = new Map();
+    for (const [i, rec] of rows.entries()) {
+      const label = `archive.duckdb:${capability}#${i + 1}`;
+      if (!rec || rec.capability !== capability || !rec.key || !rec.source || !rec.data_status || !rec.archived_at || !Object.prototype.hasOwnProperty.call(rec, "value")) errors.push(`${label} 缺少必填字段`);
+      if (!rec || !ALLOWED_AUTHORIZATION.has(rec.authorization)) errors.push(`${label} authorization 非合规值：${rec && rec.authorization}`);
+      if (rec) validateAuthorizationRef(rec, label, options && options.projectRoot ? path.resolve(options.projectRoot) : "", errors);
+      summary.schema_v2_records += 1; capSummary.schema_v2_records += 1; bump(summary.sources, rec && rec.source); bump(capSummary.sources, rec && rec.source); bump(summary.data_statuses, rec && rec.data_status); bump(capSummary.data_statuses, rec && rec.data_status); bump(summary.authorizations, rec && rec.authorization); bump(capSummary.authorizations, rec && rec.authorization);
+      const dup = rec ? `${rec.source}|${rec.key}` : "invalid"; if (seen.has(dup)) { warnings.push(`${label} 与第 ${seen.get(dup)} 行 source+key 重复（append-only 快照，非错误）`); summary.duplicate_snapshots += 1; capSummary.duplicate_snapshots += 1; } else seen.set(dup, i + 1);
+    }
+    capSummary.parsed_records = rows.length; capSummary.manifest_records = rows.length; summary.parsed_records += rows.length; summary.manifest_records += rows.length;
+  }
+  return { ok: errors.length === 0, checked_at: nowIso(), dir, errors, warnings, summary };
 }
 
 function arraysEqual(a, b) {

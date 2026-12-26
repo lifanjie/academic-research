@@ -18,6 +18,7 @@ vendor/a-stock-data/.venv/
 # Local research archive data and generated evidence reports
 # (third-party/open-licensed data is for local academic use only; do not redistribute)
 data/
+data-jsonl-backup-*/
 reports/
 
 # OS / editor

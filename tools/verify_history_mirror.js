@@ -20,6 +20,7 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const { verifyMirror } = require(path.join(ROOT, "src", "history_mirror.js"));
+const { DuckDBArchive } = require(path.join(ROOT, "src", "duckdb_archive.js"));
 let CAPABILITY_CATALOG = null;
 try { CAPABILITY_CATALOG = require(path.join(ROOT, "src", "catalog.js")).CAPABILITY_CATALOG; } catch (err) { CAPABILITY_CATALOG = null; }
 
@@ -38,7 +39,12 @@ function verifyHistoryCompleteness(options) {
     result.verified = { ok: verified.ok, files: verified.files, rows: verified.rows, errors: verified.errors || [] };
     if (!verified.ok) result.errors.push(`verifyMirror 失败：${(verified.errors || []).join("；")}`);
     mirrorManifest = verified.manifest || readJson(path.join(mirrorDir, "mirror_manifest.json"));
-    archiveManifest = readJson(path.join(dataDir, "manifest.json"));
+    const manifestPath = path.join(dataDir, "manifest.json");
+    if (fs.existsSync(manifestPath)) archiveManifest = readJson(manifestPath);
+    else if (fs.existsSync(path.join(dataDir, "archive.duckdb"))) {
+      const stats = new DuckDBArchive(dataDir, { readOnly: true }).stats();
+      archiveManifest = { version: 1, record_schema: 2, updated_at: stats.updated_at, capabilities: stats.capabilities };
+    } else throw new Error(`归档 DuckDB 文件不存在：${dataDir}`);
   } catch (err) {
     result.errors.push(`读取失败：${err && err.message ? err.message : String(err)}`);
     return result;

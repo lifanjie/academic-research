@@ -2,7 +2,7 @@
 "use strict";
 
 /**
- * DuckDB 派生读模型 CLI（只读 data/ 归档；写入 .cache/readmodel 派生文件）。
+ * DuckDB 归档/派生读模型 CLI。主归档使用 data/archive.duckdb，旧 JSONL 仅用于兼容迁移。
  *
  * 用法：
  *   node tools/read_model.js build  [--data-dir data] [--model-dir .cache/readmodel] [--force] [--json]
@@ -23,6 +23,7 @@ const util = require("util");
 const ROOT = path.resolve(__dirname, "..");
 const { queryArchive, queryArchiveAsync } = require(path.join(ROOT, "src", "data_access.js"));
 const readModel = require(path.join(ROOT, "src", "read_model.js"));
+const { DuckDBArchive } = require(path.join(ROOT, "src", "duckdb_archive.js"));
 
 function parseArgs(argv) {
   const out = { cmd: argv[0] && !argv[0].startsWith("--") ? argv[0] : "status", json: false, force: false, allCaps: true };
@@ -122,6 +123,14 @@ async function main(argv) {
   const dataDir = path.resolve(args.dataDir || path.join(ROOT, "data"));
   const modelDir = path.resolve(args.modelDir || readModel.defaultModelDir());
   let out;
+  const primaryDuck = fs.existsSync(path.join(dataDir, "archive.duckdb"));
+  if (primaryDuck) {
+    const stats = new DuckDBArchive(dataDir, { readOnly: true }).stats();
+    const rows = Object.values(stats.capabilities || {}).reduce((n, x) => n + Number(x.total_records || 0), 0);
+    const model = { version: 1, file: path.join(dataDir, "archive.duckdb"), path: path.join(dataDir, "archive.duckdb"), rows, capabilities: Object.keys(stats.capabilities || {}).length, capabilities_with_records: Object.keys(stats.capabilities || {}).length, engine: "duckdb", primary: true, size_bytes: fs.statSync(path.join(dataDir, "archive.duckdb")).size };
+    if (args.cmd === "build" || args.cmd === "status") { out = args.cmd === "build" ? { ok: true, action: "primary", model } : { ok: true, model, fresh: true, engine_available: true, primary: true, model_dir: modelDir }; if (args.json) console.log(JSON.stringify(out, null, 2)); else console.log(`${args.cmd === "build" ? "primary" : "fresh"}: file=${model.file} rows=${model.rows} caps=${model.capabilities_with_records}/${model.capabilities} size=${model.size_bytes} engine=duckdb`); return 0; }
+    if (args.cmd === "verify") { const q = queryArchive(dataDir, { latest: true, limit: 100 }); out = { ok: Boolean(q && q.ok), data_dir: dataDir, model, fresh: true, queries_checked: 1, failures: q && q.ok ? 0 : 1, fallbacks: 0, duration_ms: 0 }; if (!args.json) console.log(`verify ${out.ok ? "PASS" : "FAIL"} checked=1 failures=${out.failures} fallbacks=0 duration_ms=0`); else console.log(JSON.stringify(out, null, 2)); return out.ok ? 0 : 1; }
+  }
   if (args.cmd === "build") {
     const info = await readModel.buildReadModel({ dataDir, modelDir, force: args.force === true });
     out = { ok: true, action: args.force ? "rebuilt" : (info.reused ? "reused" : "built"), model: info };

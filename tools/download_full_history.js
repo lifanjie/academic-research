@@ -27,6 +27,7 @@ const crypto = require("crypto");
 const ROOT = path.resolve(__dirname, "..");
 const { pullMirror, verifyMirror } = require(path.join(ROOT, "src", "history_mirror.js"));
 const { verifyHistoryCompleteness } = require(path.join(ROOT, "tools", "verify_history_mirror.js"));
+const { DuckDBArchive } = require(path.join(ROOT, "src", "duckdb_archive.js"));
 
 function parseArgs(argv) {
   const out = { out: path.join(ROOT, ".cache", "history-full"), dataDir: path.join(ROOT, "data"), latest: false, json: false, base: "", apiKeyFile: "" };
@@ -49,6 +50,10 @@ function sha256File(file) {
 }
 
 function readArchiveManifest(dataDir) {
+  if (fs.existsSync(path.join(path.resolve(dataDir), "archive.duckdb")) && !fs.existsSync(path.join(path.resolve(dataDir), "manifest.json"))) {
+    const stats = new DuckDBArchive(dataDir, { readOnly: true }).stats();
+    return { exists: true, storage: "duckdb", updated_at: stats.updated_at || null, records: Object.values(stats.capabilities || {}).reduce((s, c) => s + Number(c.total_records || 0), 0), capabilities: Object.keys(stats.capabilities || {}).length };
+  }
   try {
     const m = JSON.parse(fs.readFileSync(path.join(path.resolve(dataDir), "manifest.json"), "utf8"));
     const caps = Object.keys(m.capabilities || {});

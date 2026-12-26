@@ -8,7 +8,7 @@
  */
 
 const RECORD_SCHEMA_VERSION = 2;
-const PARTITION_RULE = "按 archived_at 的 UTC 日期写入 <capability>/<YYYY-MM-DD>.jsonl";
+const PARTITION_RULE = "所有 capability 记录追加写入 data/archive.duckdb 的 records 表，按 id 保留写入顺序";
 
 const RECORD_SCHEMA_FIELDS = [
   { name: "schema_version", type: "integer", required: true, description: "归档记录结构版本；新写入为 2，历史记录可能缺省" },

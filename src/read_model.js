@@ -4,9 +4,9 @@
  * DuckDB 派生读模型（derived read model）v3。
  *
  * 定位：
- * - `data/`（append-only JSONL + manifest.json）是唯一事实来源；本模块只读归档并构建一个
- *   **可随时删除、可重建、可双跑对比**的 DuckDB 文件，用于加速归档查询（尤其是跨能力/过滤查询）。
- * - 模型文件位于 `.cache/readmodel/`（可用 ACADEMIC_READ_MODEL_DIR 覆盖）；不会写入 `data/`。
+ * - `data/archive.duckdb` 是唯一事实来源；本模块保留一个可选的派生 DuckDB 查询模型，
+ *   用于兼容旧部署和加速查询，主归档文件本身无需再生成读模型。
+ * - 模型文件位于 `.cache/readmodel/`（可用 ACADEMIC_READ_MODEL_DIR 覆盖）；不会写入主归档。
  * - 版本化文件 `readmodel-<hash>-v3.duckdb` + 指针 `current.json`（含 manifest 指纹 `mtimeNs:size:ino`）。
  *   只有指纹与当前 manifest 一致时才走读模型；否则自动回退 JSONL 内存视图（查询语义永远正确）。
  * - v3：类型化信封列（capability/cap_rank/ord/rec_key/src/authz/dstatus/archived_at_text/search_text/record_json）；

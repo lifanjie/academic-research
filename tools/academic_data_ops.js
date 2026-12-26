@@ -12,8 +12,10 @@
 const fs = require("fs");
 const path = require("path");
 
+
 const ROOT = path.resolve(__dirname, "..");
 const { Aggregator, LocalArchive, keyFor } = require(path.join(ROOT, "index.js"));
+const { DuckDBArchive } = require(path.join(ROOT, "src", "duckdb_archive.js"));
 const {
   RECORD_SCHEMA_VERSION, RECORD_SCHEMA_FIELDS,
   CAPABILITY_CATALOG, CAPABILITY_IDS, DEFAULT_PARAMS, getCapability,
@@ -92,12 +94,21 @@ async function maybeAutoRebuildReadModel(dataDir, opts, results) {
 }
 
 function appendJsonl(file, obj) {
+  if (process.env.ACADEMIC_STORAGE_BACKEND === "duckdb" && fs.existsSync(path.join(path.dirname(path.resolve(file)), "archive.duckdb"))) {
+    const kind = path.basename(file, ".jsonl");
+    return new DuckDBArchive(path.dirname(path.resolve(file)), { backend: "duckdb" }).appendLog(kind, obj);
+  }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.appendFileSync(file, JSON.stringify(obj) + "\n", "utf8");
 }
 
 function readManifestInfo(dataDir) {
   const manifestPath = path.join(path.resolve(dataDir), "manifest.json");
+  const duckPath = path.join(path.resolve(dataDir), "archive.duckdb");
+  if (!fs.existsSync(manifestPath) && fs.existsSync(duckPath)) {
+    const stats = new DuckDBArchive(dataDir, { readOnly: true }).stats();
+    return { exists: true, storage: "duckdb", updated_at: stats.updated_at || null, created_at: null, version: 1, record_schema: RECORD_SCHEMA_VERSION, capabilities: Object.keys(stats.capabilities || {}).length, total_records: Object.values(stats.capabilities || {}).reduce((sum, c) => sum + (Number(c.total_records) || 0), 0) };
+  }
   if (!fs.existsSync(manifestPath)) return { exists: false };
   try {
     const manifest = readJson(manifestPath);
@@ -133,6 +144,7 @@ async function runStatus(options) {
   } catch (err) {
     providerLoad = { ok: false, providers: [], issues: [{ source: "config", code: "PROVIDER_LOAD_FAILED", message: err.message }] };
   }
+  const logStore = fs.existsSync(path.join(dataDir, "archive.duckdb")) ? new DuckDBArchive(dataDir, { readOnly: true }) : null;
   return {
     ok: check.ok,
     generated_at: nowIso(),
@@ -154,8 +166,8 @@ async function runStatus(options) {
     archive: readManifestInfo(dataDir),
     check,
     logs: {
-      aggregation: logSummary(path.join(dataDir, "aggregation_log.jsonl")),
-      admin_audit: logSummary(path.join(dataDir, "admin_audit.jsonl")),
+      aggregation: logStore ? { exists: true, entries: logStore.readLogs("aggregation_log", Number.MAX_SAFE_INTEGER).length } : logSummary(path.join(dataDir, "aggregation_log.jsonl")),
+      admin_audit: logStore ? { exists: true, entries: logStore.readLogs("admin_audit", Number.MAX_SAFE_INTEGER).length } : logSummary(path.join(dataDir, "admin_audit.jsonl")),
     },
   };
 }
@@ -263,6 +275,7 @@ async function runAggregate(options) {
  * 沿用原有全源聚合语义。attempts / fallback_used 写入 aggregation_log.jsonl，差异不静默覆盖。
  */
 async function runFailoverAggregate({ dataDir, cacheDir = resolveCacheDir(dataDir, false), requested, targets, providers, policy, actor, readModel: readModelOpt, modelDir }) {
+  if (process.env.ACADEMIC_UPSTREAM_MODE === "realtime-only") throw new Error("历史 failover 聚合已停用：DuckDB-only 模式只允许实时网关访问上游");
   const router = new SourceRouter({ providers, policy, cacheDir });
   const order = (policy && policy.order) || {};
   const actorName = actor || "academic_data_ops";
@@ -848,6 +861,10 @@ function printHelp() {
 async function main(argv) {
   const args = parseArgs(argv || process.argv.slice(2));
   const dataDir = args.flags.dataDir ? path.resolve(args.flags.dataDir) : path.join(ROOT, "data");
+  if (!process.env.ACADEMIC_STORAGE_BACKEND && fs.existsSync(path.join(dataDir, "archive.duckdb"))) {
+    process.env.ACADEMIC_STORAGE_BACKEND = "duckdb";
+    process.env.ACADEMIC_UPSTREAM_MODE = process.env.ACADEMIC_UPSTREAM_MODE || "realtime-only";
+  }
   if (args.flags.help || args.command === "help") {
     printHelp();
     return 0;

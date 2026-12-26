@@ -43,6 +43,7 @@ const os = require("os");
 const { spawnSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
+const { DuckDBArchive } = require(path.join(ROOT, "src", "duckdb_archive.js"));
 const DEFAULTS = {
   host: process.env.ACADEMIC_DEPLOY_HOST || "47.116.72.228",
   user: process.env.ACADEMIC_DEPLOY_USER || "root",
@@ -102,6 +103,11 @@ function timestamp() {
 function readJson(file) { return JSON.parse(fs.readFileSync(file, "utf8")); }
 
 function dataSummary(dataDir) {
+  if (fs.existsSync(path.join(dataDir, "archive.duckdb")) && !fs.existsSync(path.join(dataDir, "manifest.json"))) {
+    const stats = new DuckDBArchive(dataDir, { readOnly: true }).stats();
+    const caps = Object.values(stats.capabilities || {});
+    return { updated_at: stats.updated_at || null, record_schema: 2, capabilities: caps.length, records: caps.reduce((n, c) => n + Number(c.total_records || 0), 0), files: 1, bytes: fs.statSync(path.join(dataDir, "archive.duckdb")).size, archive_sha256: sha256File(path.join(dataDir, "archive.duckdb")) };
+  }
   const m = readJson(path.join(dataDir, "manifest.json"));
   const caps = Object.keys(m.capabilities || {});
   let records = 0, files = 0;
@@ -138,7 +144,7 @@ function buildRelease(opts) {
       fs.copyFileSync(src, dst);
     }
     // 归档数据（source of truth）随包推送：避免生产重新从上游下载
-    if (!fs.existsSync(path.join(dataDir, "manifest.json"))) throw new Error(`归档 manifest 不存在：${dataDir}`);
+    if (!fs.existsSync(path.join(dataDir, "manifest.json")) && !fs.existsSync(path.join(dataDir, "archive.duckdb"))) throw new Error(`归档 DuckDB 文件不存在：${dataDir}`);
     fs.cpSync(dataDir, path.join(staging, "data"), { recursive: true });
     let keysIncluded = false;
     const keysFile = path.join(ROOT, "logs", "api_keys.json");
@@ -333,6 +339,8 @@ echo "ACADEMIC_RELEASE_OK"
 
 function localArchiveEntries(dataDir) {
   const manifestPath = path.join(dataDir, "manifest.json");
+  const duckPath = path.join(dataDir, "archive.duckdb");
+  if (!fs.existsSync(manifestPath) && fs.existsSync(duckPath)) return [{ rel: "archive.duckdb", abs: duckPath }];
   const manifest = readJson(manifestPath);
   const entries = [{ rel: "manifest.json", abs: manifestPath }];
   const seen = new Set(["manifest.json"]);
@@ -366,18 +374,20 @@ function verifyData(opts) {
     if (!fs.existsSync(e.abs)) throw new Error(`本地归档文件缺失：${e.abs}`);
     return { rel: e.rel, sha256: sha256File(e.abs), bytes: fs.statSync(e.abs).size };
   });
-  const localManifestSha = entries.find((e) => e.rel === "manifest.json").sha256;
+  const localArchiveSha = entries.find((e) => e.rel === "archive.duckdb")?.sha256 || entries.find((e) => e.rel === "manifest.json")?.sha256;
   const coverage = dataSummary(dataDir);
-  const script = `cd "${remoteDir}/data" || exit 1
-echo "MANIFEST_SHA $(sha256sum manifest.json | awk '{print $1}')"
+const script = `cd "${remoteDir}/data" || exit 1
+echo "ARCHIVE_SHA $(sha256sum archive.duckdb 2>/dev/null | awk '{print $1}')"
+echo "MANIFEST_SHA $(sha256sum manifest.json 2>/dev/null | awk '{print $1}')"
 find . -type f ! -name manifest.json ! -name admin_audit.jsonl ! -name aggregation_log.jsonl -print0 | sort -z | xargs -0 sha256sum
 echo "LOG_SIZES $(stat -c '%n:%s:%y' admin_audit.jsonl 2>/dev/null || echo 'admin_audit.jsonl:missing') | $(stat -c '%n:%s:%y' aggregation_log.jsonl 2>/dev/null || echo 'aggregation_log.jsonl:missing')"`;
   const r = sshScript(host, user, script, { timeoutMs: 120000 });
   const remoteMap = new Map();
-  let remoteManifestSha = null, logSizes = "";
+  let remoteManifestSha = null, remoteArchiveSha = null, logSizes = "";
   for (const rawLine of String(r.stdout || "").split(/\r?\n/)) {
     const line = rawLine.trim();
     if (line.startsWith("MANIFEST_SHA ")) { remoteManifestSha = line.slice("MANIFEST_SHA ".length).trim(); continue; }
+    if (line.startsWith("ARCHIVE_SHA ")) { remoteArchiveSha = line.slice("ARCHIVE_SHA ".length).trim(); continue; }
     if (line.startsWith("LOG_SIZES ")) { logSizes = line.slice("LOG_SIZES ".length); continue; }
     const m = /^([0-9a-f]{64})\s+\*?\.\/(.+)$/.exec(line);
     if (m) remoteMap.set(m[2].replace(/\\/g, "/"), m[1]);
@@ -390,11 +400,13 @@ echo "LOG_SIZES $(stat -c '%n:%s:%y' admin_audit.jsonl 2>/dev/null || echo 'admi
     else if (remoteMap.get(e.rel) !== e.sha256) contentMismatch.push(e.rel);
   }
   for (const rel of remoteMap.keys()) if (!localMap.has(rel)) extraOnRemote.push(rel);
-  const ok = r.status === 0 && remoteManifestSha === localManifestSha && missingOnRemote.length === 0 && contentMismatch.length === 0 && extraOnRemote.length === 0;
+  const expectedSha = entries.some((e) => e.rel === "archive.duckdb") ? localArchiveSha : localArchiveSha;
+  const actualSha = entries.some((e) => e.rel === "archive.duckdb") ? remoteArchiveSha : remoteManifestSha;
+  const ok = r.status === 0 && actualSha === expectedSha && missingOnRemote.length === 0 && contentMismatch.length === 0 && extraOnRemote.length === 0;
   return {
     ok, host, remote_dir: remoteDir,
-    local: { manifest_sha256: localManifestSha, records: coverage.records, capabilities: coverage.capabilities, files: coverage.files, archive_files: entries.length - 1 },
-    remote: { manifest_sha256: remoteManifestSha, files_listed: remoteMap.size, append_logs: logSizes },
+    local: { manifest_sha256: localArchiveSha, records: coverage.records, capabilities: coverage.capabilities, files: coverage.files, archive_files: entries.length },
+    remote: { manifest_sha256: remoteArchiveSha || remoteManifestSha, files_listed: remoteMap.size, append_logs: logSizes },
     differences: {
       missing_on_remote: missingOnRemote.slice(0, 50), missing_on_remote_count: missingOnRemote.length,
       content_mismatch: contentMismatch.slice(0, 50), content_mismatch_count: contentMismatch.length,
@@ -427,7 +439,9 @@ function syncData(opts) {
     try { fs.rmSync(staging, { recursive: true, force: true }); } catch (err) { /* ignore */ }
   }
   const bundleSha = sha256File(bundlePath);
-  const localManifestSha = sha256File(path.join(dataDir, "manifest.json"));
+  const localManifestSha = fs.existsSync(path.join(dataDir, "archive.duckdb"))
+    ? sha256File(path.join(dataDir, "archive.duckdb"))
+    : sha256File(path.join(dataDir, "manifest.json"));
   const coverage = dataSummary(dataDir);
   const remoteBundle = "/opt/academic-research-data-sync-new.tar.gz";
   const scp = spawnSync("scp", [...SSH_OPTS, bundlePath, `${user}@${host}:${remoteBundle}`], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
