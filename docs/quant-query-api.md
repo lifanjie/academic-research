@@ -16,7 +16,7 @@
 
 | 参数 | 说明 |
 |---|---|
-| `dataset` | 必填，`quant_lake.DATASETS` 白名单（如 `bars_daily_raw`、`adj_factors`、`trade_calendar`、`instruments_history`） |
+| `dataset` | 必填，`quant_lake.DATASETS` 白名单（如 `bars_daily_raw`、`adj_factors`、`trade_calendar`、`instruments_history`、`fund_flow_daily`） |
 | `fields` | 字段名数组或逗号字符串；必须在数据集列白名单内，最多 64 个；省略返回全部契约列 |
 | `codes` / `code` | 证券代码数组或逗号字符串，最多 200 个；只适用于有 `code` 列的数据集 |
 | `where` | 最多 20 个 `{field, op, value}`；`op` 支持 `= != > >= < <= in not in`；`value=null` 配合 `=/!=` 表示 IS NULL/IS NOT NULL；全部值参数绑定 |

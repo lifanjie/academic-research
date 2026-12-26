@@ -97,6 +97,21 @@ const DATASETS = {
       ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"], ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
     ],
   },
+  fund_flow_daily: {
+    schemaVersion: 1,
+    keyColumns: ["code", "trade_date", "source"],
+    dateColumn: "trade_date",
+    columns: [
+      ["code", "VARCHAR"], ["trade_date", "DATE"], ["main_net", "DOUBLE"], ["small_net", "DOUBLE"],
+      ["medium_net", "DOUBLE"], ["large_net", "DOUBLE"], ["super_large_net", "DOUBLE"],
+      ["close", "DOUBLE"], ["pct_change", "DOUBLE"], ["main_net_ratio", "DOUBLE"],
+      ["super_large_net_ratio", "DOUBLE"], ["large_net_ratio", "DOUBLE"], ["medium_net_ratio", "DOUBLE"],
+      ["small_net_ratio", "DOUBLE"], ["total_net", "DOUBLE"], ["retail_net", "DOUBLE"],
+      ["main_net_5d", "DOUBLE"], ["main_net_10d", "DOUBLE"], ["main_net_20d", "DOUBLE"],
+      ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"],
+      ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
   index_membership: {
     schemaVersion: 1,
     keyColumns: ["index_code", "snapshot_date", "code", "source"],
@@ -1131,6 +1146,29 @@ function collectFromArchive(dataDir, datasets) {
         }
       }
       out[dataset] = Array.from(rowsByKey.values());
+    } else if (dataset === "fund_flow_daily") {
+      const map = new Map();
+      const numericFields = [
+        "main_net", "small_net", "medium_net", "large_net", "super_large_net",
+        "close", "pct_change", "main_net_ratio", "super_large_net_ratio",
+        "large_net_ratio", "medium_net_ratio", "small_net_ratio",
+        "total_net", "retail_net", "main_net_5d", "main_net_10d", "main_net_20d",
+      ];
+      for (const rec of archive.read("fundFlow")) {
+        if (!isOpen(rec)) continue;
+        const v = rec.value || {};
+        const code = String(
+          v.code || (rec.params && rec.params.code) || String(rec.key || "").split("|")[0] || ""
+        ).toLowerCase();
+        const tradeDate = isoDate(v.date);
+        if (!code || !tradeDate) continue;
+        const key = `${code}\u001f${tradeDate}\u001f${rec.source}`;
+        const row = { code, trade_date: tradeDate };
+        for (const field of numericFields) row[field] = numOrNull(v[field]);
+        Object.assign(row, provenanceFromRecord(rec), { revision: 0 });
+        collectLatest(map, key, row, rec);
+      }
+      out[dataset] = Array.from(map.values()).map(({ _archived_at, ...r }) => r);
     } else {
       throw new Error(`暂不支持从 archive 生成 ${dataset}`);
     }

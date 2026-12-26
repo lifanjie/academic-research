@@ -410,3 +410,61 @@ test("quant lake events mart: normalizes event dates, constraints and deduplicat
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("quant lake fund_flow_daily collector keeps open-licensed history and builds typed DuckDB rows", async () => {
+  const root = tmpRoot("ar-quant-lake-fundflow-");
+  const lakeDir = path.join(root, "lake");
+  const dataDir = path.join(root, "data");
+  try {
+    const archive = new LocalArchive(dataDir);
+    const base = {
+      source: "akshare",
+      authorization: "open-licensed",
+      authorization_ref: "licenses/akshare/LICENSE.md",
+      data_status: "open-licensed",
+    };
+    const value = (date, mainNet) => ({
+      date, main_net: mainNet, small_net: 1, medium_net: 2, large_net: 3, super_large_net: 4,
+      close: 1500.5, pct_change: 1.2, main_net_ratio: -2.3, super_large_net_ratio: -1.1,
+      large_net_ratio: -1.2, medium_net_ratio: 0.5, small_net_ratio: 0.1,
+      total_net: mainNet, retail_net: 3, main_net_5d: -500, main_net_10d: null, main_net_20d: null,
+    });
+    archive.append("fundFlow", [
+      { ...base, key: "sh600519|2026-12-24", params: { code: "sh600519", limit: 5 }, value: value("2026-12-24", -100) },
+      { ...base, key: "sh600519|2026-12-25", params: { code: "sh600519", limit: 5 }, value: value("2026-12-25", 200) },
+      {
+        ...base, source: "synthetic", authorization: "synthetic", authorization_ref: null,
+        data_status: "sample", key: "sh600519|2026-12-26", params: { code: "sh600519" },
+        value: value("2026-12-26", 999),
+      },
+    ]);
+    const collected = lake.collectFromArchive(dataDir, ["fund_flow_daily"]);
+    assert.equal(collected.fund_flow_daily.length, 2);
+    const older = collected.fund_flow_daily.find((r) => r.trade_date === "2026-12-24");
+    assert.equal(older.code, "sh600519");
+    assert.equal(older.main_net, -100);
+    assert.equal(older.close, 1500.5);
+    assert.equal(older.pct_change, 1.2);
+    assert.equal(older.main_net_5d, -500);
+    assert.equal(older.main_net_10d, null);
+    assert.equal(older.source, "akshare");
+    assert.equal(older.authorization_ref, "licenses/akshare/LICENSE.md");
+    assert.equal(collected.fund_flow_daily.some((r) => r.trade_date === "2026-12-26"), false);
+
+    await lake.writeDatasetVersion(lakeDir, "fund_flow_daily", collected.fund_flow_daily, {});
+    const info = await lake.buildQuantDb(lakeDir, {});
+    assert.equal(info.datasets.fund_flow_daily.rows, 2);
+    const q = await lake.queryQuantDb(
+      lakeDir,
+      "SELECT code, trade_date, main_net, close, pct_change FROM fund_flow_daily WHERE code = 'sh600519' ORDER BY trade_date",
+      {}
+    );
+    assert.equal(q.rows.length, 2);
+    assert.equal(q.rows[0].main_net, -100);
+    assert.equal(q.rows[0].trade_date, "2026-12-24T00:00:00.000Z");
+    assert.equal(q.rows[0].close, 1500.5);
+    assert.equal((await lake.verifyLake(lakeDir)).ok, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

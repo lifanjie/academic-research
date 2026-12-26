@@ -32,6 +32,12 @@ const FIELD_UNITS = {
   etf_daily: { open: "CNY", high: "CNY", low: "CNY", close: "CNY", volume: "share", amount: "CNY", unit_nav: "CNY", accumulated_nav: "CNY", daily_return_pct: "%", premium_discount_pct: "%" },
   index_daily: { open: "point", high: "point", low: "point", close: "point", volume: "source_unit" },
   valuation_daily: { value: "source_unit" },
+  fund_flow_daily: {
+    main_net: "CNY", small_net: "CNY", medium_net: "CNY", large_net: "CNY", super_large_net: "CNY",
+    close: "CNY", pct_change: "%", main_net_ratio: "%", super_large_net_ratio: "%",
+    large_net_ratio: "%", medium_net_ratio: "%", small_net_ratio: "%",
+    total_net: "CNY", retail_net: "CNY", main_net_5d: "CNY", main_net_10d: "CNY", main_net_20d: "CNY",
+  },
   etf_holdings: { quantity: "share", latest_price: "CNY", market_value: "CNY", weight_pct: "%", fx_rate: "ratio" },
   fundamentals_pit: { value: "source_unit" },
   events: { value: "source_unit", limit_up: "CNY", limit_down: "CNY" },

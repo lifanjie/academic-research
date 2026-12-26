@@ -58,7 +58,7 @@ function help() {
   p0 plan|run|status            P0 日线/复权因子；run 自动续传，--max-requests / --max-codes / --batch-size 限批
   p0 repair --code <code> --start <date> --as-of <date>
                                  对已请求区间内对账发现的截断/尾部缺口补抓（仍需遵守来源预算/超时/黑名单）
-  --datasets <a,b,...>      数据集（默认 archive: trade_calendar,instruments,macro_obs,valuation_daily,index_membership,etf_daily,etf_holdings,index_daily,fundamentals_pit；provider: bars_daily_raw）
+  --datasets <a,b,...>      数据集（默认 archive: trade_calendar,instruments,macro_obs,valuation_daily,fund_flow_daily,index_membership,etf_daily,etf_holdings,index_daily,fundamentals_pit；provider: bars_daily_raw）
   --from <archive|provider> 来源（默认 archive）
   --provider <baostock>     provider 直连回填（bars_daily_raw 或 adj_factors）
   --codes / --universe <v>  逗号代码或 smoke（默认 sh600519）
@@ -97,7 +97,7 @@ async function main(argv) {
   const dataDir = path.resolve(args.flags.dataDir || path.join(lake.ROOT, "data"));
   const from = args.flags.from || "archive";
   if (!["archive", "provider"].includes(from)) throw new Error("--from 只支持 archive / provider");
-  const datasets = (args.flags.datasets || (from === "provider" ? "bars_daily_raw" : "trade_calendar,instruments,macro_obs,valuation_daily,index_membership,etf_daily,etf_holdings,index_daily,fundamentals_pit")).split(",").map((s) => s.trim()).filter(Boolean);
+  const datasets = (args.flags.datasets || (from === "provider" ? "bars_daily_raw" : "trade_calendar,instruments,macro_obs,valuation_daily,fund_flow_daily,index_membership,etf_daily,etf_holdings,index_daily,fundamentals_pit")).split(",").map((s) => s.trim()).filter(Boolean);
   for (const d of datasets) if (!lake.DATASETS[d]) throw new Error(`未知 dataset：${d}`);
   const dryRun = args.cmd === "plan" || args.flags.dryRun === true;
   const manifest = lake.loadManifest(lakeDir);

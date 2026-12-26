@@ -24,6 +24,7 @@
 | `bars_daily_raw` | `code,trade_date,adjust,source` | `trade_date` | provider 直连回填（当前仅 `baostock`，显式不复权 `adjustflag=3`） | code、asset_type、trade_date、adjust、OHLC、pre_close、volume（**股**，保留源单位）、amount（元）、turnover_rate（%）、pct_chg（%）、tradestatus、source、authorization_ref、fetched_at |
 | `macro_obs` | `indicator,period,source` | `period`（VARCHAR，按前 4 位分年） | `collectFromArchive` 只读抽取 `macro` 开放许可观测（同 indicator/period/source 取最新快照） | indicator、period、value、unit、indicator_name、attribution、source、authorization_ref、fetched_at（本次抓取时间作为 vintage 观测时间） |
 | `valuation_daily` | `code,trade_date,indicator,source` | `trade_date` | `collectFromArchive` 只读抽取 `valuation` 开放许可记录（长表：PE/PB 等指标各一行） | code、trade_date、indicator、value、unit、source、authorization_ref、fetched_at |
+| `fund_flow_daily` | `code,trade_date,source` | `trade_date` | `collectFromArchive` 只读抽取 `fundFlow`（东财个股历史资金流）开放许可记录，按 `code+trade_date+source` 取最新归档快照；不接收 synthetic | code、trade_date、main_net/small_net/medium_net/large_net/super_large_net、close、pct_change、各单净占比、total_net/retail_net、main_net_5d/10d/20d、source、authorization_ref、fetched_at；金额单位元、占比/涨跌幅为 % |
 | `index_membership` | `index_code,snapshot_date,code,source` | `snapshot_date` | `collectFromArchive` 只读抽取 `indexMembership`（用其 `trade_date`）与 `indexConstituent`（无日期，用采集归档日 `archived_at` 作为观测日） | index_code、snapshot_date、code、name、weight_pct（可空）、source、authorization_ref、fetched_at；不同来源指数代码前缀可能不同（`000300` vs `sh000300`） |
 | `fundamentals_pit` | `code,report_period,metric,statement_type,source` | `report_period` | `collectFromArchive` 只读抽取 `finance`（statement_type=`finance`）与 `financeSheet`（取 `statement`）；公告日优先取源行 `announcement_date` 等字段，缺失时按同 code+report_period 取 `earningsReport.announcement_date` / `disclosureSchedule.actual_disclosure` 的最早实际披露日（不把预约日/预告日冒充正式公告日） | code、report_period、announcement_date（可空）、metric、value、unit、statement_type、source、authorization_ref、fetched_at。**公告日为空的记录仍在原始表，但不得用于 PIT 历史截面**（查询时须 `announcement_date IS NOT NULL AND announcement_date <= as_of`） |
 | `events` | `event_type,event_date,code,event_key,source` | `event_date` | `collectFromArchive` 从分红、停复牌、涨跌停、IPO、解禁、公告、财务事件、回购和大宗交易能力统一抽取；同一来源快照按主键保留最新归档 | event_type/subtype、event_date、effective_date、announcement_date、status、direction、value、unit、reason、limit_up/down、tradable、raw_capability、source、authorization_ref、fetched_at |
@@ -34,7 +35,8 @@
 | `instruments_history` | `code,source` | — | P0 BaoStock `stock_basic_all`：证券主数据（含来源返回的历史退市证券的 `outDate`） | code、name、security_type、exchange、board、list_date、delist_date、status、来源/许可、fetched_at；当前实测仅 sh/sz，不代表交易所全覆盖 |
 
 - `archive kline` 的复权口径在行内不显式，**不会**被当作不复权原始行写进 `bars_daily_raw`（避免假原始价）。`bars_daily_raw` 只由 `fetchDailyHistory` 显式 `adjustflag` 回填。
-- Phase 2 已落地参考数据集：`macro_obs`、`valuation_daily`、`index_membership`、`fundamentals_pit`、`adj_factors`、`etf_daily`、`etf_holdings`、`index_daily`、`events`（见上表；公告日为空的记录不得用于 PIT 历史截面）。`events` 是统一研究 mart，保留原始能力和溯源，不替代 `data/` 归档。
+- Phase 2 已落地参考数据集：`macro_obs`、`valuation_daily`、`fund_flow_daily`、`index_membership`、`fundamentals_pit`、`adj_factors`、`etf_daily`、`etf_holdings`、`index_daily`、`events`（见上表；公告日为空的记录不得用于 PIT 历史截面）。`events` 是统一研究 mart，保留原始能力和溯源，不替代 `data/` 归档。
+- `fund_flow_daily` 于 2026-12-26 新增：从本地已归档的 `fundFlow` 开放许可记录抽取历史个股资金流（例如 `node tools/quant_sync.js run --datasets fund_flow_daily --from archive --json`），再 `quant_verify`/`quant_build` 后即可在 quant DuckDB 中查询；synthetic 样例不入正式湖。
 
 ## 3. 不可变、版本与点时语义
 
@@ -59,6 +61,7 @@ node tools/quant_sync.js plan --datasets trade_calendar,instruments --from archi
 
 # 从现有 data/ 抽取参考数据集（只读 data/；写 data-lake/）
 node tools/quant_sync.js run --datasets trade_calendar,instruments --from archive --json
+node tools/quant_sync.js run --datasets fund_flow_daily --from archive --json
 
 # 从 BaoStock 显式回填不复权日线（小流量；默认最多 1 个代码请求；遵守 bridge 日预算/串行/冷却）
 node tools/quant_sync.js run --datasets bars_daily_raw --from provider --provider baostock --codes sh600519 --start 2026-12-01 --end 2026-12-20 --max-requests 1 --resume --json
