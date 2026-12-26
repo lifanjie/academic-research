@@ -597,7 +597,7 @@
   - 新增错误码 `AKSHARE_EGRESS_CONFIG` / `AKSHARE_EGRESS_UNAVAILABLE`，便于 SourceRouter failover 和监控区分“配置错/池空”。
 - 修改 `scripts/akshare_bridge.py`：初始化时按环境安装 Egress；顶层捕获 rate-limit 时对最后租用节点补写 `upstream_rejected`；Egress 无租约不被两个 push2 直接调用的异常包装吞掉。
 
-### 15.3 生产环境变量（激活前必须确认池中已有节点）
+### 15.3 生产环境变量（2026-12-26 已启用）
 
 ```dotenv
 AKSHARE_EGRESS_ENABLED=1
@@ -605,12 +605,15 @@ AKSHARE_EGRESS_URL=https://egress.lifanjie.cn
 AKSHARE_EGRESS_API_KEY=<Egress Pool 业务 Key，仅写 /etc/academic-research/egress.env，权限 600>
 AKSHARE_EGRESS_ACTION_SCOPE=eastmoney
 AKSHARE_EGRESS_MAX_ATTEMPTS=2
-AKSHARE_EGRESS_LEASE_REQUEST={"country":"CN","protocols":["http"],"sources":["commercial_list"],"providers":["qingguo"]}
+AKSHARE_EGRESS_LEASE_REQUEST='{"country":"CN","protocols":["http"],"sources":["commercial_list"],"providers":["qingguo"]}'
 AKSHARE_EGRESS_POOL_TIMEOUT_MS=5000
 ```
 
-- **截至本记录，ECS 尚无 `/etc/egress-pool/qingguo.env`，生产池 0 节点，因此生产没有设置 `AKSHARE_EGRESS_ENABLED=1`；避免把东财实时请求全部切到空池导致失败。** 待青果 Key 到位，先执行 `D:\egress-pool\docs\QINGGUO.md` 的激活步骤，等 `summary.available_now > 0`，再写 `/etc/academic-research/egress.env`、`systemctl restart academic-research-api` 并验证 1 次小流量 push2 action。
-- 未启用时 `AKSHARE_EGRESS_ENABLED` 缺失/0，所有代码路径与原行为一致；无需改 `deploy/academic-research-api.service` 的默认值（service 使用可选 `EnvironmentFile=-/etc/academic-research/egress.env`）。
+- **2026-12-26 16:50 已激活**：用户提供青果 `Authkey`/`Authpwd` 后，先写入 `/etc/egress-pool/qingguo.env`（600 root）并验证 `/channels`，池中已导入青果隧道转发节点（`summary.total_nodes=1, available_now=1`）；再写 `/etc/academic-research/egress.env`（600 root，`AKSHARE_EGRESS_ENABLED=1`）并 `systemctl restart academic-research-api`，4 worker 正常。
+- **systemd EnvironmentFile 注意**：`AKSHARE_EGRESS_LEASE_REQUEST` 的 JSON 值必须用单引号包住（`KEY='{"..."}'`）；否则 systemd 会削掉 JSON 的双引号，Node 解析时报 `AKSHARE_EGRESS_LEASE_REQUEST 不是合法 JSON`。上述语法已写入生产并在进程环境中验证。
+- 激活后实查：`fund_flow_minute sh600519` → ok，240 行、约 1.25 秒；`fund_flow_batch sh600519,sz000001` → ok，2 行、约 1.44 秒；两次均经 Egress Pool。`/opt/academic-research/logs/akshare_rate_limit.json` mtime 未更新（没有新增全局限流冷却）。
+- 实际青果账户购买的是“固定时长动态 + 隧道转发”：`/query` 的 `data` 是 list `[{server, distinct}]`，没有 deadline；节点 `expires_at=null`、`metadata.dynamic_tunnel=true`，到期换 IP 由青果云端负责。故本账户的 `expired/expiring_soon` 为 0；300 秒普通节点冷却仍适用；`--track-expiry` 只对带 deadline 的任务 shape 强制。
+- 未启用时 `AKSHARE_EGRESS_ENABLED` 缺失/0，所有代码路径与原行为一致；`deploy/academic-research-api.service` 使用可选 `EnvironmentFile=-/etc/academic-research/egress.env`。
 
 ### 15.4 测试（离线，不访问真实东财/青果）
 
