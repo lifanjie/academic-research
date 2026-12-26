@@ -58,7 +58,8 @@ node tools/academic_data_ops.js check --json
   `queries_checked=380, failures=0, fallbacks=0, query_modes={direct-sql:380}, primary=true`。
   临时 DuckDB 单元测试另覆盖过滤、latest 同时间快照、跨能力 latest、分页、facets、并发与
   追加后缓存失效。
-- **性能**（同一归档 32,664 条 / 123 能力；基准前后 JSON 见 `reports/evidence/`）：
+- **性能**（同一归档 32,664 条 / 123 能力；优化前 1 次冷跑 + 2 次热跑，优化后 3 次冷跑
+  p50/p95 + 20 次热跑；基准前后 JSON 见 `reports/evidence/`）：
   全库 latest 冷 p50 **34,191.4 → 136.0 ms**（约 251×），热 p50 **476.8 → 0.07 ms**；
   kline latest 冷 p50 **1,231.7 → 76.7 ms**；fundFlow 全历史 asc 冷 **1,220.5 → 58.7 ms**。
   完整 6 场景表见 `docs/duckdb-storage.md`。
