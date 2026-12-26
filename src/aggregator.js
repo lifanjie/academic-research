@@ -4,6 +4,13 @@ const { ProviderService } = require("./service");
 const { LocalArchive } = require("./archive");
 const { stableStringify } = require("./cache");
 
+function keyValue(...values) {
+  for (const value of values) {
+    if (value !== undefined && value !== null && value !== "") return String(value);
+  }
+  return "";
+}
+
 function keyFor(capability, params, row) {
   const p = params || {};
   switch (capability) {
@@ -172,6 +179,98 @@ function keyFor(capability, params, row) {
       return `${row.trade_date || ""}`;
     case "equityBondSpread":
       return `${row.trade_date || ""}`;
+    // 2026-12-23 之后新增能力：按 catalog 的 key 契约生成稳定主键，不能回退为整行 JSON。
+    case "sectorFundFlow":
+      return `${keyValue(row.period, p.period)}|${keyValue(row.name)}`;
+    case "fundFlowMinute":
+      return `${keyValue(row.code, p.code)}|${keyValue(row.time)}`;
+    case "fundFlowBatch":
+      return keyValue(row.code, p.code);
+    case "institutionalResearchObjects":
+      return [keyValue(row.code), keyValue(row.research_date), keyValue(row.announcement_date)].join("|");
+    case "institutionRatingSummary":
+      return keyValue(row.code);
+    case "indexList":
+      return keyValue(row.code);
+    case "etfKlineHistory":
+      return `${keyValue(row.code, p.code)}|${keyValue(row.time)}`;
+    case "indexKline":
+      return `${keyValue(row.code, p.code)}|${keyValue(row.time)}`;
+    case "minute":
+      return `${keyValue(row.code, p.code)}|${keyValue(row.time)}`;
+    case "sectorList":
+      return keyValue(row.code);
+    case "flash":
+      return keyValue(row.id);
+    case "search":
+      return keyValue(row.code);
+    case "stockList":
+      return keyValue(row.code);
+    case "industryPe":
+      return [keyValue(row.change_date), keyValue(row.industry_classification), keyValue(row.industry_code)].join("|");
+    case "financeSheet":
+      return [keyValue(row.code, p.code), keyValue(row.report_date), keyValue(row.metric_name)].join("|");
+    case "financeRatios":
+      return `${keyValue(row.code, p.code)}|${keyValue(row.report_date)}`;
+    case "etfSize":
+      return `${keyValue(row.code, p.code)}|${keyValue(row.trade_date)}`;
+    case "etfProfile":
+      return keyValue(row.code, p.code);
+    case "etfHoldingsSummary":
+      return keyValue(row.code, p.code);
+    case "etfHoldingsDetail":
+      return [keyValue(row.code, p.code), keyValue(row.market_code), keyValue(row.security_code)].join("|");
+    case "etfNavHistory":
+      return `${keyValue(row.code, p.code)}|${keyValue(row.date)}`;
+    case "etfPcf":
+      return [keyValue(row.fund_code), keyValue(row.trade_date), keyValue(row.security_code), keyValue(row.market_code)].join("|");
+    case "financeIndicator":
+      return `${keyValue(row.code, p.code)}|${keyValue(row.report_date)}`;
+    case "etfThsSpot":
+      return `${keyValue(row.fund_code, p.fund_code)}|${keyValue(row.latest_trade_date)}`;
+    case "financeKeyIndicator":
+      return [keyValue(row.code, p.code), keyValue(row.report_date), keyValue(row.metric_name)].join("|");
+    case "usKline":
+      return `${keyValue(row.symbol, p.symbol)}|${keyValue(row.date)}`;
+    case "futuresSpot":
+      return [keyValue(row.code, p.code), keyValue(row.date), keyValue(row.time)].join("|");
+    case "fxSpot":
+      return `${keyValue(row.pair, p.pair)}|${keyValue(row.time)}`;
+    case "usSpot":
+      return `${keyValue(row.code, p.code)}|${keyValue(row.time)}`;
+    case "bigOrder":
+      return `${keyValue(row.code)}|${keyValue(row.time)}`;
+    case "bigOrderFlow":
+    case "bigOrderFlowFull":
+      return [keyValue(row.code), keyValue(row.time), keyValue(row.price), keyValue(row.volume)].join("|");
+    case "bigOrderQueue":
+      return [keyValue(row.code), keyValue(row.time), keyValue(row.side), keyValue(row.price)].join("|");
+    case "bigOrderHistory":
+      return `${keyValue(row.code)}|${keyValue(row.date)}`;
+    case "bigOrderSplit":
+      return `${keyValue(row.code)}|${keyValue(row.time)}`;
+    case "bigOrderRank":
+      return `${keyValue(row.date)}|${keyValue(row.rank)}`;
+    case "marketMood":
+      return keyValue(row.date);
+    case "newHigh":
+      return `${keyValue(row.date)}|${keyValue(row.theme)}`;
+    case "limitReason":
+      return `${keyValue(row.date)}|${keyValue(row.code)}`;
+    case "tailChase":
+      return `${keyValue(row.date)}|${keyValue(row.code)}`;
+    case "dabanDaily":
+      return keyValue(row.date);
+    case "dabanLadder":
+      return `${keyValue(row.date)}|${keyValue(row.code)}`;
+    case "lhbDetail":
+      return [keyValue(row.date), keyValue(row.code), keyValue(row.group_name), keyValue(row.seat_name)].join("|");
+    case "lhbList":
+      return `${keyValue(row.date)}|${keyValue(row.code)}`;
+    case "youziSeats":
+      return `${keyValue(row.date)}|${keyValue(row.broker_id)}`;
+    case "northboundSector":
+      return `${keyValue(row.report_date)}|${keyValue(row.plate_code)}`;
     default:
       return stableStringify(row);
   }

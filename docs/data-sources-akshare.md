@@ -596,6 +596,7 @@
   - egress 限流不写全局冷却；可按 `AKSHARE_EGRESS_MAX_ATTEMPTS`（默认 2，1–5）整 action 重试，重试之间仍走最小间隔；非 egress 的旧行为完全保留；
   - 新增错误码 `AKSHARE_EGRESS_CONFIG` / `AKSHARE_EGRESS_UNAVAILABLE`，便于 SourceRouter failover 和监控区分“配置错/池空”。
 - 修改 `scripts/akshare_bridge.py`：初始化时按环境安装 Egress；顶层捕获 rate-limit 时对最后租用节点补写 `upstream_rejected`；Egress 无租约不被两个 push2 直接调用的异常包装吞掉。
+- 2026-12-26 第二轮补齐：`etf_nav_history`（`fund_open_fund_info_em`，天天基金/东财接口）此前漏在 `EASTMONEY_ACTIONS` 外，eastmoney scope 下不会走 Egress；现已加入 `EASTMONEY_ACTIONS`，并新增注入测试。新浪/腾讯/同花顺/交易所等非东财 action 的 scope 不变。
 
 ### 15.3 生产环境变量（2026-12-26 已启用）
 
@@ -620,6 +621,7 @@ AKSHARE_EGRESS_POOL_TIMEOUT_MS=5000
 - 新增 `test/akshare_egress.test.js`：配置解析/默认 scope/禁用/非法 JSON；并用 `test/akshare_egress_harness.py` 启动本地假 Egress Pool，验证每个 HTTP 原语分别领租约、success/429/异常 outcome、顶层 rate-limit 兜底、`requests_get` helper，以及在真实 `akshare.utils.http`（1.20.81）上 `request_with_retry(fresh_session=True)` 也能被拦截并携带 proxies。
 - 新增 `test/akshare_bridge.test.js` 4 项：仅东财 action 注入 Egress 环境；egress 限流重试且不写全局冷却；旧 eastmoney 冷却不阻断 egress 重试且成功后返回；配置无效不 spawn。原 8 项未改。
 - 本轮 `npm test` **592/592 通过**（基线 585 + 7 项新增）；`node --check src/akshare_bridge.js`、`node --check src/akshare_egress.js`、`python -m py_compile scripts/akshare_egress.py scripts/akshare_bridge.py` exit 0。未改变数据归档，`node tools/academic_data_ops.js check --json` 通过（详见本轮报告）。
+- 第二轮补充：`test/akshare_bridge.test.js` 的 Egress 注入断言新增 `etf_nav_history`（并保留非东财 `index_pe` 不注入的负例）；全量 `npm test` **600 pass / 0 fail**。修复与回填记录见 `docs/plan-key-for-and-egress-20261226.md`。
 
 ## 13. 2026-12-17 新增股东户数备用/交叉校验通道：`akshare_shareholder_cninfo`（巨潮资讯 `stock_hold_num_cninfo`）
 

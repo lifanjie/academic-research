@@ -15,9 +15,9 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - **只读访问**：`api/server.js`（HTTP REST + `POST /mcp`，默认 `127.0.0.1:8787`）、`mcp/server.js`（stdio）、`src/data_access.js`（共享核心）；生产 8787 强制 API Key（`--require-key`）。
 - **后台管理**：`admin/server.js`，localhost/生产回环 8766；强制密码、HttpOnly Cookie、CSRF、CSP、无会员管理。后台与 CLI 共用 `src/integrity.js`、`src/catalog.js`、`src/data_access.js`。
 - **2026-12-26 DuckDB 迁移基线**（只作漂移参照，不作实时结论）：
-  - catalog 130 个能力；DuckDB 归档 123 个能力 / 1 文件 / 32,664 条；结构 v2 32,664、legacy 0；`errors=0`；append-only 重复快照 WARN 3,079 条（非损坏）；synthetic provider 契约 130/130 通过。
+  - catalog 130 个能力；DuckDB 归档 123 个能力 / 1 文件 / **97,702 条**（2026-12-26 历史回填后）；结构 v2 97,702、legacy 0；`errors=0`；append-only 重复快照 WARN 3,144 条（非损坏）；synthetic provider 契约 130/130 通过。归档 `key` 已按 catalog 规范化为 0 个 JSON-like key（见 `docs/plan-key-for-and-egress-20261226.md`）。
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
-  - `npm test` 594 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
+  - `npm test` **600 通过 / 0 失败 / 0 跳过**；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。
   - `academic-research-api.service`：`127.0.0.1:8787`，4 worker，`--require-key`，`--rate-limit-per-minute 60000`；nginx `https://lifanjie.cn/academic-api/` → 8787。
   - `academic-research-admin.service`：`127.0.0.1:8766`，`--cookie-secure`，`EnvironmentFile=/etc/academic-research/admin.env`（root 600，密码不入库/不打印）；nginx `https://lifanjie.cn/academic-admin/` → 8766。
@@ -148,7 +148,7 @@ node tools/quant_loadtest.js --lake-dir data-lake --clients 64 --duration 15 --p
 | `src/realtime_gateway.js` / `config/realtime_policy.json` | 实时网关（open-licensed、TTL/SWR、共享缓存、并发/队列、只读不归档） |
 | `tools/academic_data_ops.js` | 运维 CLI（status/check/catalog/sources/aggregate/fetch/crosscheck/healthcheck/report） |
 | `tools/release.js` / `deploy/` / `tools/read_model.js` | 阿里云发布、回滚、冒烟、读模型/主归档校验 |
-| `src/duckdb_archive_query.js` / `tools/duckdb_query_benchmark.js` | DuckDB 主归档只读直接 SQL 查询与性能基准 |
+| `src/duckdb_archive_query.js` / `tools/duckdb_query_benchmark.js` / `tools/rekey_archive_keys.js` | DuckDB 主归档只读直接 SQL 查询、性能基准与 key 受控修复 |
 | `agents/data-focus/` / `.dsh/skills/academic-data-focus/SKILL.md` | 本 agent 的 preset bundle、安装说明与操作 skill |
 | `docs/aliyun-production-release.md` | 生产发布、数据同步、全量历史与发布后核验清单 |
 | `docs/api/*` / `docs/data-dictionary.*` | 对外只读接口文档/生成的 OpenAPI 与数据字典（改契约或接口后重新生成并检查） |

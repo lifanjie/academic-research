@@ -238,14 +238,20 @@ test("akshare bridge injects egress env only for configured Eastmoney actions", 
   const options = { spawnImpl, stateFile: null, minIntervalMs: 0, eastmoneyMinIntervalMs: 0, egress };
   try {
     await runAkshareBridge({ action: "fund_flow_minute", params: { code: "sh600519" } }, options);
+    await runAkshareBridge({ action: "etf_nav_history", params: { symbol: "510300" } }, options);
     await runAkshareBridge({ action: "index_pe" }, options);
-    assert.equal(seen.length, 2);
+    assert.equal(seen.length, 3);
     assert.equal(seen[0].AKSHARE_EGRESS_ENABLED, "1");
     assert.equal(seen[0].AKSHARE_EGRESS_URL, "http://egress.test");
     assert.equal(seen[0].AKSHARE_EGRESS_API_KEY, "egress-test-key");
     assert.deepEqual(JSON.parse(seen[0].AKSHARE_EGRESS_LEASE_JSON), { country: "CN", providers: ["qingguo"] });
-    assert.equal(seen[1].AKSHARE_EGRESS_ENABLED, undefined);
-    assert.equal(seen[1].AKSHARE_EGRESS_API_KEY, undefined);
+    // fund_open_fund_info_em 是天天基金/东财接口，纳入 eastmoney scope 后也须逐请求走池。
+    assert.equal(seen[1].AKSHARE_EGRESS_ENABLED, "1");
+    assert.equal(seen[1].AKSHARE_EGRESS_URL, "http://egress.test");
+    assert.equal(seen[1].AKSHARE_EGRESS_API_KEY, "egress-test-key");
+    // 新浪/乐咕等非东财 action 仍不得注入 Egress 环境。
+    assert.equal(seen[2].AKSHARE_EGRESS_ENABLED, undefined);
+    assert.equal(seen[2].AKSHARE_EGRESS_API_KEY, undefined);
   } finally {
     resetAkshareBridgeState();
   }

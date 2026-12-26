@@ -43,7 +43,7 @@ const EASTMONEY_ACTIONS = new Set([
   "northbound_flow", "southbound_flow", "northbound_holdings",
   "northbound_holdings_detail", "southbound_stock_stats", "hot_rank",
   "institution_ratings", "fund_holdings", "fund_holdings_detail",
-  "financial_analysis_em",
+  "financial_analysis_em", "etf_nav_history",
 ]);
 // 相同 action+params 的在途调用共享同一个 Promise，避免并发重复请求外部来源（尤其是东财）。
 const inflight = new Map();

@@ -22,6 +22,13 @@ node tools/academic_data_ops.js fetch quote --data-dir data-duckdb --params '{"c
 
 生产单元同时设置 `ACADEMIC_UPSTREAM_MODE=realtime-only`。历史归档接口只读 DuckDB，实时网关才会访问上游 provider。显式历史聚合会被拒绝，避免运行时重新依赖外部历史源。
 
+本地一次性历史回填（仅使用已授权的 open-licensed provider）可在单次命令环境显式设置
+`ACADEMIC_STORAGE_BACKEND=duckdb` 与 `ACADEMIC_UPSTREAM_MODE=archive-backfill`，并传
+`--no-readmodel-rebuild`；不得把 `archive-backfill` 写入生产 systemd unit。回填后必须运行
+`check`、`read_model.js verify` 与只读 API 复核。2026-12-26 已据此回填 8 个主要指数与 10 个
+ETF 的可得历史日线（新增 65,038 条；`indexKline` 最早 2006-06-06，`etfKlineHistory` 最早
+2006-06-06，最晚 2026-12-25），详见 `docs/plan-key-for-and-egress-20261226.md`。
+
 ## 主归档直接查询（2026-12-26 优化）
 
 `queryArchiveAsync` 发现 `<data-dir>/archive.duckdb` 后直接查询主归档，不再先检查
@@ -49,7 +56,7 @@ node tools/read_model.js verify --data-dir data --json
 node tools/duckdb_query_benchmark.js --data-dir data --cold-runs 3 --warm-runs 20 --json
 ```
 
-2026-12-26 实测（32,664 条 / 123 能力；优化前为 1 次冷跑 + 2 次热跑，优化后为 3 次冷跑
+2026-12-26 优化验收时实测（32,664 条 / 123 能力；优化前为 1 次冷跑 + 2 次热跑，优化后为 3 次冷跑
 取 p50/p95 + 20 次热跑；冷查询前清空进程内存缓存，热查询为同一查询键命中结果缓存；基准
 为本机 Node 进程墙钟时间，非并发压测）：
 
@@ -67,6 +74,11 @@ node tools/duckdb_query_benchmark.js --data-dir data --cold-runs 3 --warm-runs 2
 `reports/evidence/duckdb-query-baseline-20261226.json`、
 `reports/evidence/duckdb-query-after-20261226.json` 与
 `reports/evidence/readmodel-primary-verify-after-20261226.json`（`reports/` 不入 git）。
+
+历史日线回填后归档为 **97,702 条 / 123 能力**，同一基准复测（1 次冷跑 + 5 次热跑）
+全库 latest 冷查询 **386.1 ms**、热 p50 **0.09 ms**（`latest` 去重后 total=93,920）；数据增长
+约 3 倍后直接 SQL 路径仍保持毫秒级热查询，证据为
+`reports/evidence/duckdb-query-after-history-20261226.json`。
 
 ### 已知边界
 
