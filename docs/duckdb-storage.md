@@ -21,3 +21,56 @@ node tools/academic_data_ops.js fetch quote --data-dir data-duckdb --params '{"c
 `LocalArchive`、数据 API 查询和完整性检查会识别 `archive.duckdb`。API、后台、MCP 和运维 CLI 默认设置 `ACADEMIC_STORAGE_BACKEND=duckdb`。旧 JSONL 目录只保留为迁移备份，不参与运行时读取。
 
 生产单元同时设置 `ACADEMIC_UPSTREAM_MODE=realtime-only`。历史归档接口只读 DuckDB，实时网关才会访问上游 provider。显式历史聚合会被拒绝，避免运行时重新依赖外部历史源。
+
+## 主归档直接查询（2026-12-26 优化）
+
+`queryArchiveAsync` 发现 `<data-dir>/archive.duckdb` 后直接查询主归档，不再先检查
+`.cache/readmodel`，也不再为一次查询逐 capability 启动 worker 并把整个能力读入内存。
+旧 JSONL 目录仍保留派生读模型兼容路径；`ACADEMIC_READMODEL=off` 只影响旧路径。
+
+实现位于 `src/duckdb_archive_query.js`：
+
+- 参数化 SQL 复刻 `queryArchive` 的 capability/source/data_status/authorization/关键字过滤、
+  `latest` 的 `(source,key)` 去重、`archived_at` 与写入序号排序、分页、facets、`total_all`
+  和 `data_status` 推导。同一时间快照的决胜序为 `cap_rank` 再 `id`，与同步基线一致。
+- `READ_ONLY` 实例仅在单次查询期间持有，退出前立即关闭；不常驻持有文件句柄，避免 Windows
+  上只读进程阻塞其他进程的归档写入。`ACADEMIC_DUCKDB_POOL_SIZE` 限制同时打开的只读查询数
+  （默认 4）。
+- 元数据、facets、结果按归档文件 stat 指纹（`mtimeNs:size:ino`）做内存缓存；追加后指纹
+  变化会自动重建。结果缓存最多 128 条，查询返回的 `meta.read_model` 标记
+  `{engine:"duckdb", storage:"primary-archive", query_mode:"direct-sql", ...}`。
+- `tools/duckdb_archive_worker.js` 的 `read` / `stats` / `read_logs` 动作改用 `READ_ONLY`
+  且不执行 DDL；写入动作仍使用读写连接。
+
+可直接复跑的验证与基准：
+
+```powershell
+node tools/read_model.js verify --data-dir data --json
+node tools/duckdb_query_benchmark.js --data-dir data --cold-runs 3 --warm-runs 20 --json
+```
+
+2026-12-26 实测（32,664 条 / 123 能力；冷查询前清空进程内存缓存，热查询为同一查询键命中
+结果缓存；基准为本机 Node 进程墙钟时间，非并发压测）：
+
+| 场景 | 优化前冷 p50 | 优化后冷 p50 | 优化前热 p50 | 优化后热 p50 |
+|---|---:|---:|---:|---:|
+| 全库 latest（limit=100） | 34,191.4 ms | 136.0 ms | 476.8 ms | 0.07 ms |
+| kline latest | 1,231.7 ms | 76.7 ms | 484.8 ms | 0.09 ms |
+| fundFlow 全历史 asc | 1,220.5 ms | 58.7 ms | 484.6 ms | 0.07 ms |
+| kline 关键字 600519 | 1,226.2 ms | 67.8 ms | 492.5 ms | 0.06 ms |
+| 全库 source=akshare latest | 35,113.7 ms | 94.1 ms | 508.7 ms | 0.06 ms |
+| 全库深分页 latest（offset=10000） | 35,036.8 ms | 97.0 ms | 505.4 ms | 0.06 ms |
+
+`node tools/read_model.js verify --data-dir data --json` 对比 380 条查询，`failures=0`、
+`fallbacks=0`，全部由 `direct-sql` 提供。前后基准证据在
+`reports/evidence/duckdb-query-baseline-20261226.json`、
+`reports/evidence/duckdb-query-after-20261226.json` 与
+`reports/evidence/readmodel-primary-verify-after-20261226.json`（`reports/` 不入 git）。
+
+### 已知边界
+
+- 结果缓存与 facets 缓存以文件 stat 指纹失效；同 stat 的被替换文件不会自动识别（正常写入
+  会改变 size/mtime）。直接 SQL 异常时仍会回退同步 `queryArchive`（大归档全库回退较慢，
+  但语义正确）。
+- 直接 SQL 路径关闭句柄后写入可继续；若恰有查询正在进行，其他进程的 DuckDB 写入仍可能遇到
+  单文件锁，届时按实际错误返回，不在本模块静默重试或绕过。

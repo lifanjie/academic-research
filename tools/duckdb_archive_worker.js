@@ -7,12 +7,19 @@ const { ALLOWED_AUTHORIZATION } = require("../src/service");
 
 async function main(input) {
   const dbPath = input.dbPath;
-  const instance = await DuckDBInstance.create(dbPath);
+  // 只读动作必须以 READ_ONLY 打开：既避免读路径变更文件，也允许与 API 只读实例
+  // / 其他只读 worker 并发，不占用 DuckDB 的单写者锁。
+  const isReadOnly = ["read", "stats", "read_logs"].includes(input.action);
+  const instance = isReadOnly
+    ? await DuckDBInstance.create(dbPath, { access_mode: "READ_ONLY" })
+    : await DuckDBInstance.create(dbPath);
   const conn = await instance.connect();
-  await conn.run("CREATE TABLE IF NOT EXISTS records (id BIGINT, capability VARCHAR, key VARCHAR, source VARCHAR, authz VARCHAR, authorization_ref VARCHAR, data_status VARCHAR, archived_at VARCHAR, batch_id VARCHAR, params JSON, value JSON)");
-  await conn.run("CREATE TABLE IF NOT EXISTS archive_meta (k VARCHAR PRIMARY KEY, v VARCHAR)");
-  await conn.run("CREATE TABLE IF NOT EXISTS logs (id BIGINT, kind VARCHAR, payload JSON, created_at VARCHAR)");
-  await conn.run("CREATE SEQUENCE IF NOT EXISTS archive_seq START 1");
+  if (!isReadOnly) {
+    await conn.run("CREATE TABLE IF NOT EXISTS records (id BIGINT, capability VARCHAR, key VARCHAR, source VARCHAR, authz VARCHAR, authorization_ref VARCHAR, data_status VARCHAR, archived_at VARCHAR, batch_id VARCHAR, params JSON, value JSON)");
+    await conn.run("CREATE TABLE IF NOT EXISTS archive_meta (k VARCHAR PRIMARY KEY, v VARCHAR)");
+    await conn.run("CREATE TABLE IF NOT EXISTS logs (id BIGINT, kind VARCHAR, payload JSON, created_at VARCHAR)");
+    await conn.run("CREATE SEQUENCE IF NOT EXISTS archive_seq START 1");
+  }
   if (input.action === "init") return { ok: true, result: { dbPath } };
   if (input.action === "append") {
     const rows = input.records || [];

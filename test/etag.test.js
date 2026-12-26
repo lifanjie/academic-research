@@ -9,6 +9,7 @@ const path = require("path");
 
 const { createDataApiServer } = require("../api/server.js");
 const { runAggregate } = require("../tools/academic_data_ops.js");
+const { LocalArchive } = require("../src/archive.js");
 
 function rawGet(port, reqPath, headers) {
   return new Promise((resolve, reject) => {
@@ -91,6 +92,51 @@ test("ETag: archive query returns weak ETag, 304 on If-None-Match, invalidates o
     assert.notEqual(after.headers.etag, etag);
     const allSnapshots = JSON.parse(after.body.toString("utf8"));
     assert.ok(allSnapshots.total_all > 5);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("ETag: DuckDB-only archive uses archive.duckdb fingerprint and invalidates after append", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ar-etag-duckdb-"));
+  const dataDir = path.join(dir, "data");
+  const archive = new LocalArchive(dataDir, { backend: "duckdb" });
+  archive.append("quote", [
+    { key: "sh600519|2026-12-15", source: "synthetic_a", authorization: "synthetic", data_status: "sample", value: { date: "2026-12-15", close: 1 } },
+  ]);
+  const server = createDataApiServer({
+    host: "127.0.0.1", port: 0, dataDir, requireKey: false, token: "",
+    keysFile: path.join(dir, "keys.json"), quotaFile: path.join(dir, "quota.jsonl"),
+    callLogPath: "", rateLimitPerMinute: 0, dailyQuota: 0, workerCount: 1,
+    realtimeGateway: { sharedCacheDir: "", fetch: async () => ({ ok: true }), statsSnapshot: () => ({}), coverage: () => ({}) },
+    sharedCacheDir: "", providerCacheDir: path.join(dir, "provider-cache"),
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    const p = "/api/v1/archive?latest=true&limit=5";
+    const first = await rawGet(port, p, {});
+    assert.equal(first.status, 200);
+    const etag = first.headers.etag;
+    assert.match(String(etag), /^W\/"[0-9a-f]{24}"$/);
+    const firstBody = JSON.parse(first.body.toString("utf8"));
+    assert.equal(firstBody.total_all, 1);
+    assert.equal(firstBody.meta.read_model.query_mode, "direct-sql");
+    const second = await rawGet(port, p, { "if-none-match": etag });
+    assert.equal(second.status, 304);
+    assert.equal(second.body.length, 0);
+
+    // 查询返回后不应持有 DuckDB 只读句柄；追加成功并改变 archive.duckdb 指纹。
+    archive.append("quote", [
+      { key: "sh600519|2026-12-14", source: "synthetic_a", authorization: "synthetic", data_status: "sample", value: { date: "2026-12-14", close: 2 } },
+    ]);
+    const after = await rawGet(port, p, { "if-none-match": etag });
+    assert.equal(after.status, 200);
+    assert.notEqual(after.headers.etag, etag);
+    const afterBody = JSON.parse(after.body.toString("utf8"));
+    assert.equal(afterBody.total_all, 2);
+    assert.equal(afterBody.meta.read_model.query_mode, "direct-sql");
   } finally {
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(dir, { recursive: true, force: true });

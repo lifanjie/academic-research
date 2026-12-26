@@ -16,6 +16,7 @@ const {
 } = require("./catalog");
 const { LocalArchive } = require("./archive");
 const { DuckDBArchive } = require("./duckdb_archive");
+const { queryArchiveDuckDB, closeArchiveQueryPools, getArchiveQueryMetrics, resetArchiveQueryMetrics } = require("./duckdb_archive_query");
 const { SyntheticProvider } = require("./synthetic_provider");
 const { ProviderService } = require("./service");
 const { runCheck, logSummary } = require("./integrity");
@@ -166,6 +167,7 @@ const archiveMetrics = {
 function getArchiveMetrics() {
   return {
     ...archiveMetrics,
+    ...getArchiveQueryMetrics(),
     views_cached: archiveViewCache.size,
     view_cache_max: ARCHIVE_VIEW_CACHE_MAX,
   };
@@ -175,6 +177,7 @@ function resetArchiveMetrics() {
   archiveMetrics.view_builds = 0; archiveMetrics.view_reuses = 0;
   archiveMetrics.capability_loads = 0; archiveMetrics.capability_load_ms = 0;
   archiveMetrics.query_cache_hits = 0; archiveMetrics.query_cache_misses = 0;
+  resetArchiveQueryMetrics();
 }
 
 function manifestFingerprint(dir) {
@@ -223,6 +226,12 @@ function getArchiveView(dataDir) {
 function readCachedCapability(view, capability) {
   if (!view.archive) return [];
   if (view.caps.has(capability)) return view.caps.get(capability);
+  // manifest / DuckDB stats 只列出真实存在的能力；不要让 130 个 catalog 能力中
+  // 大量无记录的条目各启动一次 DuckDB worker。
+  if (!view.manifest || !view.manifest.capabilities || !Object.prototype.hasOwnProperty.call(view.manifest.capabilities, capability)) {
+    view.caps.set(capability, []);
+    return [];
+  }
   const started = process.hrtime.bigint();
   const rows = view.archive.read(capability);
   archiveMetrics.capability_loads += 1;
@@ -234,6 +243,7 @@ function readCachedCapability(view, capability) {
 /** 清空进程内归档只读缓存（测试/运维用；正常运行时由 manifest 指纹自动失效）。 */
 function clearArchiveCache() {
   archiveViewCache.clear();
+  closeArchiveQueryPools();
 }
 
 /** 校验并规范化归档查询参数（queryArchive / queryArchiveAsync 共用，保持报错与默认值一致）。 */
@@ -366,17 +376,27 @@ function queryArchive(dataDir, query) {
 }
 
 /**
- * 归档查询的异步入口：当派生读模型可用时使用它，否则直接查询主 DuckDB 归档。
- * 校验规则、返回结构（除 meta.read_model 这一附加字段）与 queryArchive 一致；读模型异常绝不外抛。
+ * 归档查询的异步入口：DuckDB-only 主归档直接走参数化 SQL；旧 JSONL 目录继续使用
+ * 可选派生读模型，两者不可用时回退同步 queryArchive。读路径异常绝不外抛。
  */
 async function queryArchiveAsync(dataDir, query) {
   const parsed = parseArchiveQuery(query);
+  const resolvedDataDir = path.resolve(dataDir);
+  if (fs.existsSync(path.join(resolvedDataDir, "archive.duckdb"))) {
+    try {
+      return await queryArchiveDuckDB(resolvedDataDir, parsed, {
+        apiVersion: API_VERSION, disclaimer: DISCLAIMER,
+      });
+    } catch (err) {
+      try { require("./read_model").recordReadModelError(err); } catch (e) { /* ignore */ }
+    }
+  }
   try {
     // 延迟加载：避免每次启动/测试都加载原生模块。
     const readModel = require("./read_model");
     if (!readModel.readModelEnabled()) return queryArchive(dataDir, query);
     const modelDir = process.env.ACADEMIC_READ_MODEL_DIR || undefined;
-    const meta = readArchiveMeta(dataDir);
+    const meta = readArchiveMeta(resolvedDataDir);
     const result = await readModel.queryReadModel(dataDir, parsed, {
       // 与 queryArchive 的 archive 字段保持完全一致（dir/exists/updated_at/capabilities）。
       meta: { dir: meta.dir, exists: meta.exists, updated_at: meta.updated_at || null, capabilities: meta.capabilities || {} },

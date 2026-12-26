@@ -17,13 +17,13 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - **2026-12-26 DuckDB 迁移基线**（只作漂移参照，不作实时结论）：
   - catalog 130 个能力；DuckDB 归档 123 个能力 / 1 文件 / 32,664 条；结构 v2 32,664、legacy 0；`errors=0`；append-only 重复快照 WARN 3,079 条（非损坏）；synthetic provider 契约 130/130 通过。
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
-  - `npm test` 593 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
+  - `npm test` 594 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。
   - `academic-research-api.service`：`127.0.0.1:8787`，4 worker，`--require-key`，`--rate-limit-per-minute 60000`；nginx `https://lifanjie.cn/academic-api/` → 8787。
   - `academic-research-admin.service`：`127.0.0.1:8766`，`--cookie-secure`，`EnvironmentFile=/etc/academic-research/admin.env`（root 600，密码不入库/不打印）；nginx `https://lifanjie.cn/academic-admin/` → 8766。
   - 同机 `dashboard.service`（8008）与 `zhidaapi-site.service`（8765）不得受影响。
   - 生产 Python venv `/opt/academic-research-venv`（Python 3.13.3、akshare 1.20.81、baostock 0.9.3），systemd 通过 `AKSHARE_PYTHON`/`BAOSTOCK_PYTHON` 指向；上游仍受限流/预算约束，不重试不绕过。唯一已授权例外：用户 2026-12-26 明确要求把东财 action 接入已购商业 Egress Pool（逐请求租约/回写，见 `docs/data-sources-akshare.md §15`）。
-  - 生产 DuckDB 读模型必须在生产机重建并 `verify`；本地 `.cache/readmodel` 含本机 inode/mtime 指纹，不可直接复制。
+  - 历史查询直接读主归档 `data/archive.duckdb`（`queryArchiveAsync` → `src/duckdb_archive_query.js`，短生命周期只读连接 + stat 指纹内存缓存）；派生 `.cache/readmodel` 仅用于旧 JSONL 兼容目录，不可跨机复制。`node tools/read_model.js verify` 对主归档做全能力双跑对比。
   - 生产 `data/` 与 `logs/` 默认保留；只有用户明确要求覆盖时才用 `--sync-data`，覆盖前自动备份。`data/`、`logs/`、`releases/` 不入 git。
 
 ## 1. 每次开工的标准流程（先立方案，再执行）
@@ -147,7 +147,8 @@ node tools/quant_loadtest.js --lake-dir data-lake --clients 64 --duration 15 --p
 | 其他 `src/*_provider.js` | 开放许可宏观/市场源（World Bank、BIS、ECB、Eurostat、OECD、BoE、Treasury、BoC、RBA、SNB、BOJ、Fed、Norges、StatCan、IMF、Bundesbank、BCB 等，以配置为准） |
 | `src/realtime_gateway.js` / `config/realtime_policy.json` | 实时网关（open-licensed、TTL/SWR、共享缓存、并发/队列、只读不归档） |
 | `tools/academic_data_ops.js` | 运维 CLI（status/check/catalog/sources/aggregate/fetch/crosscheck/healthcheck/report） |
-| `tools/release.js` / `deploy/` / `tools/read_model.js` | 阿里云发布、回滚、冒烟、读模型 |
+| `tools/release.js` / `deploy/` / `tools/read_model.js` | 阿里云发布、回滚、冒烟、读模型/主归档校验 |
+| `src/duckdb_archive_query.js` / `tools/duckdb_query_benchmark.js` | DuckDB 主归档只读直接 SQL 查询与性能基准 |
 | `agents/data-focus/` / `.dsh/skills/academic-data-focus/SKILL.md` | 本 agent 的 preset bundle、安装说明与操作 skill |
 | `docs/aliyun-production-release.md` | 生产发布、数据同步、全量历史与发布后核验清单 |
 | `docs/api/*` / `docs/data-dictionary.*` | 对外只读接口文档/生成的 OpenAPI 与数据字典（改契约或接口后重新生成并检查） |

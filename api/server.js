@@ -94,16 +94,19 @@ function isLoopbackOrigin(origin) {
 }
 
 function archiveManifestStamp(dataDir) {
-  try {
-    const st = fs.statSync(path.join(dataDir, "manifest.json"), { bigint: true });
-    return `${st.mtimeNs}:${st.size}:${st.ino}`;
-  } catch (err) {
-    return "missing";
+  // DuckDB-only 归档没有 manifest.json：以 archive.duckdb 的 stat 指纹作为失效依据；
+  // 旧 JSONL 目录无 DuckDB 文件时才回退 manifest.json。
+  for (const name of ["archive.duckdb", "manifest.json"]) {
+    try {
+      const st = fs.statSync(path.join(dataDir, name), { bigint: true });
+      return `${st.mtimeNs}:${st.size}:${st.ino}`;
+    } catch (err) { /* try next source */ }
   }
+  return "missing";
 }
 
 /**
- * 归档查询的弱 ETag：由 manifest 指纹（mtimeNs:size:ino，归档追加/重写后必变）+ 请求路径 + 排序后的查询参数
+ * 归档查询的弱 ETag：由主归档文件指纹（mtimeNs:size:ino，追加后必变）+ 请求路径 + 排序后的查询参数
  * 计算。同一 URL 在归档未变化时 ETag 稳定；追加聚合后自动失效（下一次请求返回 200 与新 ETag）。
  * 弱校验（W/）允许 gzip 与 identity 表示共用同一校验器。
  */

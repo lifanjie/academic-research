@@ -30,6 +30,8 @@ class DuckDBArchive {
     this.readOnly = Boolean(opts && opts.readOnly);
     if (!this.readOnly) fs.mkdirSync(this.dir, { recursive: true });
     if (this.readOnly && !fs.existsSync(this.dbPath)) return;
+    // 只读打开不能再走 init 的 DDL：否则读写连接会与并发只读实例冲突并刷新文件元数据。
+    if (this.readOnly) return;
     call(this.dbPath, "init");
   }
   append(capability, records, meta) {
