@@ -1,0 +1,5467 @@
+{
+  "version": 1,
+  "captured_at": "2026-12-25",
+  "sources": {
+    "endpoints_page": "https://ashareapi.com/endpoints/",
+    "pro_tier_page": "https://ashareapi.com/pricing/pro/",
+    "openapi": "https://api.ashareapi.com/openapi.json",
+    "terms": "https://ashareapi.com/terms/",
+    "data_license": "https://ashareapi.com/data-license/",
+    "public_hashes": {
+      "endpoints_page": "dd9eb1db550a783400d90753d4a5ea5fc8cbab198ef8f557939ba200e05d66f9",
+      "pro_tier_page": "10949728b7e1dc51fa7939ecc80b783f6472898abd4450064f7e8e5d1d6b4296",
+      "openapi": "618f17db994f90935650cd70ae91a07730f307ead658e0ce43d1ba1a361d0b04"
+    },
+    "openapi_version": "3.1.0"
+  },
+  "policy": {
+    "keyless_is_not_open_license": true,
+    "archive_allowed_from_this_source": false,
+    "terms_note": "服务条款允许个人自用研究，禁止原样转售、再分发或向第三方提供；免 Key 访问不等于开放许可。此契约只作字段核对，不接入数据归档。",
+    "terms_evidence": {
+      "url": "https://ashareapi.com/terms/",
+      "sha256": "7c17f51bb8418770f3f2c1e0c9eeba1177b415c5f4361bfce1b55b176038ad60"
+    },
+    "data_license_evidence": {
+      "url": "https://ashareapi.com/data-license/",
+      "sha256": "080a0a67cf99dead2003635f3698a8cb856096c80104659b9a0b8193b7d62957"
+    }
+  },
+  "summary": {
+    "declared_docs_total": 116,
+    "declared_free": 10,
+    "declared_paid": 106,
+    "docs_slugs": 116,
+    "openapi_v1_paths": 117,
+    "openapi_v1_methods": 120,
+    "endpoints_total": 116,
+    "by_access_scope": {
+      "free": 6,
+      "standard_or_above": 37,
+      "pro_unlocked": 32,
+      "institution_only": 24,
+      "platform": 17,
+      "unknown": 0
+    },
+    "openapi_free_tagged": 10,
+    "pro_listed_total": 91,
+    "pro_data_get_total": 75,
+    "fields_unobserved_endpoints": 27,
+    "ledger_missing_from_contract": []
+  },
+  "tier_paths": {
+    "pro_unlocked": [
+      "/v1/market-kline",
+      "/v1/quote-batch",
+      "/v1/snapshot-batch",
+      "/v1/index-list",
+      "/v1/kline-batch",
+      "/v1/finance-batch",
+      "/v1/profile-batch",
+      "/v1/shareholder-batch",
+      "/v1/fund-flow",
+      "/v1/fund-short",
+      "/v1/fund-south",
+      "/v1/fund-batch",
+      "/v1/fund",
+      "/v1/auction",
+      "/v1/backtest",
+      "/v1/strategies",
+      "/v1/backtest-batch",
+      "/v1/factors",
+      "/v1/playbooks",
+      "/v1/screen",
+      "/v1/chip-batch",
+      "/v1/technical-batch",
+      "/v1/evidence",
+      "/v1/consensus",
+      "/v1/rating",
+      "/v1/score",
+      "/v1/report",
+      "/v1/dehydrated",
+      "/v1/agent-search",
+      "/v1/agent-ask",
+      "/v1/messages",
+      "/v1/chat/completions",
+      "/v1/responses",
+      "/v1/agent-research",
+      "/v1/scanner/snapshots",
+      "/v1/scanner",
+      "/v1/analyst",
+      "/v1/etf-kline-history",
+      "/v1/theme-insight",
+      "/v1/sector-detail",
+      "/v1/sector-stocks"
+    ],
+    "standard_or_above": [
+      "/v1/models",
+      "/v1/challenge",
+      "/v1/wiki",
+      "/v1/market-overview",
+      "/v1/changedist",
+      "/v1/trade-calendar",
+      "/v1/kline",
+      "/v1/quote",
+      "/v1/hot",
+      "/v1/health",
+      "/v1/watchlist",
+      "/v1/watchlist/quotes",
+      "/v1/kline-full",
+      "/v1/news",
+      "/v1/notice",
+      "/v1/finance",
+      "/v1/shareholder",
+      "/v1/orderbook",
+      "/v1/snapshot",
+      "/v1/quote-lite",
+      "/v1/abnormal",
+      "/v1/review",
+      "/v1/limit-up",
+      "/v1/events",
+      "/v1/theme",
+      "/v1/sector-list",
+      "/v1/flash",
+      "/v1/lhb",
+      "/v1/sector",
+      "/v1/industry-chain",
+      "/v1/sector-valuation",
+      "/v1/macro",
+      "/v1/suspension",
+      "/v1/buyback",
+      "/v1/disclosure",
+      "/v1/bond",
+      "/v1/ipo",
+      "/v1/dividend",
+      "/v1/profile",
+      "/v1/stocks",
+      "/v1/calendar",
+      "/v1/margin-trade",
+      "/v1/block-trade",
+      "/v1/etf",
+      "/v1/minute",
+      "/v1/technical",
+      "/v1/fund",
+      "/v1/chip",
+      "/v1/index-constituent",
+      "/v1/search",
+      "/v1/usage"
+    ],
+    "institution_only": [
+      "/v1/futures",
+      "/v1/forex",
+      "/v1/attention-rank",
+      "/v1/attention-history",
+      "/v1/ip-whitelist",
+      "/v1/daban-daily",
+      "/v1/daban-ladder",
+      "/v1/bigorder",
+      "/v1/bigorder-flow",
+      "/v1/bigorder-flow-full",
+      "/v1/bigorder-queue",
+      "/v1/bigorder-history",
+      "/v1/bigorder-split",
+      "/v1/bigorder-rank",
+      "/v1/lhb-seats",
+      "/v1/lhb-detail",
+      "/v1/lhb-list",
+      "/v1/youzi-seats",
+      "/v1/lhb-agency",
+      "/v1/market-mood",
+      "/v1/limit-reason",
+      "/v1/broken-board",
+      "/v1/tail-chase",
+      "/v1/northbound",
+      "/v1/new-high"
+    ]
+  },
+  "endpoints": [
+    {
+      "path": "/v1/abnormal",
+      "docs_slug": "abnormal",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "异动 / 偏离值（监管异动体系）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "pct",
+        "turnover",
+        "board_desc",
+        "concepts",
+        "window",
+        "rule2"
+      ],
+      "ledger_slug": "abnormal"
+    },
+    {
+      "path": "/v1/agent-ask",
+      "docs_slug": "agent-ask",
+      "access_scope": "platform",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "POST"
+      ],
+      "summary": "自然语言问答（带内联引用 · BYOK：用你自己的模型 key）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "q",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "scope",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "max_results",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "recency",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "id",
+        "source_endpoint",
+        "params",
+        "field_path",
+        "value",
+        "value_hash",
+        "as_of"
+      ],
+      "ledger_slug": "agent-ask"
+    },
+    {
+      "path": "/v1/agent-research",
+      "docs_slug": "agent-research",
+      "access_scope": "platform",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "POST"
+      ],
+      "summary": "异步研究任务（提交 · 带引用报告 · BYOK）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "q",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "depth",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "task_id",
+        "status",
+        "depth"
+      ],
+      "ledger_slug": "agent-research"
+    },
+    {
+      "path": "/v1/agent-search",
+      "docs_slug": "agent-search",
+      "access_scope": "platform",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "自然语言受控检索（带证据链 · 供开发者编排）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "q",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "scope",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "depth",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "max_results",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "clarify",
+          "required": false,
+          "type": "boolean",
+          "enum": null
+        },
+        {
+          "name": "claim",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "replay",
+          "required": false,
+          "type": "boolean",
+          "enum": null
+        },
+        {
+          "name": "authority_min",
+          "required": false,
+          "type": "number",
+          "enum": null
+        },
+        {
+          "name": "recency",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "rank",
+        "source_type",
+        "source_endpoint",
+        "source_params_json",
+        "field_path",
+        "value",
+        "readable",
+        "unit",
+        "rule",
+        "value_hash",
+        "hash_alg",
+        "as_of",
+        "subject",
+        "subject_code",
+        "authority_score",
+        "authority_reason",
+        "authority_source",
+        "authority_parts",
+        "upstream_authority",
+        "evidence",
+        "date"
+      ],
+      "ledger_slug": "agent-search"
+    },
+    {
+      "path": "/v1/analyst",
+      "docs_slug": "analyst",
+      "access_scope": "platform",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "复盘分析师（读 scanner 快照 · 不选股 · 不预测）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "snapshot_id",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "focus",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "horizon",
+          "required": false,
+          "type": null,
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "analyst"
+    },
+    {
+      "path": "/v1/attention-history",
+      "docs_slug": "attention-history",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "个股关注度历史（日序列 · 量化回测用）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "attention-history"
+    },
+    {
+      "path": "/v1/attention-rank",
+      "docs_slug": "attention-rank",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "ashareapi 关注度榜（盘中 / 复盘 · 热度排名 / 排名飙升 / 热度飙升）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "sort",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "market",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "attention-rank"
+    },
+    {
+      "path": "/v1/auction",
+      "docs_slug": "auction",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "集合竞价（当日分时 / 历史逐笔 / 竞价量额）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "time",
+        "price",
+        "stage",
+        "volume"
+      ],
+      "ledger_slug": "auction"
+    },
+    {
+      "path": "/v1/backtest",
+      "docs_slug": "backtest",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "量化回测（策略回测 · 单标的实时 / 组合预计算）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "strategy",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "code",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "initial_cash",
+          "required": false,
+          "type": "number",
+          "enum": null
+        },
+        {
+          "name": "weighting",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "include_equity",
+          "required": false,
+          "type": "boolean",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "mode",
+        "code",
+        "strategy",
+        "range",
+        "cost_model",
+        "metrics",
+        "n_trades"
+      ],
+      "ledger_slug": "backtest"
+    },
+    {
+      "path": "/v1/backtest-batch",
+      "docs_slug": "backtest-batch",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "批量回测（多标的 × 多策略对比）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "strategies",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "initial_cash",
+          "required": false,
+          "type": "number",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "matrix",
+        "best",
+        "skipped",
+        "elapsed_s",
+        "limits"
+      ],
+      "ledger_slug": "backtest-batch"
+    },
+    {
+      "path": "/v1/bigorder",
+      "docs_slug": "bigorder",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "L2 大单净额分时（分钟级 · 机构版专属）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "bigorder"
+    },
+    {
+      "path": "/v1/bigorder-flow",
+      "docs_slug": "bigorder-flow",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "L2 大单成交明细（含主动/被动拆分 · 机构版专属）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "money",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "bigorder-flow"
+    },
+    {
+      "path": "/v1/bigorder-flow-full",
+      "docs_slug": "bigorder-flow-full",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "L2 大单成交·全天完整（含主动/被动拆分 · 机构版专属）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "money",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "max_rows",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "bigorder-flow-full"
+    },
+    {
+      "path": "/v1/bigorder-history",
+      "docs_slug": "bigorder-history",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "L2 历史大单净额（逐日 · 最多 100 个交易日 · 机构版专属）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "bigorder-history"
+    },
+    {
+      "path": "/v1/bigorder-queue",
+      "docs_slug": "bigorder-queue",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "L2 大单委托流（挂单 + 撤单标记 · 机构版专属）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "vol",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "tur",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "bigorder-queue"
+    },
+    {
+      "path": "/v1/bigorder-rank",
+      "docs_slug": "bigorder-rank",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "L2 全市场主力净额榜（5568 只 · 8 种排序 · 机构版专属）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "sort",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "bigorder-rank"
+    },
+    {
+      "path": "/v1/bigorder-split",
+      "docs_slug": "bigorder-split",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "L2 主力四分解（分钟级 · 主动/被动 × 买/卖 · 机构版专属）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "bigorder-split"
+    },
+    {
+      "path": "/v1/block-trade",
+      "docs_slug": "block-trade",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "大宗交易",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "BuySalesDepartment",
+        "CloseDiscountRate",
+        "SellSalesDepartment",
+        "TurnoverPrice",
+        "TurnoverValue",
+        "SerialNumber",
+        "TradingType"
+      ],
+      "ledger_slug": "block-trade"
+    },
+    {
+      "path": "/v1/bond",
+      "docs_slug": "bond",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "可转债条款",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "项目",
+        "内容"
+      ],
+      "ledger_slug": "bond"
+    },
+    {
+      "path": "/v1/broken-board",
+      "docs_slug": "broken-board",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "炸板历史（某日炸板股清单 + 概念）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "broken-board"
+    },
+    {
+      "path": "/v1/buyback",
+      "docs_slug": "buyback",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "公司回购（A股 / 港股）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "date",
+        "BuybackCumMoney",
+        "BuybackMoney",
+        "BuybackPrice",
+        "BuybackShares",
+        "closePrice"
+      ],
+      "ledger_slug": "buyback"
+    },
+    {
+      "path": "/v1/calendar",
+      "docs_slug": "calendar",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "投资日历（个股事件）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "market",
+        "symbol",
+        "stockName",
+        "disclosureDate",
+        "eps",
+        "title",
+        "registrationDate",
+        "exDividendDate",
+        "price",
+        "name",
+        "exRightsDate",
+        "listingDate",
+        "paymentDate",
+        "dividendDistributionDate",
+        "amount",
+        "date",
+        "epsYoy",
+        "type",
+        "meetingDate",
+        "meetingName",
+        "percent"
+      ],
+      "ledger_slug": "calendar"
+    },
+    {
+      "path": "/v1/challenge",
+      "docs_slug": "challenge",
+      "access_scope": "platform",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "获取 PoW 挑战（匿名提额用）",
+      "openapi_tags": [
+        "free"
+      ],
+      "query_parameters": [
+        {
+          "name": "difficulty",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "challenge",
+        "difficulty",
+        "expires_in",
+        "how_to"
+      ],
+      "ledger_slug": "challenge"
+    },
+    {
+      "path": "/v1/changedist",
+      "docs_slug": "changedist",
+      "access_scope": "free",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "涨跌分布（市场广度）",
+      "openapi_tags": [
+        "free"
+      ],
+      "query_parameters": [],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "上涨",
+        "下跌",
+        "停牌",
+        "平盘",
+        "涨停",
+        "跌停",
+        "上涨占比"
+      ],
+      "ledger_slug": "changedist"
+    },
+    {
+      "path": "/v1/chat/completions",
+      "docs_slug": "chat-completions",
+      "access_scope": "platform",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "POST"
+      ],
+      "summary": "OpenAI Chat Completions 协议（OpenAI SDK / 通用客户端 · BYOK）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "id",
+        "object",
+        "created",
+        "model",
+        "choices",
+        "usage"
+      ],
+      "ledger_slug": "chat-completions"
+    },
+    {
+      "path": "/v1/chip",
+      "docs_slug": "chip",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "筹码分布/成本",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "date",
+        "closePrice",
+        "chipProfitRate",
+        "chipAvgCost",
+        "chipConcentration90",
+        "chipConcentration70"
+      ],
+      "ledger_slug": "chip"
+    },
+    {
+      "path": "/v1/chip-batch",
+      "docs_slug": "chip-batch",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "批量筹码分布（多只一次取）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "name",
+        "date",
+        "closePrice",
+        "chipProfitRate",
+        "chipAvgCost",
+        "chipConcentration90",
+        "chipConcentration70"
+      ],
+      "ledger_slug": "chip-batch"
+    },
+    {
+      "path": "/v1/consensus",
+      "docs_slug": "consensus",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "一致预期（目标价 + 未来盈利预测）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "year",
+        "eps",
+        "netProfit",
+        "institutionCnt",
+        "revenue",
+        "pe",
+        "pb",
+        "ps",
+        "revenueYoy",
+        "netProfitYoy"
+      ],
+      "ledger_slug": "consensus"
+    },
+    {
+      "path": "/v1/daban-daily",
+      "docs_slug": "daban-daily",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "打板历史日报（情绪 + 梯队统计 + 晋级率 · 2016 年起）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "daban-daily"
+    },
+    {
+      "path": "/v1/daban-ladder",
+      "docs_slug": "daban-ladder",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "连板梯队完整版（个股 + 高度桶 + 晋级率 + 主线板块）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "daban-ladder"
+    },
+    {
+      "path": "/v1/dehydrated",
+      "docs_slug": "dehydrated",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "脱水研报",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "symbol",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "title",
+        "publish_time",
+        "type",
+        "id",
+        "img",
+        "preview"
+      ],
+      "ledger_slug": "dehydrated"
+    },
+    {
+      "path": "/v1/disclosure",
+      "docs_slug": "disclosure",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "财报披露日历（业绩预约披露日）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "disclosureDate",
+        "reportEndDate",
+        "disclosureEndDate",
+        "disclosureDesc"
+      ],
+      "ledger_slug": "disclosure"
+    },
+    {
+      "path": "/v1/dividend",
+      "docs_slug": "dividend",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "分红送转",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "years",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "reportEndDate",
+        "procedure",
+        "rightRegDate",
+        "exDiviDate",
+        "bonusShareRatio",
+        "tranAddShareRatio",
+        "dividendPlan",
+        "cashDiviRMB",
+        "totalCashDiviComRMB",
+        "dividendFlag",
+        "dividendType",
+        "proposalSn"
+      ],
+      "ledger_slug": "dividend"
+    },
+    {
+      "path": "/v1/etf",
+      "docs_slug": "etf",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "ETF 数据（概览/详情/持仓/净值/公司/持有人/财务）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "kind",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "date",
+        "code",
+        "name",
+        "chgPct",
+        "closePrice",
+        "turnoverVolume",
+        "turnoverValue",
+        "shares",
+        "changePct",
+        "etfType",
+        "trackIndexCode",
+        "trackIndexName",
+        "chgPct5D",
+        "chgPct20D",
+        "chgPct60D",
+        "chgPct52W",
+        "chgPctYtd",
+        "return1M",
+        "return3M",
+        "return6M",
+        "return1Y",
+        "return3Y",
+        "ytdReturn",
+        "maxDrawdown1M",
+        "maxDrawdown3M",
+        "maxDrawdown6M",
+        "maxDrawdown1Y",
+        "maxDrawdown3Y",
+        "ytdMaxDrawdown",
+        "etfTurnover",
+        "etfTurnoverAvgM",
+        "etfTurnoverAvgQ",
+        "etfTurnoverAvgW",
+        "etfTurnoverAvgY",
+        "prlistDate",
+        "prlistCashBalance",
+        "prlistMarketVal",
+        "nav",
+        "unitNav",
+        "navChange",
+        "navChangePct",
+        "purchaseStatus",
+        "redemptionStatus",
+        "etfSize",
+        "size",
+        "establishDate",
+        "manageInstitution",
+        "trusteeInstitution",
+        "managementFee",
+        "custodyFee",
+        "subscriptionFee",
+        "etfDisc",
+        "disc",
+        "sharesChg",
+        "sharesChgRatio",
+        "turnoverRate",
+        "etfTurnoverR",
+        "prlistTop20Ratio",
+        "totalMV",
+        "divTtm",
+        "divTtmPct",
+        "etfDiscAvgM",
+        "etfDiscAvgQ",
+        "etfDiscAvgW",
+        "etfDiscAvgY",
+        "etfInFlow",
+        "etfInFlowMAvg",
+        "etfInFlowQAvg",
+        "etfInFlowWAvg",
+        "etfInFlowYAvg",
+        "etfSizeMChg",
+        "etfSizeQChg",
+        "etfSizeWChg",
+        "etfSizeYChg",
+        "etfTurnoverRAvgM",
+        "etfTurnoverRAvgQ",
+        "etfTurnoverRAvgW",
+        "etfTurnoverRAvgY",
+        "netValue",
+        "netValueTotal",
+        "pb",
+        "pbPct",
+        "pcfTtm",
+        "pcfTtmPct",
+        "peTtm",
+        "peTtmPct",
+        "peg",
+        "pegPct",
+        "psTtm",
+        "psTtmPct",
+        "roe",
+        "roePct",
+        "totalAsset",
+        "priceLimit",
+        "investScope",
+        "investStrategy",
+        "serviceFee",
+        "discountRatioCurve",
+        "avgDiscountRatioCurve",
+        "indexDailyChange",
+        "index1YReturn",
+        "holderAccount",
+        "individualHolderShare",
+        "individualHolderRatio",
+        "institutionHolderShare",
+        "institutionHolderRatio",
+        "top10Share",
+        "top10Ratio",
+        "totalAssets",
+        "stockRatio",
+        "bondRatio",
+        "commodityRatio",
+        "fundRatio",
+        "keyAssetRatio",
+        "isTPlus0",
+        "intro",
+        "experienceYears",
+        "returnDuringTenure",
+        "ratio"
+      ],
+      "ledger_slug": "etf"
+    },
+    {
+      "path": "/v1/etf-kline-history",
+      "docs_slug": "etf-kline-history",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "ETF 全历史日线（上市日起 · 原始价 · 含成交额）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "fq",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "amount"
+      ],
+      "ledger_slug": "etf-kline-history"
+    },
+    {
+      "path": "/v1/events",
+      "docs_slug": "events",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "个股事件标签（42 类）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "events"
+    },
+    {
+      "path": "/v1/evidence",
+      "docs_slug": "evidence",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "财经多源取证（公告 + 资讯 · 带证据指纹）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "q",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "scope",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "kind",
+        "title",
+        "url",
+        "date",
+        "code",
+        "name",
+        "media",
+        "authority",
+        "snippet",
+        "also_on",
+        "relevance",
+        "relevance_where",
+        "cit_endpoint",
+        "cit_field_path",
+        "cit_params",
+        "cit_value_hash",
+        "cit_hash_alg",
+        "cit_upstream",
+        "cit_retrieved_at"
+      ],
+      "ledger_slug": "evidence"
+    },
+    {
+      "path": "/v1/factors",
+      "docs_slug": "factors",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "量化因子库（87 因子 + 50 筛选入口 + 预设模板）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "category",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "kind",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "factors",
+        "total",
+        "categories",
+        "screenables",
+        "screenables_total",
+        "presets",
+        "presets_detail",
+        "templates",
+        "rules",
+        "common_errors",
+        "suffixes",
+        "syntax",
+        "usage"
+      ],
+      "ledger_slug": "factors"
+    },
+    {
+      "path": "/v1/finance",
+      "docs_slug": "finance",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "财务报表",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "num",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "TotalOperatingRevenue",
+        "NPParentCompanyOwners",
+        "BasicEPS",
+        "ROE",
+        "GrossIncomeRatio",
+        "DebtAssetsRatio",
+        "CurrentRatio",
+        "QuickRatio",
+        "OperatingCost",
+        "NPDeductNonRecurringPL",
+        "TotalShareholderEquity",
+        "NetOperateCashFlow",
+        "NAPS",
+        "ROA",
+        "NetProfitRatio",
+        "TORGrowRate",
+        "NPParentCompanyYOY",
+        "DilutedEPS",
+        "OperCashFlowPS",
+        "EquityMultipler",
+        "DebtEquityRatio",
+        "TotalAssetTRate",
+        "InventoryTRate",
+        "code",
+        "SecuCode",
+        "EndDate",
+        "InfoPublDate",
+        "CashFlowPS",
+        "EnterpriseFreeCFPS",
+        "ShareholderFreeCFPS",
+        "TotalOperateRevenuePS",
+        "CapitalSurplusFundPS",
+        "SurplusReserveFundPS",
+        "RetainedEarningsPS",
+        "ROIC",
+        "ARTRate",
+        "ARTDays",
+        "InventoryTDays",
+        "CurrentAssetsTRate",
+        "AccountsPayablesTRate",
+        "OperatingProfit",
+        "TotalProfit",
+        "RAndD",
+        "OperatingRevenue",
+        "TotalOperatingCost",
+        "TotalAdminExpense",
+        "OperatingExpense",
+        "FinancialExpense",
+        "OperatingProfit_Q",
+        "TotalProfit_Q",
+        "TotalOperatingCost_Q",
+        "TotalAdminExpense_Q",
+        "OperatingExpense_Q",
+        "RAndD_Q",
+        "FinancialExpense_Q",
+        "OperatingCost_Q",
+        "BillAccReceivable",
+        "CapitalReserveFund",
+        "CashEquivalents",
+        "ContractLiability",
+        "DeferredTaxAssets",
+        "DeferredTaxLiability",
+        "IntangibleAssets",
+        "LongDeferredExpense",
+        "LongtermEquityInvest",
+        "NonCurrentAssetIn1Year",
+        "OtherCurrentAssets",
+        "OtherCurrentLiability",
+        "OtherNonCurrentAssets",
+        "OtherReceivableED",
+        "ReceivablesFin",
+        "RetainedProfit",
+        "SalariesPayable",
+        "SurplusReserveFund",
+        "TotalCurrentAssets",
+        "TotalCurrentLiability",
+        "TotalFixedAsset",
+        "TotalLiability",
+        "UsufructAssets",
+        "NetInvestCashFlow",
+        "NetFinanceCashFlow",
+        "NetInvestCashFlow_Q",
+        "NetFinanceCashFlow_Q",
+        "NetOperateCashFlow_Q",
+        "AdvancePayment",
+        "DevelopmentExpenditure",
+        "Inventories",
+        "InvestmentProperty",
+        "LeaseLiabilities",
+        "LoanAndAdvance",
+        "NonCurrentLiabilityIn1Year",
+        "NotAccountsPayable",
+        "OtherPayableED",
+        "PaidInCapital",
+        "SEWithoutMI",
+        "TConstruInProcess",
+        "TotalNonCurrentAssets",
+        "TotalNonCurrentLiability",
+        "GoodsSaleServiceRenderCash",
+        "EPS_Q",
+        "NPParentCompanyOwners_Q",
+        "OperatingRevenue_Q",
+        "TotalOperatingRevenue_Q",
+        "GoodsSaleServiceRenderCash_Q",
+        "NPDeductNonRecurringPL_Q",
+        "BasicEPSYOY",
+        "DilutedEPSYOY",
+        "NPParentCompanyCutYOY",
+        "NPParentCompanyYOY_Q",
+        "OperProfitGrowRate",
+        "OperProfitGrowRate_Q",
+        "OperatingRevenueGrowRate",
+        "OperatingRevenueGrowRate_Q",
+        "TORGrowRate_Q",
+        "TotalProfeiGrowRate",
+        "TotalProfeiGrowRate_Q",
+        "NetAssetGrowRate",
+        "TotalAssetGrowRate",
+        "NetOperateCashFlowYOY",
+        "NetOperateCashFlowYOY_Q",
+        "UndividedProfit",
+        "ROEWeighted",
+        "DividendPaidRatio",
+        "WorkingCapital",
+        "OperatingProfitTTM",
+        "OperatingRevenueTTM",
+        "TotalOperatingRevenueTTM",
+        "OperatingCostTTM",
+        "TotalOperatingCostTTM",
+        "NPParentCompanyOwnersTTM",
+        "NetOperateCashFlowTTM",
+        "NetInvestCashFlowTTM",
+        "NetFinanceCashFlowTTM",
+        "NetCashFlowTTM",
+        "GrossProfitTTM",
+        "GrossIncomeRatioTTM",
+        "GrossIncomeRatio_Q",
+        "NetProfitRatioTTM",
+        "MainProfitProportion",
+        "DividendPS",
+        "NPParentCompanyCutYOY_Q",
+        "RoeYOY",
+        "OperCashFlowPS_Q",
+        "EPS",
+        "EPSTTM",
+        "MainIncomePS",
+        "OperatingRevenuePSTTM",
+        "OperCashFlowPSTTM",
+        "CashFlowPSTTM",
+        "ROETTM",
+        "ROE_Q",
+        "ROECut",
+        "ROECut_Q",
+        "ROATTM",
+        "EBIT",
+        "RoeYOY_Q",
+        "NPPCCGrowRate3Y",
+        "ORComGrowRate3Y",
+        "InterestBearDebt",
+        "DebtARatioCutADRecp",
+        "OperCashInToDueDebt_Q",
+        "NetOperCycle",
+        "type",
+        "DividendTTM",
+        "EnterpriseType",
+        "FCFE",
+        "FCFF"
+      ],
+      "ledger_slug": "finance"
+    },
+    {
+      "path": "/v1/finance-batch",
+      "docs_slug": "finance-batch",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "批量财务报表（多只一次取）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "periods",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "type",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "fields",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "TotalOperatingRevenue",
+        "NPParentCompanyOwners",
+        "BasicEPS",
+        "ROE",
+        "GrossIncomeRatio",
+        "DebtAssetsRatio",
+        "CurrentRatio",
+        "QuickRatio",
+        "OperatingCost",
+        "NPDeductNonRecurringPL",
+        "TotalShareholderEquity",
+        "NetOperateCashFlow",
+        "NAPS",
+        "ROA",
+        "NetProfitRatio",
+        "TORGrowRate",
+        "NPParentCompanyYOY",
+        "DilutedEPS",
+        "OperCashFlowPS",
+        "EquityMultipler",
+        "DebtEquityRatio",
+        "TotalAssetTRate",
+        "InventoryTRate",
+        "code",
+        "SecuCode",
+        "EndDate",
+        "InfoPublDate",
+        "CashFlowPS",
+        "EnterpriseFreeCFPS",
+        "ShareholderFreeCFPS",
+        "TotalOperateRevenuePS",
+        "CapitalSurplusFundPS",
+        "SurplusReserveFundPS",
+        "RetainedEarningsPS",
+        "ROIC",
+        "ARTRate",
+        "ARTDays",
+        "InventoryTDays",
+        "CurrentAssetsTRate",
+        "AccountsPayablesTRate",
+        "OperatingProfit",
+        "TotalProfit",
+        "RAndD",
+        "OperatingRevenue",
+        "TotalOperatingCost",
+        "TotalAdminExpense",
+        "OperatingExpense",
+        "FinancialExpense",
+        "OperatingProfit_Q",
+        "TotalProfit_Q",
+        "TotalOperatingCost_Q",
+        "TotalAdminExpense_Q",
+        "OperatingExpense_Q",
+        "RAndD_Q",
+        "FinancialExpense_Q",
+        "OperatingCost_Q",
+        "BillAccReceivable",
+        "CapitalReserveFund",
+        "CashEquivalents",
+        "ContractLiability",
+        "DeferredTaxAssets",
+        "DeferredTaxLiability",
+        "IntangibleAssets",
+        "LongDeferredExpense",
+        "LongtermEquityInvest",
+        "NonCurrentAssetIn1Year",
+        "OtherCurrentAssets",
+        "OtherCurrentLiability",
+        "OtherNonCurrentAssets",
+        "OtherReceivableED",
+        "ReceivablesFin",
+        "RetainedProfit",
+        "SalariesPayable",
+        "SurplusReserveFund",
+        "TotalCurrentAssets",
+        "TotalCurrentLiability",
+        "TotalFixedAsset",
+        "TotalLiability",
+        "UsufructAssets",
+        "NetInvestCashFlow",
+        "NetFinanceCashFlow",
+        "NetInvestCashFlow_Q",
+        "NetFinanceCashFlow_Q",
+        "NetOperateCashFlow_Q",
+        "AdvancePayment",
+        "DevelopmentExpenditure",
+        "Inventories",
+        "InvestmentProperty",
+        "LeaseLiabilities",
+        "LoanAndAdvance",
+        "NonCurrentLiabilityIn1Year",
+        "NotAccountsPayable",
+        "OtherPayableED",
+        "PaidInCapital",
+        "SEWithoutMI",
+        "TConstruInProcess",
+        "TotalNonCurrentAssets",
+        "TotalNonCurrentLiability",
+        "GoodsSaleServiceRenderCash",
+        "EPS_Q",
+        "NPParentCompanyOwners_Q",
+        "OperatingRevenue_Q",
+        "TotalOperatingRevenue_Q",
+        "GoodsSaleServiceRenderCash_Q",
+        "NPDeductNonRecurringPL_Q",
+        "BasicEPSYOY",
+        "DilutedEPSYOY",
+        "NPParentCompanyCutYOY",
+        "NPParentCompanyYOY_Q",
+        "OperProfitGrowRate",
+        "OperProfitGrowRate_Q",
+        "OperatingRevenueGrowRate",
+        "OperatingRevenueGrowRate_Q",
+        "TORGrowRate_Q",
+        "TotalProfeiGrowRate",
+        "TotalProfeiGrowRate_Q",
+        "NetAssetGrowRate",
+        "TotalAssetGrowRate",
+        "NetOperateCashFlowYOY",
+        "NetOperateCashFlowYOY_Q",
+        "UndividedProfit",
+        "ROEWeighted",
+        "DividendPaidRatio",
+        "WorkingCapital",
+        "OperatingProfitTTM",
+        "OperatingRevenueTTM",
+        "TotalOperatingRevenueTTM",
+        "OperatingCostTTM",
+        "TotalOperatingCostTTM",
+        "NPParentCompanyOwnersTTM",
+        "NetOperateCashFlowTTM",
+        "NetInvestCashFlowTTM",
+        "NetFinanceCashFlowTTM",
+        "NetCashFlowTTM",
+        "GrossProfitTTM",
+        "GrossIncomeRatioTTM",
+        "GrossIncomeRatio_Q",
+        "NetProfitRatioTTM",
+        "MainProfitProportion",
+        "DividendPS",
+        "NPParentCompanyCutYOY_Q",
+        "RoeYOY",
+        "OperCashFlowPS_Q",
+        "EPS",
+        "EPSTTM",
+        "MainIncomePS",
+        "OperatingRevenuePSTTM",
+        "OperCashFlowPSTTM",
+        "CashFlowPSTTM",
+        "ROETTM",
+        "ROE_Q",
+        "ROECut",
+        "ROECut_Q",
+        "ROATTM",
+        "EBIT",
+        "RoeYOY_Q",
+        "NPPCCGrowRate3Y",
+        "ORComGrowRate3Y",
+        "InterestBearDebt",
+        "DebtARatioCutADRecp",
+        "OperCashInToDueDebt_Q",
+        "NetOperCycle",
+        "type",
+        "DividendTTM",
+        "EnterpriseType",
+        "FCFE",
+        "FCFF"
+      ],
+      "ledger_slug": "finance-batch"
+    },
+    {
+      "path": "/v1/flash",
+      "docs_slug": "flash",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "7×24 财经快讯（全市场电报）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "index",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "id",
+        "time",
+        "title",
+        "content",
+        "url"
+      ],
+      "ledger_slug": "flash"
+    },
+    {
+      "path": "/v1/forex",
+      "docs_slug": "forex",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "外汇现货实时报价（买一卖一 / 涨跌幅 / 市场状态）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "forex"
+    },
+    {
+      "path": "/v1/fund",
+      "docs_slug": "fund",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "个股资金+龙虎榜+大宗+两融（综合）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "main_net",
+        "date",
+        "close",
+        "main_net_5d",
+        "main_net_10d",
+        "main_net_20d",
+        "main_rank",
+        "industry_rank",
+        "lhb",
+        "lhb_details",
+        "block_trades",
+        "margin"
+      ],
+      "ledger_slug": "fund"
+    },
+    {
+      "path": "/v1/fund-batch",
+      "docs_slug": "fund-batch",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "批量资金流（多股一次取）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "main_net",
+        "date",
+        "close",
+        "main_net_5d",
+        "main_net_10d",
+        "main_net_20d",
+        "main_rank",
+        "industry_rank",
+        "lhb",
+        "lhb_details",
+        "block_trades",
+        "margin"
+      ],
+      "ledger_slug": "fund-batch"
+    },
+    {
+      "path": "/v1/fund-flow",
+      "docs_slug": "fund-flow",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "个股资金流向（A股 / 港股；沪深支持历史区间）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "EndDate",
+        "MainNetFlow",
+        "code",
+        "name",
+        "SecuCode",
+        "ClosePrice",
+        "RetailNetFlow",
+        "TotalNetFlow",
+        "AvgDealPrice",
+        "MainAvgDealPrice",
+        "MainIn",
+        "MainOut",
+        "RetailAvgDealPrice",
+        "RetailIn",
+        "RetailOut"
+      ],
+      "ledger_slug": "fund-flow"
+    },
+    {
+      "path": "/v1/fund-short",
+      "docs_slug": "fund-short",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "卖空数据（港股 / 美股）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "EndDate",
+        "ClosePrice",
+        "code",
+        "name",
+        "SecuCode",
+        "ShortAmount",
+        "ShortRatio",
+        "ShortShares"
+      ],
+      "ledger_slug": "fund-short"
+    },
+    {
+      "path": "/v1/fund-south",
+      "docs_slug": "fund-south",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "南下资金持仓（港股通 · 季度）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "持股数量",
+        "持有比例(%)",
+        "日变动市值",
+        "日变动份额",
+        "季变动份额",
+        "季变动市值"
+      ],
+      "ledger_slug": "fund-south"
+    },
+    {
+      "path": "/v1/futures",
+      "docs_slug": "futures",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "外盘期货实时快照（买卖价 / 结算价 / 持仓变化 / 到期日）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "futures"
+    },
+    {
+      "path": "/v1/health",
+      "docs_slug": "health",
+      "access_scope": "platform",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "服务健康检查",
+      "openapi_tags": [
+        "free"
+      ],
+      "query_parameters": [],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "uptime_s",
+        "data_ready",
+        "tiers"
+      ],
+      "ledger_slug": "health"
+    },
+    {
+      "path": "/v1/hot",
+      "docs_slug": "hot",
+      "access_scope": "free",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "热度榜（5 类，字段各不相同）",
+      "openapi_tags": [
+        "free"
+      ],
+      "query_parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "type",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "zdf",
+        "rank",
+        "news_title",
+        "source",
+        "zxj",
+        "pv",
+        "stock_type",
+        "publish_time",
+        "title",
+        "symbol",
+        "index_value",
+        "status",
+        "news_id",
+        "news_type",
+        "cont_type",
+        "property",
+        "has_video",
+        "index",
+        "level",
+        "rankdelta",
+        "date",
+        "entry_time",
+        "tag"
+      ],
+      "ledger_slug": "hot"
+    },
+    {
+      "path": "/v1/index-constituent",
+      "docs_slug": "index-constituent",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "指数成分股（沪深300 等 · 全量清单）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "IndexName"
+      ],
+      "ledger_slug": "index-constituent"
+    },
+    {
+      "path": "/v1/index-list",
+      "docs_slug": "index-list",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "指数清单（1223 个 · 含港股指数）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name"
+      ],
+      "ledger_slug": "index-list"
+    },
+    {
+      "path": "/v1/industry-chain",
+      "docs_slug": "industry-chain",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "产业链（主题/图谱/个股定位）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "topic",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "code",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "主题名称",
+        "主题代码"
+      ],
+      "ledger_slug": "industry-chain"
+    },
+    {
+      "path": "/v1/ip-whitelist",
+      "docs_slug": "ip-whitelist",
+      "access_scope": "platform",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "summary": "查 IP 白名单（机构版）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "ips",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "target_key",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "ip-whitelist"
+    },
+    {
+      "path": "/v1/ipo",
+      "docs_slug": "ipo",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "新股日历",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "days",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "price",
+        "sgrq",
+        "ssrq",
+        "hy",
+        "stage"
+      ],
+      "ledger_slug": "ipo"
+    },
+    {
+      "path": "/v1/kline",
+      "docs_slug": "kline",
+      "access_scope": "free",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "K线（分钟/日/周/月/季/年）",
+      "openapi_tags": [
+        "free"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "period",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "count",
+          "required": false,
+          "type": null,
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "date",
+        "open",
+        "last",
+        "high",
+        "low",
+        "volume",
+        "amount",
+        "turnover"
+      ],
+      "ledger_slug": "kline"
+    },
+    {
+      "path": "/v1/kline-batch",
+      "docs_slug": "kline-batch",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "批量 K 线（多只一次取）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "period",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "count",
+          "required": false,
+          "type": null,
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "fq",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "date",
+        "open",
+        "last",
+        "high",
+        "low",
+        "volume",
+        "amount",
+        "turnover"
+      ],
+      "ledger_slug": "kline-batch"
+    },
+    {
+      "path": "/v1/kline-full",
+      "docs_slug": "kline-full",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "全历史 K 线（A股最长至上市日 / 美股全历史 / 港股原始价 · 可选复权）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "fq",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "history",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "amount"
+      ],
+      "ledger_slug": "kline-full"
+    },
+    {
+      "path": "/v1/lhb",
+      "docs_slug": "lhb",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "龙虎榜分榜（6 类 · 总榜/机构/席位/高胜率）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "type",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "instBuyBranchCount",
+        "instBuyAmt",
+        "instBuyRate",
+        "netBuyAmt",
+        "netBuyRate",
+        "netBuyAmount",
+        "changePct",
+        "id",
+        "stockName",
+        "buyAmt",
+        "buyAmount",
+        "sellAmount",
+        "totalBuyAmt",
+        "netAmt",
+        "bAmt",
+        "sAmt",
+        "rank",
+        "tdDays",
+        "upRate",
+        "exc",
+        "winNum",
+        "branchList",
+        "winRate",
+        "stockList"
+      ],
+      "ledger_slug": "lhb"
+    },
+    {
+      "path": "/v1/lhb-agency",
+      "docs_slug": "lhb-agency",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "龙虎榜机构参与个股榜（全市场 · 机构买入/卖出 · 机构版专属）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "sort",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "lhb-agency"
+    },
+    {
+      "path": "/v1/lhb-detail",
+      "docs_slug": "lhb-detail",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "龙虎榜个股详情（分榜单 · 买卖席位 · 昨日排名 · 机构版专属）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "lhb-detail"
+    },
+    {
+      "path": "/v1/lhb-list",
+      "docs_slug": "lhb-list",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "龙虎榜个股清单（某交易日全市场 · 游资席位包）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "lhb-list"
+    },
+    {
+      "path": "/v1/lhb-seats",
+      "docs_slug": "lhb-seats",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "龙虎榜席位明细（营业部 · 机构版专属）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "lhb-seats"
+    },
+    {
+      "path": "/v1/limit-reason",
+      "docs_slug": "limit-reason",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "涨停原因（某只票的历史涨停记录 + 完整原因文案）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "limit-reason"
+    },
+    {
+      "path": "/v1/limit-up",
+      "docs_slug": "limit-up",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "打板（涨停池明细 / 竞价涨停）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "streak",
+        "limit_time",
+        "seal_amount",
+        "amount",
+        "float_cap",
+        "turnover",
+        "pct",
+        "main_net",
+        "concepts",
+        "seal_amount_max",
+        "main_buy",
+        "main_sell",
+        "board_code",
+        "board_limit_count"
+      ],
+      "ledger_slug": "limit-up"
+    },
+    {
+      "path": "/v1/macro",
+      "docs_slug": "macro",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "宏观数据",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "region",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "names",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "ActualValue",
+        "IndicatorName",
+        "OccurDate",
+        "ForecastValue",
+        "FormerValue",
+        "OccurTime"
+      ],
+      "ledger_slug": "macro"
+    },
+    {
+      "path": "/v1/margin-trade",
+      "docs_slug": "margin-trade",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "融资融券",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "date",
+        "FinanceValue",
+        "SecurityValue",
+        "FinanceBuyValue",
+        "FinanceRefundValue",
+        "closePrice",
+        "changePct",
+        "TradingValue",
+        "TradingValueDif",
+        "FinanceValueDOD",
+        "SecurityValueDOD"
+      ],
+      "ledger_slug": "margin-trade"
+    },
+    {
+      "path": "/v1/market-kline",
+      "docs_slug": "market-kline",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "全市场单日 K 线（一次拿全 A 股某日行情）",
+      "openapi_tags": [],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "codes",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "amount",
+        "code"
+      ],
+      "ledger_slug": "market-kline"
+    },
+    {
+      "path": "/v1/market-mood",
+      "docs_slug": "market-mood",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "市场情绪（破板率 + 赚钱效应 9 日趋势）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "market-mood"
+    },
+    {
+      "path": "/v1/market-overview",
+      "docs_slug": "market-overview",
+      "access_scope": "free",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "市场总览（大盘画像）",
+      "openapi_tags": [
+        "free"
+      ],
+      "query_parameters": [
+        {
+          "name": "type",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "维度",
+        "得分",
+        "状态"
+      ],
+      "ledger_slug": "market-overview"
+    },
+    {
+      "path": "/v1/messages",
+      "docs_slug": "messages",
+      "access_scope": "platform",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "POST"
+      ],
+      "summary": "Anthropic Messages 协议（Claude Code / Anthropic SDK · BYOK）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "id",
+        "type",
+        "role",
+        "model",
+        "content",
+        "stop_reason",
+        "stop_sequence",
+        "usage"
+      ],
+      "ledger_slug": "messages"
+    },
+    {
+      "path": "/v1/minute",
+      "docs_slug": "minute",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "分时（当日 / 近 5 日盘中走势）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "days",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "time",
+        "price",
+        "volume",
+        "amount"
+      ],
+      "ledger_slug": "minute"
+    },
+    {
+      "path": "/v1/models",
+      "docs_slug": "models",
+      "access_scope": "platform",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "OpenAI / Anthropic 兼容模型清单（免费）",
+      "openapi_tags": [
+        "free"
+      ],
+      "query_parameters": [],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "id",
+        "object",
+        "created",
+        "owned_by"
+      ],
+      "ledger_slug": "models"
+    },
+    {
+      "path": "/v1/new-high",
+      "docs_slug": "new-high",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "百日新高（按题材汇总）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "new-high"
+    },
+    {
+      "path": "/v1/news",
+      "docs_slug": "news",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "个股资讯（列表 / 详情）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "id",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "type",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "src",
+        "time",
+        "title",
+        "url",
+        "id",
+        "typeStr"
+      ],
+      "ledger_slug": "news"
+    },
+    {
+      "path": "/v1/northbound",
+      "docs_slug": "northbound",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "A 股北向资金分板块持仓（季度）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "northbound"
+    },
+    {
+      "path": "/v1/notice",
+      "docs_slug": "notice",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "公告（列表 / 详情）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "id",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "type",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "type",
+        "symbol",
+        "time",
+        "title",
+        "url",
+        "Ftranslate",
+        "id",
+        "newstype",
+        "update_time"
+      ],
+      "ledger_slug": "notice"
+    },
+    {
+      "path": "/v1/orderbook",
+      "docs_slug": "orderbook",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "五档盘口（order book · 买五卖五）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "price",
+        "prev_close",
+        "open",
+        "high",
+        "low",
+        "change",
+        "change_pct",
+        "time",
+        "b1_p",
+        "a1_p",
+        "b1_v",
+        "a1_v",
+        "b2_v",
+        "a2_v",
+        "b2_p",
+        "a2_p",
+        "b3_v",
+        "a3_v",
+        "b3_p",
+        "a3_p",
+        "b4_v",
+        "a4_v",
+        "b4_p",
+        "a4_p",
+        "b5_v",
+        "a5_v",
+        "b5_p",
+        "a5_p"
+      ],
+      "ledger_slug": "orderbook"
+    },
+    {
+      "path": "/v1/playbooks",
+      "docs_slug": "playbooks",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "量化方法论库（怎么判断市场 · 怎么避坑）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "category",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "id",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "id",
+        "name",
+        "category",
+        "question",
+        "signals",
+        "stages",
+        "data_needs",
+        "avoids",
+        "evidence",
+        "testable"
+      ],
+      "ledger_slug": "playbooks"
+    },
+    {
+      "path": "/v1/profile",
+      "docs_slug": "profile",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "公司简况",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "listedDate",
+        "business",
+        "website",
+        "industry",
+        "regCapital",
+        "establishDate",
+        "chairman",
+        "regAddress",
+        "officeAddress",
+        "tel",
+        "email",
+        "sector",
+        "issuePrice"
+      ],
+      "ledger_slug": "profile"
+    },
+    {
+      "path": "/v1/profile-batch",
+      "docs_slug": "profile-batch",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "批量公司简况（多只一次取）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "name",
+        "listedDate",
+        "business",
+        "website",
+        "industry",
+        "regCapital",
+        "establishDate",
+        "chairman",
+        "regAddress",
+        "officeAddress",
+        "tel",
+        "email",
+        "sector",
+        "issuePrice"
+      ],
+      "ledger_slug": "profile-batch"
+    },
+    {
+      "path": "/v1/quote",
+      "docs_slug": "quote",
+      "access_scope": "free",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "实时行情快照",
+      "openapi_tags": [
+        "free"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "date",
+        "open",
+        "last",
+        "high",
+        "low",
+        "volume",
+        "amount",
+        "turnover"
+      ],
+      "ledger_slug": "quote"
+    },
+    {
+      "path": "/v1/quote-batch",
+      "docs_slug": "quote-batch",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "批量行情（多只一次取）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "period",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "count",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "date",
+        "open",
+        "last",
+        "high",
+        "low",
+        "volume",
+        "amount",
+        "turnover"
+      ],
+      "ledger_slug": "quote-batch"
+    },
+    {
+      "path": "/v1/quote-lite",
+      "docs_slug": "quote-lite",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "轻量实时价（6 字段 · 单条 · 体验版起）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "last",
+        "open",
+        "high",
+        "low",
+        "volume",
+        "turnover",
+        "code"
+      ],
+      "ledger_slug": "quote-lite"
+    },
+    {
+      "path": "/v1/rating",
+      "docs_slug": "rating",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "机构评级（港股 / 美股 · 目标价 + 评级分布）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "currentPrice",
+        "forecastInstitutions",
+        "ratingBuyCnt",
+        "ratingCnt",
+        "ratingDecCnt",
+        "ratingHoldCnt",
+        "ratingIncCnt",
+        "ratingSellCnt",
+        "targetPriceAvg",
+        "targetPriceMax",
+        "targetPriceMin"
+      ],
+      "ledger_slug": "rating"
+    },
+    {
+      "path": "/v1/report",
+      "docs_slug": "report",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "研报（列表 / 全文）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "id",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "symbol",
+        "time",
+        "title",
+        "tzpj",
+        "url",
+        "type",
+        "id",
+        "typeStr",
+        "src",
+        "summary"
+      ],
+      "ledger_slug": "report"
+    },
+    {
+      "path": "/v1/responses",
+      "docs_slug": "responses",
+      "access_scope": "platform",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "POST"
+      ],
+      "summary": "OpenAI Responses API（Codex / openai SDK 2.x · BYOK）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "id",
+        "object",
+        "status",
+        "model",
+        "output",
+        "usage"
+      ],
+      "ledger_slug": "responses"
+    },
+    {
+      "path": "/v1/review",
+      "docs_slug": "review",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "复盘（涨停结构：板块主线 / 连板梯队）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "board_code",
+        "board_name",
+        "limit_count",
+        "amount",
+        "stocks"
+      ],
+      "ledger_slug": "review"
+    },
+    {
+      "path": "/v1/scanner",
+      "docs_slug": "scanner",
+      "access_scope": "platform",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "选股员（scanner Agent · 条件选股 · 证据链 · 工具轨迹 · 专业版起）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "q",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "answer",
+        "citations",
+        "interpreted",
+        "meta",
+        "quota",
+        "quota_charged",
+        "snapshot_id"
+      ],
+      "ledger_slug": "scanner"
+    },
+    {
+      "path": "/v1/scanner/snapshots",
+      "docs_slug": "scanner-snapshots",
+      "access_scope": "platform",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "选股员快照（按 Key 隔离 · 含前向收益汇总）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "id",
+        "created_at",
+        "as_of",
+        "tier",
+        "query",
+        "n_rows",
+        "quota_charged",
+        "t1_n",
+        "t1_avg",
+        "t5_n",
+        "t5_avg",
+        "t20_n",
+        "t20_avg"
+      ],
+      "ledger_slug": "scanner-snapshots"
+    },
+    {
+      "path": "/v1/score",
+      "docs_slug": "score",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "股票评分（五维 · 含周月季变动）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "basic.value",
+        "basic.chg_week",
+        "basic.chg_month",
+        "basic.chg_quarter",
+        "technical.value",
+        "technical.chg_week",
+        "technical.chg_month",
+        "technical.chg_quarter",
+        "composite.value",
+        "composite.chg_week",
+        "composite.chg_month",
+        "composite.chg_quarter",
+        "fund.value",
+        "fund.chg_week",
+        "fund.chg_month",
+        "fund.chg_quarter",
+        "risk.value",
+        "risk.chg_week",
+        "risk.chg_month",
+        "risk.chg_quarter"
+      ],
+      "ledger_slug": "score"
+    },
+    {
+      "path": "/v1/screen",
+      "docs_slug": "screen",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "选股（条件筛选 / 主题池 / 排行 / 策略 / 事件）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "filters",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "sort",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "board",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "metric",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "preset",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "pool",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "strategy",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "event",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "asset",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "list",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "slim",
+          "required": false,
+          "type": "boolean",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "PE_TTM",
+        "ClosePrice",
+        "ChangePCT",
+        "isST",
+        "isDelisting",
+        "status"
+      ],
+      "ledger_slug": "screen"
+    },
+    {
+      "path": "/v1/search",
+      "docs_slug": "search",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "股票搜索（模糊词消歧）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "q",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "type"
+      ],
+      "ledger_slug": "search"
+    },
+    {
+      "path": "/v1/sector",
+      "docs_slug": "sector",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "板块行情榜",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "changePct",
+        "mainNetInflow",
+        "turnover",
+        "leader",
+        "upCount",
+        "mainInflow",
+        "mainOutflow",
+        "mainNetInflow5d",
+        "mainNetInflow20d",
+        "turnoverRate"
+      ],
+      "ledger_slug": "sector"
+    },
+    {
+      "path": "/v1/sector-detail",
+      "docs_slug": "sector-detail",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "板块详情（顶部 8 指标 + 子板块 + 标签 + 爆发原因）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "categories",
+        "snapshot",
+        "sub_plates",
+        "tags",
+        "boom_reason",
+        "boom_history"
+      ],
+      "ledger_slug": "sector-detail"
+    },
+    {
+      "path": "/v1/sector-list",
+      "docs_slug": "sector-list",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "板块目录（精选板块 243 个 / 全量板块）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "scope",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "category",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "categories"
+      ],
+      "ledger_slug": "sector-list"
+    },
+    {
+      "path": "/v1/sector-stocks",
+      "docs_slug": "sector-stocks",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "板块成分股（完整股票池 · 分页 · 标签筛选）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "tag",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "page",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "price",
+        "change_pct",
+        "concept_tags",
+        "speed",
+        "limit_up_desc",
+        "leader"
+      ],
+      "ledger_slug": "sector-stocks"
+    },
+    {
+      "path": "/v1/sector-valuation",
+      "docs_slug": "sector-valuation",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "板块估值（含历史百分位）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "name",
+        "EndDate",
+        "code",
+        "DivTTM",
+        "DivTTMPct",
+        "DivTTMPrevM",
+        "DivTTMPrevQ",
+        "DivTTMPrevW",
+        "DivTTMPrevY",
+        "PbLF",
+        "PbLFPct",
+        "PbLFPrevM",
+        "PbLFPrevQ",
+        "PbLFPrevW",
+        "PbLFPrevY",
+        "PcfTTM",
+        "PcfTTMPct",
+        "PcfTTMPrevM",
+        "PcfTTMPrevQ",
+        "PcfTTMPrevW",
+        "PcfTTMPrevY",
+        "PeTTM",
+        "PeTTMPct",
+        "PeTTMPrevM",
+        "PeTTMPrevQ",
+        "PeTTMPrevW",
+        "PeTTMPrevY",
+        "PsTTM",
+        "PsTTMPct",
+        "PsTTMPrevM",
+        "PsTTMPrevQ",
+        "PsTTMPrevW",
+        "PsTTMPrevY"
+      ],
+      "ledger_slug": "sector-valuation"
+    },
+    {
+      "path": "/v1/shareholder",
+      "docs_slug": "shareholder",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "股东研究",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "no",
+        "name",
+        "holdShares",
+        "holdPct",
+        "holdChange"
+      ],
+      "ledger_slug": "shareholder"
+    },
+    {
+      "path": "/v1/shareholder-batch",
+      "docs_slug": "shareholder-batch",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "批量股东研究（多只一次取）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "no",
+        "name",
+        "holdShares",
+        "holdPct",
+        "holdChange"
+      ],
+      "ledger_slug": "shareholder-batch"
+    },
+    {
+      "path": "/v1/snapshot",
+      "docs_slug": "snapshot",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "全字段行情画像（估值/市值/股本/涨停价）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "price",
+        "prev_close",
+        "open",
+        "high",
+        "low",
+        "change",
+        "change_pct",
+        "volume",
+        "amount",
+        "bid",
+        "ask",
+        "time",
+        "turnover",
+        "total_shares",
+        "float_shares",
+        "amplitude",
+        "avg_price",
+        "sec_type",
+        "currency",
+        "pe_ttm",
+        "pe_static",
+        "pb",
+        "total_market_cap",
+        "pe_dynamic",
+        "float_market_cap",
+        "limit_up",
+        "limit_down",
+        "volume_ratio",
+        "bid_ask_diff",
+        "status",
+        "speed",
+        "outer_vol",
+        "inner_vol"
+      ],
+      "ledger_slug": "snapshot"
+    },
+    {
+      "path": "/v1/snapshot-batch",
+      "docs_slug": "snapshot-batch",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "批量全字段画像（多只一次取）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "name",
+        "price",
+        "prev_close",
+        "open",
+        "high",
+        "low",
+        "change",
+        "change_pct",
+        "volume",
+        "amount",
+        "bid",
+        "ask",
+        "time",
+        "turnover",
+        "total_shares",
+        "float_shares",
+        "amplitude",
+        "avg_price",
+        "sec_type",
+        "currency",
+        "pe_ttm",
+        "pe_static",
+        "pb",
+        "total_market_cap",
+        "pe_dynamic",
+        "float_market_cap",
+        "limit_up",
+        "limit_down",
+        "volume_ratio",
+        "bid_ask_diff",
+        "status",
+        "speed",
+        "outer_vol",
+        "inner_vol"
+      ],
+      "ledger_slug": "snapshot-batch"
+    },
+    {
+      "path": "/v1/stocks",
+      "docs_slug": "stocks",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "全市场股票清单（代码 / 名称 / 上市日期 / 行业）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "market",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "industry",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "name",
+        "market",
+        "listedDate",
+        "industry",
+        "sector",
+        "regCapital",
+        "issuePrice"
+      ],
+      "ledger_slug": "stocks"
+    },
+    {
+      "path": "/v1/strategies",
+      "docs_slug": "strategies",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "量化策略清单（单标的 20 + 组合 9 · 含实测表现）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "name",
+        "desc",
+        "params",
+        "group",
+        "performance",
+        "note"
+      ],
+      "ledger_slug": "strategies"
+    },
+    {
+      "path": "/v1/suspension",
+      "docs_slug": "suspension",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "停复牌列表（沪深 / 港股 / 美股）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "market",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "code",
+        "name",
+        "status",
+        "statusDesc",
+        "suspendDate",
+        "resumeDate"
+      ],
+      "ledger_slug": "suspension"
+    },
+    {
+      "path": "/v1/tail-chase",
+      "docs_slug": "tail-chase",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "尾盘抢筹（全市场 · 抢筹金额榜）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "sort",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "tail-chase"
+    },
+    {
+      "path": "/v1/technical",
+      "docs_slug": "technical",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "技术指标",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "code",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "date",
+        "closePrice",
+        "ma_MA_5",
+        "ma_MA_10",
+        "ma_MA_20",
+        "ma_MA_60",
+        "ma_EMA_12",
+        "ma_EMA_26",
+        "macd_DIF",
+        "macd_DEA",
+        "macd_MACD",
+        "kdj_KDJ_K",
+        "kdj_KDJ_D",
+        "kdj_KDJ_J",
+        "rsi_RSI_6",
+        "rsi_RSI_12",
+        "rsi_RSI_24",
+        "boll_BOLL_UPPER",
+        "boll_BOLL_MID",
+        "boll_BOLL_LOWER",
+        "bias_BIAS_6",
+        "bias_BIAS_12",
+        "bias_BIAS_24",
+        "wr_WR_6",
+        "wr_WR_10",
+        "ma_MA_30",
+        "ma_MA_120",
+        "ma_MA_250",
+        "ma_EMA_50",
+        "rsi_RSI_2",
+        "other_BBI",
+        "other_PSY",
+        "other_PSYMA",
+        "other_CCI_14",
+        "other_OBV",
+        "dmi_SAR",
+        "dmi_PDI",
+        "dmi_MDI",
+        "dmi_ADX",
+        "dmi_ADXR",
+        "other_AR",
+        "other_BR",
+        "other_VR",
+        "other_VRMA",
+        "other_TRIX",
+        "other_TRIXMA",
+        "other_DPO",
+        "other_MADPO",
+        "other_ENE",
+        "other_ENE_UPPER",
+        "other_ENE_LOWER",
+        "other_DDD",
+        "other_AMA",
+        "code",
+        "name"
+      ],
+      "ledger_slug": "technical"
+    },
+    {
+      "path": "/v1/technical-batch",
+      "docs_slug": "technical-batch",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "批量技术指标（多只一次取 · 55 项）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "codes",
+          "required": true,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "date",
+        "closePrice",
+        "ma_MA_5",
+        "ma_MA_10",
+        "ma_MA_20",
+        "ma_MA_60",
+        "ma_EMA_12",
+        "ma_EMA_26",
+        "macd_DIF",
+        "macd_DEA",
+        "macd_MACD",
+        "kdj_KDJ_K",
+        "kdj_KDJ_D",
+        "kdj_KDJ_J",
+        "rsi_RSI_6",
+        "rsi_RSI_12",
+        "rsi_RSI_24",
+        "boll_BOLL_UPPER",
+        "boll_BOLL_MID",
+        "boll_BOLL_LOWER",
+        "bias_BIAS_6",
+        "bias_BIAS_12",
+        "bias_BIAS_24",
+        "wr_WR_6",
+        "wr_WR_10",
+        "ma_MA_30",
+        "ma_MA_120",
+        "ma_MA_250",
+        "ma_EMA_50",
+        "rsi_RSI_2",
+        "other_BBI",
+        "other_PSY",
+        "other_PSYMA",
+        "other_CCI_14",
+        "other_OBV",
+        "dmi_SAR",
+        "dmi_PDI",
+        "dmi_MDI",
+        "dmi_ADX",
+        "dmi_ADXR",
+        "other_AR",
+        "other_BR",
+        "other_VR",
+        "other_VRMA",
+        "other_TRIX",
+        "other_TRIXMA",
+        "other_DPO",
+        "other_MADPO",
+        "other_ENE",
+        "other_ENE_UPPER",
+        "other_ENE_LOWER",
+        "other_DDD",
+        "other_AMA",
+        "name"
+      ],
+      "ledger_slug": "technical-batch"
+    },
+    {
+      "path": "/v1/theme",
+      "docs_slug": "theme",
+      "access_scope": "standard_or_above",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "题材列表（今天哪些题材在发酵）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "sector",
+        "time",
+        "id",
+        "title",
+        "stock_count"
+      ],
+      "ledger_slug": "theme"
+    },
+    {
+      "path": "/v1/theme-insight",
+      "docs_slug": "theme-insight",
+      "access_scope": "pro_unlocked",
+      "tier_group": "pro_unlocked",
+      "methods": [
+        "GET"
+      ],
+      "summary": "单题材洞察（正文 + 关联个股 + 当日涨停/封单/连板）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "sector",
+        "time",
+        "id",
+        "title",
+        "sector_code",
+        "content",
+        "content_paras",
+        "stocks",
+        "leaders",
+        "total_stocks",
+        "has_content"
+      ],
+      "ledger_slug": "theme-insight"
+    },
+    {
+      "path": "/v1/trade-calendar",
+      "docs_slug": "trade-calendar",
+      "access_scope": "free",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "交易日历（开市/休市 · 年末最后交易日）",
+      "openapi_tags": [
+        "free"
+      ],
+      "query_parameters": [
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "year",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "trading_only",
+          "required": false,
+          "type": "boolean",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "日期",
+        "是否交易日",
+        "本周最后交易日",
+        "本季最后交易日",
+        "本年最后交易日",
+        "本月最后交易日"
+      ],
+      "ledger_slug": "trade-calendar"
+    },
+    {
+      "path": "/v1/usage",
+      "docs_slug": "usage",
+      "access_scope": "platform",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "查询用量与额度",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "day",
+        "calls_today",
+        "total_calls",
+        "total_quota",
+        "total_left",
+        "heavy",
+        "daily_quota",
+        "per_min"
+      ],
+      "ledger_slug": "usage"
+    },
+    {
+      "path": "/v1/watchlist",
+      "docs_slug": "watchlist",
+      "access_scope": "platform",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "summary": "自选股（列表 / 添加 / 删除）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "action",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "code",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "codes",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "list",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "name",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "note",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "tags",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "lists",
+        "code",
+        "list",
+        "added",
+        "removed"
+      ],
+      "ledger_slug": "watchlist"
+    },
+    {
+      "path": "/v1/watchlist/quotes",
+      "docs_slug": "watchlist-quotes",
+      "access_scope": "platform",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "自选股批量行情",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "list",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "count",
+        "data"
+      ],
+      "ledger_slug": "watchlist-quotes"
+    },
+    {
+      "path": "/v1/wiki",
+      "docs_slug": "wiki",
+      "access_scope": "platform",
+      "tier_group": "standard_or_above",
+      "methods": [
+        "GET"
+      ],
+      "summary": "文档检索（字段 / 口径 / 常见误用）",
+      "openapi_tags": [
+        "free"
+      ],
+      "query_parameters": [
+        {
+          "name": "q",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "slug",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "lang",
+          "required": false,
+          "type": "string",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [
+        "query",
+        "hits",
+        "total",
+        "note"
+      ],
+      "ledger_slug": "wiki"
+    },
+    {
+      "path": "/v1/youzi-seats",
+      "docs_slug": "youzi-seats",
+      "access_scope": "institution_only",
+      "tier_group": "institution_only",
+      "methods": [
+        "GET"
+      ],
+      "summary": "营业部龙虎榜查询（排行 / 历史 / 搜索 · 游资席位包）",
+      "openapi_tags": [
+        "pro"
+      ],
+      "query_parameters": [
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "date",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "sort",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "broker",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "start",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "end",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "min_amount",
+          "required": false,
+          "type": "number",
+          "enum": null
+        },
+        {
+          "name": "q",
+          "required": false,
+          "type": "string",
+          "enum": null
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": null,
+          "enum": null
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer",
+          "enum": null
+        }
+      ],
+      "fields_source": "coverage_ledger",
+      "documented_fields": [],
+      "ledger_slug": "youzi-seats"
+    }
+  ]
+}

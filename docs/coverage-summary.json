@@ -1,63 +1,93 @@
 {
-  "version": 1,
+  "version": 2,
   "updated_at": "2026-12-25",
   "generated_from": "config/ashareapi-coverage.json",
-  "endpoints_total": 91,
-  "fields_total": 1367,
+  "endpoints_total": 116,
+  "fields_total": 1867,
   "classifications": {
     "mapped": 932,
     "derived": 132,
-    "candidate": 194,
+    "candidate": 694,
     "unavailable": 8,
     "platform": 101
   },
-  "external_fields": 1266,
-  "external_non_mapped": 334,
-  "external_raw_gaps": 202,
+  "external_fields": 1766,
+  "external_non_mapped": 834,
+  "external_raw_gaps": 702,
   "endpoints_by_status": {
     "covered": 12,
     "derived": 8,
     "derived_candidate": 2,
+    "fields_unobserved": 24,
     "gap_candidate": 2,
     "partial": 48,
     "partial_schema": 3,
-    "platform": 10,
+    "platform": 11,
     "platform_derived": 6
   },
   "endpoints_by_priority": {
     "P0": 16,
     "P1": 8,
     "P2": 11,
-    "unprioritized": 56
+    "unprioritized": 81
   },
+  "endpoints_by_access_scope": {
+    "free": 6,
+    "institution_only": 24,
+    "platform": 17,
+    "pro_unlocked": 32,
+    "standard_or_above": 37
+  },
+  "endpoints_without_observed_fields": 27,
   "gaps_by_priority": {
     "P0": {
       "derived": 34,
-      "candidate": 123,
+      "candidate": 376,
       "unavailable": 0
     },
     "P1": {
       "derived": 0,
-      "candidate": 49,
+      "candidate": 64,
       "unavailable": 0
     },
     "P2": {
       "derived": 0,
-      "candidate": 11,
+      "candidate": 22,
       "unavailable": 4
     },
     "unprioritized": {
       "derived": 98,
-      "candidate": 11,
+      "candidate": 232,
       "unavailable": 4
     }
   },
   "endpoints": [
     {
+      "slug": "finance",
+      "path": "/v1/finance",
+      "status": "partial_schema",
+      "priority": "P0",
+      "access_scope": "standard_or_above",
+      "project_capabilities": [
+        "finance",
+        "financeRatios",
+        "financeSheet",
+        "dividend"
+      ],
+      "total": 335,
+      "mapped": 164,
+      "derived": 2,
+      "candidate": 169,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 171
+    },
+    {
       "slug": "etf",
       "path": "/v1/etf",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "etfSpot",
         "etfShares",
@@ -76,10 +106,32 @@
       "non_mapped": 60
     },
     {
+      "slug": "calendar",
+      "path": "/v1/calendar",
+      "status": "partial",
+      "priority": "P0",
+      "access_scope": "standard_or_above",
+      "project_capabilities": [
+        "disclosureSchedule",
+        "dividend",
+        "earningsReport",
+        "newIpo",
+        "restrictedRelease"
+      ],
+      "total": 69,
+      "mapped": 17,
+      "derived": 0,
+      "candidate": 52,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 52
+    },
+    {
       "slug": "sector-valuation",
       "path": "/v1/sector-valuation",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "industryPe"
       ],
@@ -92,10 +144,50 @@
       "non_mapped": 31
     },
     {
+      "slug": "consensus",
+      "path": "/v1/consensus",
+      "status": "partial",
+      "priority": "P0",
+      "access_scope": "pro_unlocked",
+      "project_capabilities": [
+        "profitForecast",
+        "profitForecastNet",
+        "institutionRatings"
+      ],
+      "total": 29,
+      "mapped": 4,
+      "derived": 0,
+      "candidate": 25,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 25
+    },
+    {
+      "slug": "fund",
+      "path": "/v1/fund",
+      "status": "partial",
+      "priority": "P0",
+      "access_scope": "pro_unlocked",
+      "project_capabilities": [
+        "fundFlow",
+        "lhb",
+        "blockTrade",
+        "marginTrading"
+      ],
+      "total": 27,
+      "mapped": 6,
+      "derived": 0,
+      "candidate": 21,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 21
+    },
+    {
       "slug": "lhb",
       "path": "/v1/lhb",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "lhb",
         "lhbAgency",
@@ -116,6 +208,7 @@
       "path": "/v1/fund-flow",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "fundFlow"
       ],
@@ -128,47 +221,11 @@
       "non_mapped": 7
     },
     {
-      "slug": "consensus",
-      "path": "/v1/consensus",
-      "status": "partial",
-      "priority": "P0",
-      "project_capabilities": [
-        "profitForecast",
-        "profitForecastNet",
-        "institutionRatings"
-      ],
-      "total": 10,
-      "mapped": 4,
-      "derived": 0,
-      "candidate": 6,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 6
-    },
-    {
-      "slug": "fund",
-      "path": "/v1/fund",
-      "status": "partial",
-      "priority": "P0",
-      "project_capabilities": [
-        "fundFlow",
-        "lhb",
-        "blockTrade",
-        "marginTrading"
-      ],
-      "total": 12,
-      "mapped": 6,
-      "derived": 0,
-      "candidate": 6,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 6
-    },
-    {
       "slug": "fund-batch",
       "path": "/v1/fund-batch",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "fundFlow",
         "lhb",
@@ -188,58 +245,41 @@
       "path": "/v1/limit-up",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "limitUp"
       ],
-      "total": 16,
+      "total": 17,
       "mapped": 11,
       "derived": 0,
-      "candidate": 5,
+      "candidate": 6,
       "unavailable": 0,
       "platform": 0,
-      "non_mapped": 5
-    },
-    {
-      "slug": "calendar",
-      "path": "/v1/calendar",
-      "status": "partial",
-      "priority": "P0",
-      "project_capabilities": [
-        "disclosureSchedule",
-        "dividend",
-        "earningsReport",
-        "newIpo",
-        "restrictedRelease"
-      ],
-      "total": 21,
-      "mapped": 17,
-      "derived": 0,
-      "candidate": 4,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 4
+      "non_mapped": 6
     },
     {
       "slug": "margin-trade",
       "path": "/v1/margin-trade",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "marginTrading"
       ],
-      "total": 13,
+      "total": 15,
       "mapped": 9,
       "derived": 0,
-      "candidate": 4,
+      "candidate": 6,
       "unavailable": 0,
       "platform": 0,
-      "non_mapped": 4
+      "non_mapped": 6
     },
     {
       "slug": "snapshot",
       "path": "/v1/snapshot",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "aShareSpot"
       ],
@@ -256,6 +296,7 @@
       "path": "/v1/snapshot-batch",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "aShareSpot"
       ],
@@ -272,6 +313,7 @@
       "path": "/v1/dividend",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "dividend"
       ],
@@ -284,29 +326,11 @@
       "non_mapped": 3
     },
     {
-      "slug": "finance",
-      "path": "/v1/finance",
-      "status": "partial_schema",
-      "priority": "P0",
-      "project_capabilities": [
-        "finance",
-        "financeRatios",
-        "financeSheet",
-        "dividend"
-      ],
-      "total": 167,
-      "mapped": 164,
-      "derived": 2,
-      "candidate": 1,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 3
-    },
-    {
       "slug": "finance-batch",
       "path": "/v1/finance-batch",
       "status": "partial_schema",
       "priority": "P0",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "finance",
         "financeRatios",
@@ -326,6 +350,7 @@
       "path": "/v1/macro",
       "status": "partial",
       "priority": "P0",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "macro"
       ],
@@ -338,10 +363,28 @@
       "non_mapped": 3
     },
     {
+      "slug": "notice",
+      "path": "/v1/notice",
+      "status": "partial",
+      "priority": "P1",
+      "access_scope": "standard_or_above",
+      "project_capabilities": [
+        "announcement"
+      ],
+      "total": 23,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 18,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 18
+    },
+    {
       "slug": "hot",
       "path": "/v1/hot",
       "status": "partial",
       "priority": "P1",
+      "access_scope": "free",
       "project_capabilities": [
         "hot"
       ],
@@ -358,6 +401,7 @@
       "path": "/v1/theme-insight",
       "status": "partial",
       "priority": "P1",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "conceptSummary"
       ],
@@ -374,6 +418,7 @@
       "path": "/v1/fund-short",
       "status": "partial",
       "priority": "P1",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "quote"
       ],
@@ -390,6 +435,7 @@
       "path": "/v1/sector-detail",
       "status": "partial",
       "priority": "P1",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "sector"
       ],
@@ -406,6 +452,7 @@
       "path": "/v1/report",
       "status": "partial",
       "priority": "P1",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "researchReport"
       ],
@@ -418,26 +465,11 @@
       "non_mapped": 5
     },
     {
-      "slug": "notice",
-      "path": "/v1/notice",
-      "status": "partial",
-      "priority": "P1",
-      "project_capabilities": [
-        "announcement"
-      ],
-      "total": 9,
-      "mapped": 5,
-      "derived": 0,
-      "candidate": 4,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 4
-    },
-    {
       "slug": "sector-stocks",
       "path": "/v1/sector-stocks",
       "status": "partial",
       "priority": "P1",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "aShareSpot"
       ],
@@ -454,22 +486,41 @@
       "path": "/v1/theme",
       "status": "partial",
       "priority": "P1",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "conceptSummary"
       ],
-      "total": 5,
+      "total": 6,
       "mapped": 2,
       "derived": 0,
-      "candidate": 3,
+      "candidate": 4,
       "unavailable": 0,
       "platform": 0,
-      "non_mapped": 3
+      "non_mapped": 4
+    },
+    {
+      "slug": "stocks",
+      "path": "/v1/stocks",
+      "status": "partial",
+      "priority": "P2",
+      "access_scope": "standard_or_above",
+      "project_capabilities": [
+        "stockList"
+      ],
+      "total": 18,
+      "mapped": 6,
+      "derived": 0,
+      "candidate": 12,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 12
     },
     {
       "slug": "auction",
       "path": "/v1/auction",
       "status": "gap_candidate",
       "priority": "P2",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [],
       "total": 4,
       "mapped": 0,
@@ -484,6 +535,7 @@
       "path": "/v1/block-trade",
       "status": "partial",
       "priority": "P2",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "blockTrade"
       ],
@@ -500,6 +552,7 @@
       "path": "/v1/bond",
       "status": "partial_schema",
       "priority": "P2",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "convertibleBondTerms"
       ],
@@ -516,6 +569,7 @@
       "path": "/v1/disclosure",
       "status": "partial",
       "priority": "P2",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "disclosureSchedule"
       ],
@@ -532,6 +586,7 @@
       "path": "/v1/industry-chain",
       "status": "partial",
       "priority": "P2",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "conceptSummary"
       ],
@@ -548,6 +603,7 @@
       "path": "/v1/ipo",
       "status": "partial",
       "priority": "P2",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "newIpo"
       ],
@@ -564,6 +620,7 @@
       "path": "/v1/profile",
       "status": "partial",
       "priority": "P2",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "companyProfile"
       ],
@@ -580,6 +637,7 @@
       "path": "/v1/profile-batch",
       "status": "partial",
       "priority": "P2",
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "companyProfile"
       ],
@@ -596,6 +654,7 @@
       "path": "/v1/sector",
       "status": "partial",
       "priority": "P2",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "sector",
         "sectorFundFlow"
@@ -609,26 +668,11 @@
       "non_mapped": 1
     },
     {
-      "slug": "stocks",
-      "path": "/v1/stocks",
-      "status": "partial",
-      "priority": "P2",
-      "project_capabilities": [
-        "stockList"
-      ],
-      "total": 7,
-      "mapped": 6,
-      "derived": 0,
-      "candidate": 1,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 1
-    },
-    {
       "slug": "events",
       "path": "/v1/events",
       "status": "gap_candidate",
       "priority": "P2",
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "dividend",
         "suspension",
@@ -647,29 +691,112 @@
       "non_mapped": 0
     },
     {
+      "slug": "strategies",
+      "path": "/v1/strategies",
+      "status": "derived",
+      "priority": null,
+      "access_scope": "pro_unlocked",
+      "project_capabilities": [],
+      "total": 122,
+      "mapped": 0,
+      "derived": 6,
+      "candidate": 116,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 122
+    },
+    {
+      "slug": "factors",
+      "path": "/v1/factors",
+      "status": "derived",
+      "priority": null,
+      "access_scope": "pro_unlocked",
+      "project_capabilities": [],
+      "total": 45,
+      "mapped": 0,
+      "derived": 13,
+      "candidate": 32,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 45
+    },
+    {
+      "slug": "shareholder",
+      "path": "/v1/shareholder",
+      "status": "covered",
+      "priority": null,
+      "access_scope": "standard_or_above",
+      "project_capabilities": [
+        "topShareholders"
+      ],
+      "total": 40,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 35,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 35
+    },
+    {
+      "slug": "playbooks",
+      "path": "/v1/playbooks",
+      "status": "derived",
+      "priority": null,
+      "access_scope": "pro_unlocked",
+      "project_capabilities": [],
+      "total": 34,
+      "mapped": 0,
+      "derived": 10,
+      "candidate": 24,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 34
+    },
+    {
       "slug": "score",
       "path": "/v1/score",
       "status": "derived",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "technical",
         "fundFlow",
         "valuation",
         "quote"
       ],
-      "total": 22,
+      "total": 27,
       "mapped": 0,
       "derived": 22,
-      "candidate": 0,
+      "candidate": 5,
       "unavailable": 0,
       "platform": 0,
-      "non_mapped": 22
+      "non_mapped": 27
+    },
+    {
+      "slug": "evidence",
+      "path": "/v1/evidence",
+      "status": "derived",
+      "priority": null,
+      "access_scope": "pro_unlocked",
+      "project_capabilities": [
+        "announcement",
+        "news",
+        "researchReport"
+      ],
+      "total": 26,
+      "mapped": 0,
+      "derived": 19,
+      "candidate": 7,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 26
     },
     {
       "slug": "agent-search",
       "path": "/v1/agent-search",
       "status": "platform_derived",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 21,
       "mapped": 0,
@@ -680,42 +807,11 @@
       "non_mapped": 21
     },
     {
-      "slug": "evidence",
-      "path": "/v1/evidence",
-      "status": "derived",
-      "priority": null,
-      "project_capabilities": [
-        "announcement",
-        "news",
-        "researchReport"
-      ],
-      "total": 19,
-      "mapped": 0,
-      "derived": 19,
-      "candidate": 0,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 19
-    },
-    {
-      "slug": "factors",
-      "path": "/v1/factors",
-      "status": "derived",
-      "priority": null,
-      "project_capabilities": [],
-      "total": 13,
-      "mapped": 0,
-      "derived": 13,
-      "candidate": 0,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 13
-    },
-    {
       "slug": "scanner-snapshots",
       "path": "/v1/scanner/snapshots",
       "status": "platform_derived",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 13,
       "mapped": 0,
@@ -726,24 +822,11 @@
       "non_mapped": 13
     },
     {
-      "slug": "playbooks",
-      "path": "/v1/playbooks",
-      "status": "derived",
-      "priority": null,
-      "project_capabilities": [],
-      "total": 10,
-      "mapped": 0,
-      "derived": 10,
-      "candidate": 0,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 10
-    },
-    {
       "slug": "messages",
       "path": "/v1/messages",
       "status": "platform",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 8,
       "mapped": 0,
@@ -758,6 +841,7 @@
       "path": "/v1/screen",
       "status": "derived",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "quote",
         "valuation",
@@ -777,6 +861,7 @@
       "path": "/v1/usage",
       "status": "platform",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 8,
       "mapped": 0,
@@ -791,6 +876,7 @@
       "path": "/v1/agent-ask",
       "status": "platform_derived",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 7,
       "mapped": 0,
@@ -805,6 +891,7 @@
       "path": "/v1/backtest",
       "status": "derived",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "kline",
         "technical"
@@ -822,6 +909,7 @@
       "path": "/v1/scanner",
       "status": "platform_derived",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 7,
       "mapped": 0,
@@ -832,10 +920,28 @@
       "non_mapped": 7
     },
     {
+      "slug": "abnormal",
+      "path": "/v1/abnormal",
+      "status": "partial",
+      "priority": null,
+      "access_scope": "standard_or_above",
+      "project_capabilities": [
+        "aShareSpot"
+      ],
+      "total": 9,
+      "mapped": 3,
+      "derived": 0,
+      "candidate": 6,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 6
+    },
+    {
       "slug": "chat-completions",
       "path": "/v1/chat/completions",
       "status": "platform",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 6,
       "mapped": 0,
@@ -850,6 +956,7 @@
       "path": "/v1/responses",
       "status": "platform",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 6,
       "mapped": 0,
@@ -860,40 +967,11 @@
       "non_mapped": 6
     },
     {
-      "slug": "strategies",
-      "path": "/v1/strategies",
-      "status": "derived",
-      "priority": null,
-      "project_capabilities": [],
-      "total": 6,
-      "mapped": 0,
-      "derived": 6,
-      "candidate": 0,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 6
-    },
-    {
-      "slug": "abnormal",
-      "path": "/v1/abnormal",
-      "status": "partial",
-      "priority": null,
-      "project_capabilities": [
-        "aShareSpot"
-      ],
-      "total": 8,
-      "mapped": 3,
-      "derived": 0,
-      "candidate": 5,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 5
-    },
-    {
       "slug": "backtest-batch",
       "path": "/v1/backtest-batch",
       "status": "derived",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "kline",
         "technical"
@@ -911,6 +989,7 @@
       "path": "/v1/review",
       "status": "derived_candidate",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "limitUp",
         "brokenBoard",
@@ -929,6 +1008,7 @@
       "path": "/v1/watchlist",
       "status": "platform",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 5,
       "mapped": 0,
@@ -943,6 +1023,7 @@
       "path": "/v1/challenge",
       "status": "platform",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 4,
       "mapped": 0,
@@ -957,6 +1038,7 @@
       "path": "/v1/dehydrated",
       "status": "partial",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "researchReport"
       ],
@@ -973,6 +1055,7 @@
       "path": "/v1/models",
       "status": "platform",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 4,
       "mapped": 0,
@@ -987,6 +1070,7 @@
       "path": "/v1/wiki",
       "status": "platform",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 4,
       "mapped": 0,
@@ -1001,6 +1085,7 @@
       "path": "/v1/agent-research",
       "status": "platform",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 3,
       "mapped": 0,
@@ -1015,6 +1100,7 @@
       "path": "/v1/fund-south",
       "status": "partial",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "southboundStockStats",
         "southboundFlow"
@@ -1032,6 +1118,7 @@
       "path": "/v1/health",
       "status": "platform",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [],
       "total": 3,
       "mapped": 0,
@@ -1046,6 +1133,7 @@
       "path": "/v1/market-overview",
       "status": "derived_candidate",
       "priority": null,
+      "access_scope": "free",
       "project_capabilities": [],
       "total": 3,
       "mapped": 0,
@@ -1060,6 +1148,7 @@
       "path": "/v1/news",
       "status": "partial",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "news"
       ],
@@ -1076,6 +1165,7 @@
       "path": "/v1/watchlist/quotes",
       "status": "platform_derived",
       "priority": null,
+      "access_scope": "platform",
       "project_capabilities": [
         "quote"
       ],
@@ -1088,10 +1178,28 @@
       "non_mapped": 2
     },
     {
+      "slug": "flash",
+      "path": "/v1/flash",
+      "status": "covered",
+      "priority": null,
+      "access_scope": "standard_or_above",
+      "project_capabilities": [
+        "flash"
+      ],
+      "total": 6,
+      "mapped": 5,
+      "derived": 0,
+      "candidate": 1,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 1
+    },
+    {
       "slug": "market-kline",
       "path": "/v1/market-kline",
       "status": "partial",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "kline"
       ],
@@ -1108,6 +1216,157 @@
       "path": "/v1/analyst",
       "status": "platform_derived",
       "priority": null,
+      "access_scope": "platform",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "attention-history",
+      "path": "/v1/attention-history",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "attention-rank",
+      "path": "/v1/attention-rank",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "bigorder",
+      "path": "/v1/bigorder",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "bigorder-flow",
+      "path": "/v1/bigorder-flow",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "bigorder-flow-full",
+      "path": "/v1/bigorder-flow-full",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "bigorder-history",
+      "path": "/v1/bigorder-history",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "bigorder-queue",
+      "path": "/v1/bigorder-queue",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "bigorder-rank",
+      "path": "/v1/bigorder-rank",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "bigorder-split",
+      "path": "/v1/bigorder-split",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "broken-board",
+      "path": "/v1/broken-board",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
       "project_capabilities": [],
       "total": 0,
       "mapped": 0,
@@ -1122,6 +1381,7 @@
       "path": "/v1/buyback",
       "status": "partial",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "buyback"
       ],
@@ -1138,6 +1398,7 @@
       "path": "/v1/changedist",
       "status": "partial",
       "priority": null,
+      "access_scope": "free",
       "project_capabilities": [
         "marketActivity"
       ],
@@ -1154,6 +1415,7 @@
       "path": "/v1/chip",
       "status": "partial",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "aShareSpot",
         "quote"
@@ -1171,6 +1433,7 @@
       "path": "/v1/chip-batch",
       "status": "partial",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "aShareSpot",
         "quote"
@@ -1184,10 +1447,41 @@
       "non_mapped": 0
     },
     {
+      "slug": "daban-daily",
+      "path": "/v1/daban-daily",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "daban-ladder",
+      "path": "/v1/daban-ladder",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
       "slug": "etf-kline-history",
       "path": "/v1/etf-kline-history",
       "status": "covered",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "etfKlineHistory"
       ],
@@ -1200,15 +1494,29 @@
       "non_mapped": 0
     },
     {
-      "slug": "flash",
-      "path": "/v1/flash",
-      "status": "covered",
+      "slug": "forex",
+      "path": "/v1/forex",
+      "status": "fields_unobserved",
       "priority": null,
-      "project_capabilities": [
-        "flash"
-      ],
-      "total": 5,
-      "mapped": 5,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "futures",
+      "path": "/v1/futures",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
       "derived": 0,
       "candidate": 0,
       "unavailable": 0,
@@ -1220,6 +1528,7 @@
       "path": "/v1/index-constituent",
       "status": "partial",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "indexConstituent"
       ],
@@ -1236,6 +1545,7 @@
       "path": "/v1/index-list",
       "status": "covered",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "indexList"
       ],
@@ -1248,10 +1558,26 @@
       "non_mapped": 0
     },
     {
+      "slug": "ip-whitelist",
+      "path": "/v1/ip-whitelist",
+      "status": "platform",
+      "priority": null,
+      "access_scope": "platform",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
       "slug": "kline",
       "path": "/v1/kline",
       "status": "partial",
       "priority": null,
+      "access_scope": "free",
       "project_capabilities": [
         "kline"
       ],
@@ -1268,6 +1594,7 @@
       "path": "/v1/kline-batch",
       "status": "partial",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "kline"
       ],
@@ -1284,6 +1611,7 @@
       "path": "/v1/kline-full",
       "status": "partial",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "kline"
       ],
@@ -1296,10 +1624,101 @@
       "non_mapped": 0
     },
     {
+      "slug": "lhb-agency",
+      "path": "/v1/lhb-agency",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "lhb-detail",
+      "path": "/v1/lhb-detail",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "lhb-list",
+      "path": "/v1/lhb-list",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "lhb-seats",
+      "path": "/v1/lhb-seats",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "limit-reason",
+      "path": "/v1/limit-reason",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "market-mood",
+      "path": "/v1/market-mood",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
       "slug": "minute",
       "path": "/v1/minute",
       "status": "covered",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "minute"
       ],
@@ -1312,10 +1731,41 @@
       "non_mapped": 0
     },
     {
+      "slug": "new-high",
+      "path": "/v1/new-high",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "northbound",
+      "path": "/v1/northbound",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
       "slug": "orderbook",
       "path": "/v1/orderbook",
       "status": "partial",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "aShareSpot",
         "easyquotation"
@@ -1333,6 +1783,7 @@
       "path": "/v1/quote",
       "status": "covered",
       "priority": null,
+      "access_scope": "free",
       "project_capabilities": [
         "quote"
       ],
@@ -1349,6 +1800,7 @@
       "path": "/v1/quote-batch",
       "status": "covered",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "quote"
       ],
@@ -1365,6 +1817,7 @@
       "path": "/v1/quote-lite",
       "status": "covered",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "quote"
       ],
@@ -1381,6 +1834,7 @@
       "path": "/v1/rating",
       "status": "covered",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "institutionRatings",
         "institutionRatingSummary",
@@ -1399,6 +1853,7 @@
       "path": "/v1/search",
       "status": "partial",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "search"
       ],
@@ -1415,6 +1870,7 @@
       "path": "/v1/sector-list",
       "status": "covered",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "sectorList"
       ],
@@ -1427,26 +1883,11 @@
       "non_mapped": 0
     },
     {
-      "slug": "shareholder",
-      "path": "/v1/shareholder",
-      "status": "covered",
-      "priority": null,
-      "project_capabilities": [
-        "topShareholders"
-      ],
-      "total": 5,
-      "mapped": 5,
-      "derived": 0,
-      "candidate": 0,
-      "unavailable": 0,
-      "platform": 0,
-      "non_mapped": 0
-    },
-    {
       "slug": "shareholder-batch",
       "path": "/v1/shareholder-batch",
       "status": "covered",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "topShareholders"
       ],
@@ -1463,6 +1904,7 @@
       "path": "/v1/suspension",
       "status": "partial",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "suspension"
       ],
@@ -1475,10 +1917,26 @@
       "non_mapped": 0
     },
     {
+      "slug": "tail-chase",
+      "path": "/v1/tail-chase",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
       "slug": "technical",
       "path": "/v1/technical",
       "status": "partial",
       "priority": null,
+      "access_scope": "standard_or_above",
       "project_capabilities": [
         "technical"
       ],
@@ -1495,6 +1953,7 @@
       "path": "/v1/technical-batch",
       "status": "partial",
       "priority": null,
+      "access_scope": "pro_unlocked",
       "project_capabilities": [
         "technical"
       ],
@@ -1511,11 +1970,27 @@
       "path": "/v1/trade-calendar",
       "status": "covered",
       "priority": null,
+      "access_scope": "free",
       "project_capabilities": [
         "tradeCalendar"
       ],
       "total": 6,
       "mapped": 6,
+      "derived": 0,
+      "candidate": 0,
+      "unavailable": 0,
+      "platform": 0,
+      "non_mapped": 0
+    },
+    {
+      "slug": "youzi-seats",
+      "path": "/v1/youzi-seats",
+      "status": "fields_unobserved",
+      "priority": null,
+      "access_scope": "institution_only",
+      "project_capabilities": [],
+      "total": 0,
+      "mapped": 0,
       "derived": 0,
       "candidate": 0,
       "unavailable": 0,

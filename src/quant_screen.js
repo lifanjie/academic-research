@@ -1,7 +1,8 @@
 "use strict";
 
 const crypto = require("crypto");
-const { queryQuantDb, currentQuantInfo, defaultLakeDir } = require("./quant_lake.js");
+const { currentQuantInfo, defaultLakeDir } = require("./quant_lake.js");
+const { getQuantQueryService } = require("./quant_query_service.js");
 const { computeFactors } = require("./quant_factors.js");
 const { successEnvelope, errorEnvelope, startTimer } = require("./quant_envelope.js");
 
@@ -39,21 +40,36 @@ function sqlDate(date) { return `DATE '${date}'`; }
 async function loadRows(lakeDir, asOf, universe) {
   const date = safeDate(asOf);
   if (!date) throw new Error("as_of must be YYYY-MM-DD");
-  const bars = await queryQuantDb(lakeDir, `SELECT * FROM bars_daily_raw WHERE trade_date <= ${sqlDate(date)} ORDER BY code, trade_date`, {});
-  const valuation = await queryQuantDb(lakeDir, `SELECT * FROM valuation_daily WHERE trade_date <= ${sqlDate(date)} ORDER BY code, trade_date`, {});
-  const fundamentals = await queryQuantDb(lakeDir, `SELECT * FROM fundamentals_pit WHERE announcement_date IS NOT NULL AND announcement_date <= ${sqlDate(date)} ORDER BY code, report_period`, {});
-  const events = await queryQuantDb(lakeDir, `SELECT * FROM events WHERE event_date <= ${sqlDate(date)} ORDER BY code, event_date`, {});
+  // 下推到 DuckDB 连接池：只读取因子所需窗口/标的，不再把全市场全历史整表搬进 Node。
+  const lookbackDays = 800;
+  const d = new Date(`${date}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() - lookbackDays);
+  const windowStart = d.toISOString().slice(0, 10);
+  const service = getQuantQueryService({ lakeDir });
+  const query = async (sql) => (await service.runSql(null, sql, [])).result.rows;
   const codes = new Set();
+  const codeFilter = () => codes.size ? ` AND code IN (${Array.from(codes).map((c) => `'${String(c).replace(/'/g, "''")}'`).join(", ")})` : "";
   if (!universe || universe === "all") {
-    for (const r of bars.rows) if (r.code) codes.add(r.code);
+    const rows = await query(`SELECT DISTINCT code FROM bars_daily_raw WHERE trade_date BETWEEN ${sqlDate(windowStart)} AND ${sqlDate(date)}`);
+    for (const r of rows) if (r.code) codes.add(r.code);
   } else if (String(universe).startsWith("index:")) {
     const indexCode = String(universe).slice("index:".length).trim();
-    const membership = await queryQuantDb(lakeDir, `SELECT code FROM index_membership WHERE index_code = '${indexCode.replace(/'/g, "''")}' AND snapshot_date <= ${sqlDate(date)} QUALIFY ROW_NUMBER() OVER (PARTITION BY code ORDER BY snapshot_date DESC) = 1`, {});
-    for (const r of membership.rows) if (r.code) codes.add(r.code);
+    if (!/^[A-Za-z0-9_-]+$/.test(indexCode)) throw new Error("index code must be alphanumeric");
+    const membership = await query(`SELECT code FROM index_membership WHERE index_code = '${indexCode}' AND snapshot_date <= ${sqlDate(date)} QUALIFY ROW_NUMBER() OVER (PARTITION BY code ORDER BY snapshot_date DESC) = 1`);
+    for (const r of membership) if (r.code) codes.add(String(r.code).toLowerCase());
   } else if (String(universe).startsWith("codes:")) {
-    for (const code of String(universe).slice("codes:".length).split(",")) if (code.trim()) codes.add(code.trim().toLowerCase());
+    for (const code of String(universe).slice("codes:".length).split(",")) {
+      const c = code.trim().toLowerCase();
+      if (c) { if (!/^(sh|sz|bj)\d{6}$/.test(c)) throw new Error(`invalid code: ${c}`); codes.add(c); }
+    }
   } else throw new Error("universe must be all, index:<code>, or codes:<comma-separated>");
-  return { bars: bars.rows, valuation: valuation.rows, fundamentals: fundamentals.rows, events: events.rows, codes: Array.from(codes).sort() };
+  if (!codes.size) return { bars: [], valuation: [], fundamentals: [], events: [], codes: [] };
+  const filter = codeFilter();
+  const bars = await query(`SELECT * FROM bars_daily_raw WHERE trade_date BETWEEN ${sqlDate(windowStart)} AND ${sqlDate(date)}${filter} ORDER BY code, trade_date`);
+  const valuation = await query(`SELECT * FROM valuation_daily WHERE trade_date BETWEEN ${sqlDate(windowStart)} AND ${sqlDate(date)}${filter} ORDER BY code, trade_date`);
+  const fundamentals = await query(`SELECT * FROM fundamentals_pit WHERE announcement_date IS NOT NULL AND announcement_date <= ${sqlDate(date)}${filter} ORDER BY code, report_period`);
+  const events = await query(`SELECT * FROM events WHERE event_date BETWEEN ${sqlDate(windowStart)} AND ${sqlDate(date)}${filter} ORDER BY code, event_date`);
+  return { bars, valuation, fundamentals, events, codes: Array.from(codes).sort() };
 }
 
 function screenRows({ rows, as_of, universe = "all", factorNames, conditions = [], sort, limit = 100 } = {}) {

@@ -13,7 +13,7 @@ import sys
 
 import baostock as bs
 
-ALLOWED_ACTIONS = {"kline_history", "valuation_history", "stock_basic", "stock_industry", "trade_dates", "index_stocks", "profit_data", "growth_data", "balance_data", "dupont_data", "forecast_report", "express_report", "kline_minute"}
+ALLOWED_ACTIONS = {"kline_history", "valuation_history", "stock_basic", "stock_basic_all", "stock_industry", "trade_dates", "index_stocks", "profit_data", "growth_data", "balance_data", "dupont_data", "forecast_report", "express_report", "kline_minute"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CODE_RE = re.compile(r"^(sh|sz|bj)\.\d{6}$")
 KLINE_FIELDS = "date,code,open,high,low,close,preclose,volume,amount,adjustflag,turn,tradestatus,pctChg"
@@ -182,6 +182,17 @@ def _stock_basic(params):
     return fields, out
 
 
+def _stock_basic_all(params):
+    """全量证券基本资料（含退市证券）：仅用于历史研究证券主数据，不用于实时列表。"""
+    rs = _quiet(bs.query_stock_basic)
+    _check(rs, "query_stock_basic(all)")
+    fields = [str(f) for f in rs.fields]
+    out = []
+    for row in _rows(rs):
+        out.append({fields[i]: (row[i] if i < len(row) else None) for i in range(len(fields))})
+    return fields, out
+
+
 def _stock_industry(params):
     code = str(params.get("code") or "").strip().lower()
     if not CODE_RE.match(code):
@@ -338,6 +349,8 @@ def main():
             fields, rows = _valuation_history(params)
         elif action == "stock_basic":
             fields, rows = _stock_basic(params)
+        elif action == "stock_basic_all":
+            fields, rows = _stock_basic_all(params)
         elif action == "stock_industry":
             fields, rows = _stock_industry(params)
         elif action == "index_stocks":

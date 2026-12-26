@@ -51,6 +51,7 @@ function buildMarkdown(cfg) {
   lines.push("", "### 候选审查清单（逐项完成后才可申请接入）", "");
   for (const c of cfg.candidates) {
     lines.push(`- **${c.id}**（目标：${(c.targets || []).join("；") || "—"}）`);
+    if (c.reviewed_at || c.review_note) lines.push(`  - 访问/条款核对（${c.reviewed_at || "日期未记"}）：${c.review_note || "已记录，详细许可范围待确认"}`);
     for (const item of c.review_items || []) lines.push(`  - [ ] ${item}`);
   }
   lines.push("", "## 2. 本地派生候选（没有新增外部源；未实现前不计入 mapped）", "");

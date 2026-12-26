@@ -32,6 +32,7 @@ const OUTPUTS = {
   summary: path.join(ROOT, "docs", "coverage-summary.json"),
 };
 const CLASSIFICATIONS = ["mapped", "derived", "candidate", "unavailable", "platform"];
+const ACCESS_SCOPES = ["free", "standard_or_above", "pro_unlocked", "institution_only", "platform", "unknown"];
 const CLASSIFICATION_LABELS = {
   mapped: "已映射（项目能力字段）",
   derived: "可派生（候选，待实现/验证）",
@@ -81,6 +82,7 @@ function loadCoverage() {
       seenPaths.add(ep.path);
     }
     if (!Array.isArray(ep.fields)) { errors.push(`${where}：fields 不是数组`); continue; }
+    if (ep.access_scope && !ACCESS_SCOPES.includes(ep.access_scope)) errors.push(`${where}：未知 access_scope ${ep.access_scope}`);
     const seenFields = new Set();
     for (const field of ep.fields) {
       if (!field || typeof field.name !== "string" || !field.name.trim()) { errors.push(`${where}：存在缺少 name 的字段`); continue; }
@@ -108,6 +110,7 @@ function summarizeCoverage(doc) {
   const counts = Object.fromEntries(CLASSIFICATIONS.map((c) => [c, 0]));
   const endpointsByStatus = {};
   const endpointsByPriority = {};
+  const endpointsByAccessScope = {};
   const gapsByPriority = {};
   const endpoints = [];
   for (const ep of doc.endpoints) {
@@ -118,6 +121,7 @@ function summarizeCoverage(doc) {
     const priority = ep.priority || null;
     const pKey = priority || "unprioritized";
     endpointsByPriority[pKey] = (endpointsByPriority[pKey] || 0) + 1;
+    if (ep.access_scope) endpointsByAccessScope[ep.access_scope] = (endpointsByAccessScope[ep.access_scope] || 0) + 1;
     if (!gapsByPriority[pKey]) gapsByPriority[pKey] = { derived: 0, candidate: 0, unavailable: 0 };
     gapsByPriority[pKey].derived += c.derived;
     gapsByPriority[pKey].candidate += c.candidate;
@@ -128,6 +132,7 @@ function summarizeCoverage(doc) {
       path: ep.path,
       status: ep.status,
       priority,
+      access_scope: ep.access_scope || null,
       project_capabilities: ep.project_capabilities || [],
       total,
       ...c,
@@ -148,6 +153,8 @@ function summarizeCoverage(doc) {
     external_raw_gaps: counts.candidate + counts.unavailable,
     endpoints_by_status: Object.fromEntries(Object.entries(endpointsByStatus).sort(([a], [b]) => a.localeCompare(b))),
     endpoints_by_priority: Object.fromEntries(Object.entries(endpointsByPriority).sort(([a], [b]) => priorityRank(a) - priorityRank(b) || a.localeCompare(b))),
+    endpoints_by_access_scope: Object.fromEntries(Object.entries(endpointsByAccessScope).sort(([a], [b]) => a.localeCompare(b))),
+    endpoints_without_observed_fields: endpoints.filter((e) => e.total === 0).length,
     gaps_by_priority: Object.fromEntries(Object.entries(gapsByPriority).sort(([a], [b]) => priorityRank(a) - priorityRank(b) || a.localeCompare(b))),
     endpoints,
   };
@@ -155,7 +162,7 @@ function summarizeCoverage(doc) {
 
 function renderCoverageMarkdown(doc, summary) {
   const lines = [];
-  lines.push("# ashareapi 专业版字段覆盖台账（自动生成）");
+  lines.push("# ashareapi 端点与字段覆盖台账（自动生成）");
   lines.push("");
   lines.push("> 由 `node tools/generate_coverage_docs.js` 从 `config/ashareapi-coverage.json` 生成；**请勿手改**。更新覆盖状态请改受控台账并重新运行生成器。");
   lines.push("> ashareapi 仅作字段核对基准；本项目归档只接受 `synthetic` 或 `open-licensed` 数据，未映射字段不等于已实现，派生候选在公式与样例验证前不计入 `mapped`。");
@@ -168,7 +175,8 @@ function renderCoverageMarkdown(doc, summary) {
   lines.push("| 指标 | 数量 | 说明 |");
   lines.push("|---|---:|---|");
   const c = summary.classifications;
-  lines.push(`| 端点 | ${summary.endpoints_total} | ashareapi 专业版端点条目 |`);
+  lines.push(`| 端点 | ${summary.endpoints_total} | 公共契约合并端点（含机构版专属；访问级别见下表） |`);
+  lines.push(`| 字段清单未核对端点 | ${summary.endpoints_without_observed_fields} | 新发现/机构专属端点，空字段数组不代表没有字段 |`);
   lines.push(`| 字段总计 | ${summary.fields_total} | 含平台/派生字段 |`);
   for (const k of CLASSIFICATIONS) lines.push(`| ${k} | ${c[k]} | ${CLASSIFICATION_LABELS[k]} |`);
   lines.push(`| 外部字段（不含 platform） | ${summary.external_fields} | total − platform |`);
@@ -182,13 +190,17 @@ function renderCoverageMarkdown(doc, summary) {
   lines.push("| status | 端点数 |");
   lines.push("|---|---:|");
   for (const [k, v] of Object.entries(summary.endpoints_by_status)) lines.push(`| ${k} | ${v} |`);
+  if (Object.keys(summary.endpoints_by_access_scope).length) {
+    lines.push("", "### 访问级别分布（不是数据许可）", "", "| access_scope | 端点数 |", "|---|---:|");
+    for (const k of ACCESS_SCOPES) if (Object.prototype.hasOwnProperty.call(summary.endpoints_by_access_scope, k)) lines.push(`| ${k} | ${summary.endpoints_by_access_scope[k]} |`);
+  }
   lines.push("");
   lines.push("## 2. 端点覆盖总表（按优先级与未映射字段数排序）");
   lines.push("");
-  lines.push("| 优先级 | 端点 | path | status | 项目能力 | 总数 | mapped | derived | candidate | unavailable | platform |");
-  lines.push("|---|---|---|---|---|---:|---:|---:|---:|---:|---:|");
+  lines.push("| 优先级 | 端点 | path | access_scope | status | 项目能力 | 总数 | mapped | derived | candidate | unavailable | platform |");
+  lines.push("|---|---|---|---|---|---|---:|---:|---:|---:|---:|---:|");
   for (const e of summary.endpoints) {
-    lines.push(`| ${e.priority || "—"} | \`${escapeCell(e.slug)}\` | ${escapeCell(e.path)} | ${escapeCell(e.status)} | ${escapeCell((e.project_capabilities || []).join(", ") || "—")} | ${e.total} | ${e.mapped} | ${e.derived} | ${e.candidate} | ${e.unavailable} | ${e.platform} |`);
+    lines.push(`| ${e.priority || "—"} | \`${escapeCell(e.slug)}\` | ${escapeCell(e.path)} | ${escapeCell(e.access_scope || "—")} | ${escapeCell(e.status)} | ${escapeCell((e.project_capabilities || []).join(", ") || "—")} | ${e.total} | ${e.mapped} | ${e.derived} | ${e.candidate} | ${e.unavailable} | ${e.platform} |`);
   }
   lines.push("");
   lines.push("## 3. P0/P1 端点字段缺口明细");

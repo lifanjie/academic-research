@@ -19,7 +19,7 @@ const { LocalArchive } = require("./archive");
 const { loadDuckDb } = require("./read_model");
 
 const ROOT = path.resolve(__dirname, "..");
-const LAKE_VERSION = 1;
+const LAKE_VERSION = 2;
 const QUANT_SCHEMA_VERSION = 1;
 const COLUMN_TYPES = new Set(["VARCHAR", "DOUBLE", "INTEGER", "BIGINT", "BOOLEAN", "DATE", "TIMESTAMP"]);
 
@@ -42,6 +42,17 @@ const DATASETS = {
     columns: [
       ["exchange", "VARCHAR"], ["date", "DATE"], ["is_open", "BOOLEAN"], ["is_last_of_week", "BOOLEAN"],
       ["is_last_of_month", "BOOLEAN"], ["is_last_of_quarter", "BOOLEAN"], ["is_last_of_year", "BOOLEAN"],
+      ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"],
+      ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
+    ],
+  },
+  instruments_history: {
+    schemaVersion: 1,
+    keyColumns: ["code", "source"],
+    dateColumn: null,
+    columns: [
+      ["code", "VARCHAR"], ["name", "VARCHAR"], ["security_type", "VARCHAR"], ["exchange", "VARCHAR"],
+      ["board", "VARCHAR"], ["list_date", "DATE"], ["delist_date", "DATE"], ["status", "VARCHAR"],
       ["source", "VARCHAR"], ["authorization", "VARCHAR"], ["authorization_ref", "VARCHAR"],
       ["fetched_at", "TIMESTAMP"], ["revision", "BIGINT"],
     ],
@@ -181,10 +192,11 @@ function manifestPath(lakeDir) {
 
 function loadManifest(lakeDir) {
   const file = manifestPath(lakeDir);
-  if (!fs.existsSync(file)) return { version: LAKE_VERSION, snapshot_id: null, updated_at: null, datasets: {} };
+  if (!fs.existsSync(file)) return { version: LAKE_VERSION, layout_version: 2, snapshot_id: null, updated_at: null, datasets: {}, snapshots: {} };
   let m;
   try { m = JSON.parse(fs.readFileSync(file, "utf8")); } catch (err) { throw new Error(`无法解析量化湖 manifest：${err.message}`); }
   if (!m || typeof m !== "object" || !m.datasets || typeof m.datasets !== "object") throw new Error("量化湖 manifest 结构不合法");
+  if (!m.snapshots || typeof m.snapshots !== "object") m.snapshots = {};
   return m;
 }
 
@@ -285,10 +297,11 @@ function stageTableSql(dataset) {
   return `CREATE TABLE stage (__year VARCHAR, ${spec.columns.map(([name]) => `${quoteIdent(name)} VARCHAR`).join(", ")})`;
 }
 
-async function writeParquetVersion(lakeDir, dataset, rows, spec, version, contentHash) {
+async function writeParquetVersion(lakeDir, dataset, rows, spec, version, contentHash, rootName = "parquet") {
   const duck = loadDuckDb();
   if (!duck) throw new Error("DuckDB 引擎不可用（缺少 @duckdb/node-api 或被 ACADEMIC_READ_MODEL=off 关闭）");
-  const versionDir = path.join(lakeDir, "parquet", dataset, version);
+  const rootNameSafe = rootName === "parts" ? "parts" : "parquet";
+  const versionDir = path.join(lakeDir, rootNameSafe, dataset, version);
   fs.mkdirSync(versionDir, { recursive: true });
   const groups = new Map();
   for (const row of rows) {
@@ -321,7 +334,7 @@ async function writeParquetVersion(lakeDir, dataset, rows, spec, version, conten
     for (const [year, groupRows] of groups.entries()) {
       const yearDir = path.join(versionDir, `year=${year}`);
       fs.mkdirSync(yearDir, { recursive: true });
-      const rel = path.join("parquet", dataset, version, `year=${year}`, "part-000.parquet").replace(/\\/g, "/");
+      const rel = path.join(rootNameSafe, dataset, version, `year=${year}`, "part-000.parquet").replace(/\\/g, "/");
       const abs = path.join(lakeDir, rel);
       const selectCols = spec.columns.map(([name, type]) => castExpr(name, type, quoteIdent(name))).join(", ");
       await conn.run(`COPY (SELECT ${selectCols} FROM stage WHERE __year = ${sqlPath(year)}) TO ${sqlPath(abs)} (FORMAT PARQUET, COMPRESSION ZSTD)`);
@@ -336,6 +349,24 @@ async function writeParquetVersion(lakeDir, dataset, rows, spec, version, conten
   }
   files.sort((a, b) => a.file.localeCompare(b.file));
   return files;
+}
+
+/** 记录 manifest 当前指针的不可变逻辑快照；不复制文件。 */
+function recordActiveSnapshot(manifest) {
+  if (!manifest || !manifest.snapshot_id) return;
+  if (!manifest.snapshots || typeof manifest.snapshots !== "object") manifest.snapshots = {};
+  const snapshotId = manifest.snapshot_id;
+  const datasets = {};
+  for (const [dataset, ds] of Object.entries(manifest.datasets || {})) {
+    if (Array.isArray(ds.parts)) {
+      datasets[dataset] = { part_ids: ds.parts.map((p) => p.id), rows: ds.rows, schema_version: ds.schema_version };
+    } else if (ds.active_version) {
+      datasets[dataset] = { active_version: ds.active_version, rows: ds.rows, schema_version: ds.schema_version };
+    }
+  }
+  if (Object.keys(datasets).length) {
+    manifest.snapshots[snapshotId] = { snapshot_id: snapshotId, created_at: manifest.updated_at || null, datasets };
+  }
 }
 
 /**
@@ -359,7 +390,9 @@ async function writeDatasetVersion(lakeDir, dataset, rows, options) {
   const createdAt = nowIso(o.now);
   const versionInfo = { version, content_hash: contentHash, rows: normalized.length, schema_version: spec.schemaVersion, created_at: createdAt, files };
   const coverage = Array.isArray(o.coverage) ? o.coverage : (prior && Array.isArray(prior.coverage) ? prior.coverage : []);
+  recordActiveSnapshot(manifest);
   manifest.version = LAKE_VERSION;
+  manifest.layout_version = 2;
   manifest.updated_at = createdAt;
   manifest.snapshot_id = `snap-${createdAt.replace(/[-:.]/g, "").replace("T", "-").replace("Z", "")}-${contentHash.slice(0, 8)}`;
   manifest.datasets[dataset] = {
@@ -367,14 +400,83 @@ async function writeDatasetVersion(lakeDir, dataset, rows, options) {
     key_columns: spec.keyColumns, date_column: spec.dateColumn || null, files, versions: [...priorVersions, versionInfo], coverage,
     updated_at: createdAt,
   };
+  recordActiveSnapshot(manifest);
   if (!o.noSave) saveManifest(lakeDir, manifest);
   return { written: true, dataset, version, rows: normalized.length, files, content_hash: contentHash, snapshot_id: manifest.snapshot_id };
+}
+
+/**
+ * 追加一个不可变数据部件。用于大历史回填：新发布只引用旧部件 + 新部件，不重写旧文件。
+ * 部件用于按证券/日期段互不重叠的增量；同一键的修订应走新版本全量重建或在查询视图去重，
+ * 当前入口在写入前拒绝批内重复，verify 会拒绝任何跨部件重复。
+ */
+async function addDatasetPart(lakeDir, dataset, rows, options) {
+  const o = options || {};
+  const spec = datasetSpec(dataset);
+  const normalized = canonicalizeRows(dataset, Array.isArray(rows) ? rows : []);
+  if (normalized.length === 0) return { written: false, reason: "empty", dataset, rows: 0, snapshot_id: loadManifest(lakeDir).snapshot_id };
+  const manifest = o.manifest || loadManifest(lakeDir);
+  const prior = manifest.datasets[dataset];
+  const priorParts = prior && Array.isArray(prior.parts) ? prior.parts.slice() : [];
+  const partHash = sha256(JSON.stringify(normalized));
+  const seq = priorParts.length + 1;
+  let version = `p${String(seq).padStart(5, "0")}-${partHash.slice(0, 8)}`;
+  if (priorParts.some((p) => p.version === version) || fs.existsSync(path.join(lakeDir, "parts", dataset, version))) {
+    version = `${version}-${crypto.randomBytes(3).toString("hex")}`;
+  }
+  const files = await writeParquetVersion(lakeDir, dataset, normalized, spec, version, partHash, "parts");
+  const createdAt = nowIso(o.now);
+  const part = {
+    id: `${dataset}:${version}`, version, content_hash: partHash, rows: normalized.length,
+    schema_version: spec.schemaVersion, created_at: createdAt, files,
+  };
+  const parts = [...priorParts, part];
+  const totalRows = parts.reduce((n, p) => n + p.rows, 0);
+  const aggregateHash = sha256(parts.map((p) => p.content_hash).join("|"));
+  const allFiles = parts.flatMap((p) => p.files || []);
+  const coverage = [...((prior && Array.isArray(prior.coverage) ? prior.coverage : []).slice()), ...(Array.isArray(o.coverage) ? o.coverage : [])];
+  recordActiveSnapshot(manifest);
+  manifest.version = LAKE_VERSION;
+  manifest.layout_version = 2;
+  manifest.updated_at = createdAt;
+  manifest.snapshot_id = `snap-${createdAt.replace(/[-:.]/g, "").replace("T", "-").replace("Z", "")}-${aggregateHash.slice(0, 8)}`;
+  manifest.datasets[dataset] = {
+    schema_version: spec.schemaVersion, storage_mode: "parts", active_version: "parts-v2",
+    rows: totalRows, content_hash: aggregateHash, key_columns: spec.keyColumns, date_column: spec.dateColumn || null,
+    files: allFiles, versions: prior && Array.isArray(prior.versions) ? prior.versions : [],
+    parts, coverage, updated_at: createdAt,
+  };
+  recordActiveSnapshot(manifest);
+  if (!o.noSave) saveManifest(lakeDir, manifest);
+  return {
+    written: true, dataset, version, part_id: part.id, parts: parts.length, rows: totalRows,
+    added_rows: normalized.length, files, content_hash: aggregateHash, snapshot_id: manifest.snapshot_id,
+  };
+}
+
+/** 追加“已请求检查、但没有产生数据行”的覆盖区间（如区间内无上市日）；不改变行数或数据文件。 */
+function addDatasetCoverage(lakeDir, dataset, entries, options) {
+  const o = options || {};
+  datasetSpec(dataset);
+  if (!Array.isArray(entries) || !entries.length) return { updated: false, dataset };
+  const manifest = o.manifest || loadManifest(lakeDir);
+  const ds = manifest.datasets[dataset];
+  if (!ds) throw new Error(`${dataset} 尚无数据集元数据，不能只记录空覆盖`);
+  ds.coverage = [...(Array.isArray(ds.coverage) ? ds.coverage : []), ...entries];
+  ds.updated_at = nowIso(o.now);
+  manifest.updated_at = ds.updated_at;
+  if (!o.noSave) saveManifest(lakeDir, manifest);
+  return { updated: true, dataset, coverage_entries: ds.coverage.length };
 }
 
 function activeFiles(lakeDir, dataset, manifest) {
   const m = manifest || loadManifest(lakeDir);
   const ds = m.datasets[dataset];
-  if (!ds || !ds.active_version) return [];
+  if (!ds) return [];
+  if (Array.isArray(ds.parts)) {
+    return ds.parts.flatMap((p) => (p.files || []).map((f) => path.resolve(lakeDir, String(f.file || ""))));
+  }
+  if (!ds.active_version) return [];
   return (ds.files || []).map((f) => path.resolve(lakeDir, String(f.file || "")));
 }
 
@@ -425,6 +527,59 @@ async function verifyLake(lakeDir, options) {
     for (const [dataset, ds] of Object.entries(manifest.datasets || {})) {
       if (!DATASETS[dataset]) { errors.push(`manifest 含未知 dataset：${dataset}`); continue; }
       const spec = DATASETS[dataset];
+      if (Array.isArray(ds.parts)) {
+        let totalRows = 0;
+        const seenVersions = new Set();
+        const partFiles = [];
+        for (const part of ds.parts) {
+          if (!part || !part.version || seenVersions.has(part.version)) { errors.push(`${dataset}: 部件版本缺失或重复 ${part && part.version}`); continue; }
+          seenVersions.add(part.version);
+          let partRows = 0;
+          for (const f of (part.files || [])) {
+            const abs = path.resolve(dir, String(f.file || ""));
+            const rel = path.relative(dir, abs);
+            if (!rel || rel.startsWith("..") || path.isAbsolute(rel) || !rel.replace(/\\/g, "/").startsWith(`parts/${dataset}/`)) {
+              errors.push(`${dataset}/${part.version}: 部件路径越界或不属于 parts 目录 ${f.file}`); continue;
+            }
+            partFiles.push(abs);
+            if (!fs.existsSync(abs)) { errors.push(`${dataset}/${part.version}: 缺少部件文件 ${f.file}`); continue; }
+            const buf = fs.readFileSync(abs);
+            if (buf.length !== f.bytes) errors.push(`${dataset}/${part.version}: ${f.file} 字节数不符（manifest ${f.bytes}，实际 ${buf.length}）`);
+            if (sha256(buf) !== f.sha256) errors.push(`${dataset}/${part.version}: ${f.file} sha256 不符`);
+            try {
+              const r = await conn.runAndReadAll(`SELECT COUNT(*) AS n FROM read_parquet(${sqlPath(abs)})`);
+              const n = Number(r.getRowObjects()[0].n);
+              if (n !== f.rows) errors.push(`${dataset}/${part.version}: ${f.file} 行数不符（manifest ${f.rows}，实际 ${n}）`);
+              partRows += n;
+            } catch (err) {
+              errors.push(`${dataset}/${part.version}: ${f.file} 无法作为 Parquet 读取（${err && err.message ? err.message.slice(0, 160) : String(err)}）`);
+            }
+          }
+          if (partRows !== part.rows) errors.push(`${dataset}/${part.version}: 部件行数不符（manifest ${part.rows}，实际 ${partRows}）`);
+          totalRows += partRows;
+        }
+        if (!partFiles.length) { errors.push(`${dataset}: parts 模式无部件文件`); continue; }
+        if (totalRows !== ds.rows) errors.push(`${dataset}: active rows 不符（manifest ${ds.rows}，实际 ${totalRows}）`);
+        const keyExpr = spec.keyColumns.map((k) => `COALESCE(CAST(${quoteIdent(k)} AS VARCHAR), '')`).join(" || '\u001f' || ");
+        try {
+          const dup = await conn.runAndReadAll(`SELECT COUNT(*) AS n, COUNT(DISTINCT ${keyExpr}) AS d FROM read_parquet([${partFiles.map(sqlPath).join(", ")}])`);
+          const row = dup.getRowObjects()[0];
+          if (Number(row.n) !== Number(row.d)) errors.push(`${dataset}: parts 主键重复（${Number(row.n) - Number(row.d)} 行）；修订需生成去重新版本，不能静默覆盖`);
+        } catch (err) {
+          errors.push(`${dataset}: parts Parquet 无法读取（${err && err.message ? err.message.slice(0, 160) : String(err)}）`);
+        }
+        // 迁到 parts 后仍保留原整版历史文件，校验其不可变性（不计入 active 行数）。
+        for (const ver of (Array.isArray(ds.versions) ? ds.versions : [])) {
+          for (const f of (ver.files || [])) {
+            const abs = path.resolve(dir, String(f.file || ""));
+            if (!fs.existsSync(abs)) { errors.push(`${dataset}/${ver.version}: 缺少历史文件 ${f.file}`); continue; }
+            const buf = fs.readFileSync(abs);
+            if (buf.length !== f.bytes || sha256(buf) !== f.sha256) errors.push(`${dataset}/${ver.version}: 历史文件字节数或 sha256 不符 ${f.file}`);
+          }
+        }
+        datasets[dataset] = { active_version: "parts-v2", storage_mode: "parts", rows: ds.rows, files: partFiles.length, parts: ds.parts.length };
+        continue;
+      }
       let totalRows = 0;
       const versions = Array.isArray(ds.versions) && ds.versions.length ? ds.versions : [{ version: ds.active_version, files: ds.files }];
       for (const ver of versions) {
@@ -466,14 +621,24 @@ async function verifyLake(lakeDir, options) {
   return { ok: errors.length === 0, errors, snapshot_id: manifest.snapshot_id, datasets };
 }
 
-function currentQuantInfo(lakeDir) {
+function snapshotPointerName(snapshotId) {
+  const id = String(snapshotId || "");
+  if (!/^snap-[A-Za-z0-9-]+$/.test(id)) return null;
+  return `${id}.json`;
+}
+
+function currentQuantInfo(lakeDir, snapshotId) {
   try {
-    const info = JSON.parse(fs.readFileSync(path.join(lakeDir, "current.json"), "utf8"));
+    const pointer = snapshotId
+      ? (snapshotPointerName(snapshotId) ? path.join(lakeDir, "snapshots", snapshotPointerName(snapshotId)) : null)
+      : path.join(lakeDir, "current.json");
+    if (!pointer) return null;
+    const info = JSON.parse(fs.readFileSync(pointer, "utf8"));
     if (!info || typeof info.file !== "string" || info.file.includes("/") || info.file.includes("\\") || info.file.includes("..")) return null;
     if (info.schema_version !== QUANT_SCHEMA_VERSION) return null;
     const file = path.join(lakeDir, info.file);
     if (!fs.existsSync(file)) return null;
-    return { ...info, path: file };
+    return { ...info, path: file, requested_snapshot_id: snapshotId || info.snapshot_id || null };
   } catch (err) {
     return null;
   }
@@ -485,6 +650,7 @@ async function buildQuantDb(lakeDir, options) {
   const verification = await verifyLake(dir, {});
   if (!verification.ok) throw new Error(`量化湖校验未通过：${verification.errors.slice(0, 10).join("；")}`);
   const manifest = loadManifest(dir);
+  recordActiveSnapshot(manifest);
   const duck = loadDuckDb();
   if (!duck) throw new Error("DuckDB 引擎不可用");
   const tmp = path.join(dir, `.quant-build-${process.pid}-${crypto.randomBytes(3).toString("hex")}.duckdb`);
@@ -528,17 +694,23 @@ async function buildQuantDb(lakeDir, options) {
     schema_version: QUANT_SCHEMA_VERSION, snapshot_id: manifest.snapshot_id, file: outName,
     built_at: builtAt, bytes: fs.statSync(outPath).size, datasets: tables,
   };
+  // 快照索引只保存可复现的派生读模型指针；旧 quant-*.duckdb 不自动删除，
+  // 这样并发请求仍能按 snapshot_id 读取旧快照。
+  const snapDir = path.join(dir, "snapshots");
+  fs.mkdirSync(snapDir, { recursive: true });
+  const snapName = snapshotPointerName(manifest.snapshot_id);
+  if (snapName) {
+    const snapPointer = path.join(snapDir, snapName);
+    const tmpSnap = `${snapPointer}.${process.pid}.${crypto.randomBytes(3).toString("hex")}.tmp`;
+    fs.writeFileSync(tmpSnap, JSON.stringify({ ...info, created_at: builtAt }, null, 2) + "\n", "utf8");
+    fs.renameSync(tmpSnap, snapPointer);
+  }
+  // 如果已有 current.json 指向旧快照，manifest 中已保留旧快照元数据与会话中的旧文件。
+  saveManifest(dir, manifest);
   const pointer = path.join(dir, "current.json");
   const tmpPointer = `${pointer}.${process.pid}.${crypto.randomBytes(3).toString("hex")}.tmp`;
   fs.writeFileSync(tmpPointer, JSON.stringify(info, null, 2) + "\n", "utf8");
   fs.renameSync(tmpPointer, pointer);
-  try {
-    for (const name of fs.readdirSync(dir)) {
-      if (/^quant-.*\.duckdb$/.test(name) && name !== outName) {
-        try { fs.unlinkSync(path.join(dir, name)); } catch (err) { /* 旧读者占用时忽略 */ }
-      }
-    }
-  } catch (err) { /* ignore */ }
   return { ...info, path: outPath };
 }
 
@@ -619,8 +791,10 @@ function normalizeQueryRows(result) {
 async function queryQuantDb(lakeDir, sql, options) {
   const o = options || {};
   const dir = path.resolve(lakeDir || defaultLakeDir());
-  const info = currentQuantInfo(dir);
-  if (!info) throw new Error("quant.duckdb 尚未构建或 current.json 无效；请先运行 node tools/quant_build.js");
+  const info = currentQuantInfo(dir, o.snapshotId || null);
+  if (!info) throw new Error(o.snapshotId
+    ? `快照 ${o.snapshotId} 没有可读的 quant.duckdb 构建物`
+    : "quant.duckdb 尚未构建或 current.json 无效；请先运行 node tools/quant_build.js");
   const q = validateQuantSql(sql);
   const maxRows = Number.isInteger(o.maxRows) && o.maxRows > 0 ? o.maxRows : 10000;
   const duck = loadDuckDb();
@@ -1087,6 +1261,7 @@ async function syncAdjFactorsFromProvider({ lakeDir, provider, codes, start, end
 
 module.exports = {
   ROOT, LAKE_VERSION, QUANT_SCHEMA_VERSION, DATASETS, defaultLakeDir, manifestPath, loadManifest, saveManifest,
-  writeDatasetVersion, readDatasetRows, verifyLake, buildQuantDb, queryQuantDb, validateQuantSql, currentQuantInfo,
+  writeDatasetVersion, addDatasetPart, addDatasetCoverage, activeFiles, recordActiveSnapshot, readDatasetRows, verifyLake, buildQuantDb, queryQuantDb, validateQuantSql, currentQuantInfo,
+  normalizeQueryRows, quoteIdent,
   collectFromArchive, syncBarsFromProvider, syncAdjFactorsFromProvider, normalizeTimestamp,
 };

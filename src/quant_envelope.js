@@ -14,6 +14,7 @@ function provenanceEvidence(input) {
   const x = input || {};
   return {
     contract_version: x.contract_version || CONTRACT_VERSION,
+    ...(x.snapshot_id ? { snapshot_id: x.snapshot_id } : {}),
     dataset_versions: x.dataset_versions || {},
     as_of: x.as_of === undefined ? null : x.as_of,
     parameters: x.parameters || {},

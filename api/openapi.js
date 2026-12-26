@@ -358,22 +358,44 @@ function buildOpenApiSpec() {
         post: {
           operationId: "runQuantTool",
           tags: ["quant"],
-          summary: "运行量化 Agent 只读工具",
-          description: "调用量化目录、湖查询、因子、筛选、回测、验证或研究步骤编排。结果包含可追溯元数据，不写归档。",
+          summary: "本地优先的量化 Agent 只读工具（字段化查询、覆盖检查、批量读取与研究）",
+          description: "只读取本地 data-lake 的已发布 DuckDB 快照，不访问上游、不写归档。quant_status 返回快照/字段/单位/覆盖摘要；quant_query（及其兼容入口 quant_fetch）使用字段白名单、绑定参数、固定快照与游标分页；quant_batch_query 运行 1-20 个独立查询。HTTP/MCP 不接受任意 SQL；原始 SQL 仅限本机 CLI。成功响应固定含 ok/endpoint/tier/source/data/evidence/meta；空数组可能表示合法空区间，应结合覆盖摘要判断，参数/过载/超时返回错误码和 4xx/5xx。读取过程上游调用恒为 0。",
           requestBody: {
             required: true,
             content: { "application/json": { schema: {
               type: "object",
               required: ["tool"],
-              properties: { tool: { type: "string" }, args: { type: "object", additionalProperties: true } },
+              properties: {
+                tool: {
+                  type: "string",
+                  description: "量化工具名；都在本地只读执行",
+                  enum: ["quant_catalog", "quant_status", "quant_query", "quant_fetch", "quant_batch_query", "quant_factor", "quant_screen", "quant_backtest", "quant_validate", "quant_research"],
+                },
+                args: {
+                  type: "object", additionalProperties: true,
+                  description: "工具参数。quant_query：dataset, fields[], codes[], where[{field,op,value}], date_from, date_to, order_by[], limit(1-1000), cursor（请求级分页租约，过期后从第一页重试）, snapshot_id, adjust(raw/hfq/qfq，仅 bars_daily_raw)。quant_batch_query：queries[1-20], concurrency(1-8), snapshot_id。quant_status：snapshot_id, details。",
+                },
+              },
               additionalProperties: false,
             } } },
           },
           responses: {
-            200: { description: "量化工具结果", content: { "application/json": { schema: { type: "object", additionalProperties: true } } } },
+            200: { description: "量化工具结果；先判 ok，再按 meta.truncated/next_cursor 翻页，按 evidence.snapshot_id/query_hash 复算", content: { "application/json": { schema: {
+              type: "object", required: ["ok", "endpoint", "tier", "source", "data", "evidence"],
+              properties: {
+                ok: { type: "boolean" }, endpoint: { type: "string" }, tier: { type: "string" }, elapsed_ms: { type: "number" }, source: { type: "string" },
+                data: { description: "字段化行数组、状态对象或工具数据；空数组合法" },
+                evidence: { type: "object", properties: { snapshot_id: { type: "string" }, as_of: { type: "string", nullable: true }, query_hash: { type: "string", nullable: true }, data_status: { type: "string" }, parameters: { type: "object" }, formula_versions: { type: "object" } } },
+                meta: { type: "object", properties: { columns: { type: "array", items: { type: "object", properties: { name: { type: "string" }, type: { type: "string" }, unit: { type: "string", nullable: true } } } }, units: { type: "object" }, returned: { type: "integer" }, truncated: { type: "boolean" }, next_cursor: { type: "string", nullable: true }, adjust: { type: "string" } } },
+                error: { type: "object", properties: { code: { type: "string" }, message: { type: "string" } } },
+              },
+            } } } },
             400: { $ref: "#/components/responses/BadRequest" },
             401: { $ref: "#/components/responses/Unauthorized" },
             405: { $ref: "#/components/responses/MethodNotAllowed" },
+            410: { description: "cursor 所属快照已不可用，或请求的指定快照未构建" },
+            429: { description: "API Key 限流/每日额度耗尽" },
+            503: { description: "本地查询连接池繁忙或执行超时；带错误码，不回落上游" },
           },
         },
       },
@@ -688,3 +710,4 @@ function buildOpenApiSpec() {
 }
 
 module.exports = { buildOpenApiSpec, JSON_CONTENT };
+

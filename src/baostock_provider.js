@@ -283,6 +283,36 @@ class BaostockProvider extends DataProvider {
     return rows;
   }
 
+  /**
+   * 量化湖用：一次性取得 BaoStock 证券基本资料（含历史退市证券的 outDate）。
+   * 只保留股票（type=1）；返回标准化 sh/sz/bj600519 代码，不推断来源没有的上市状态。
+   */
+  async fetchInstrumentHistory() {
+    const raw = await this._call("stock_basic_all", {}, "stock_basic_all");
+    const boardOf = (code) => {
+      if (code.startsWith("bj")) return "bse";
+      if (code.startsWith("sh688")) return "star";
+      if (code.startsWith("sz30")) return "chinext";
+      return "main";
+    };
+    const rows = [];
+    for (const r of raw || []) {
+      if (!r || String(r.type) !== "1") continue;
+      const code = String(r.code || "").trim().toLowerCase().replace(".", "");
+      if (!/^(sh|sz|bj)\d{6}$/.test(code)) continue;
+      const listDate = /^\d{4}-\d{2}-\d{2}$/.test(String(r.ipoDate || "")) ? String(r.ipoDate) : null;
+      const delistDate = /^\d{4}-\d{2}-\d{2}$/.test(String(r.outDate || "")) ? String(r.outDate) : null;
+      rows.push({
+        code, name: r.code_name === null || r.code_name === undefined ? null : String(r.code_name).trim() || null,
+        security_type: "stock", exchange: code.slice(0, 2), board: boardOf(code),
+        list_date: listDate, delist_date: delistDate,
+        status: String(r.status) === "1" ? "listed" : "delisted",
+      });
+    }
+    rows.sort((a, b) => a.code.localeCompare(b.code));
+    return rows;
+  }
+
   async _fetchQuote(p) {
     const code = normalizeCode(p.code || "sh600519");
     const limit = clampInt(p.limit, 1, 260, 5);

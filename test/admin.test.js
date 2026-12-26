@@ -257,7 +257,7 @@ test("admin docs & provenance: HTTP/MCP docs in UI, aggregation sources, call lo
     const latestParam = archiveEndpoint.parameters.find((p) => p.name === "latest");
     assert.equal(latestParam.default, true);
     assert.equal(latestParam.type, "boolean");
-    assert.equal(r.data.mcp.tools.length, 15);
+    assert.equal(r.data.mcp.tools.length, 18);
     assert.ok(r.data.mcp.tools.some((t) => t.name === "query_archive"));
     assert.ok(r.data.mcp.tools.some((t) => t.name === "fetch_realtime_data"));
     assert.equal(r.data.mcp.transports.length, 2);

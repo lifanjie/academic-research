@@ -18,7 +18,8 @@ const lake = require("../src/quant_lake.js");
 
 function parseArgs(argv) {
   const out = { cmd: argv[0] && !argv[0].startsWith("--") ? argv[0] : "plan", flags: {} };
-  const start = argv[0] && !argv[0].startsWith("--") ? 1 : 0;
+  let start = argv[0] && !argv[0].startsWith("--") ? 1 : 0;
+  if (out.cmd === "p0" && argv[1] && !argv[1].startsWith("--")) { out.action = argv[1]; start = 2; }
   const take = (i, name) => { if (i + 1 >= argv.length) throw new Error(`缺少 ${name} 的参数`); return argv[i + 1]; };
   for (let i = start; i < argv.length; i++) {
     const a = argv[i];
@@ -34,12 +35,15 @@ function parseArgs(argv) {
     else if (a === "--from") out.flags.from = take(i++, a);
     else if (a.startsWith("--from=")) out.flags.from = a.slice("--from=".length);
     else if (a === "--provider") out.flags.provider = take(i++, a);
-    else if (a === "--codes" || a === "--universe") out.flags.codes = take(i++, a);
+    else if (a === "--codes" || a === "--code" || a === "--universe") out.flags.codes = take(i++, a);
     else if (a.startsWith("--codes=")) out.flags.codes = a.slice("--codes=".length);
     else if (a.startsWith("--universe=")) out.flags.codes = a.slice("--universe=".length);
     else if (a === "--codes-file") out.flags.codesFile = take(i++, a);
     else if (a === "--start") out.flags.start = take(i++, a);
     else if (a === "--end") out.flags.end = take(i++, a);
+    else if (a === "--as-of") out.flags.asOf = take(i++, a);
+    else if (a === "--batch-size") out.flags.batchSize = Number(take(i++, a));
+    else if (a === "--max-codes") out.flags.maxCodes = Number(take(i++, a));
     else if (a === "--max-requests") out.flags.maxRequests = Number(take(i++, a));
     else if (a.startsWith("--max-requests=")) out.flags.maxRequests = Number(a.slice("--max-requests=".length));
     else if (a === "--help" || a === "-h") out.flags.help = true;
@@ -50,12 +54,17 @@ function parseArgs(argv) {
 
 function help() {
   console.log(`用法：node tools/quant_sync.js <plan|run> [选项]
+  p0 prepare --as-of <date>     读取 BaoStock 证券主数据/日历，写开放许可 P0 基础数据集
+  p0 plan|run|status            P0 日线/复权因子；run 自动续传，--max-requests / --max-codes / --batch-size 限批
+  p0 repair --code <code> --start <date> --as-of <date>
+                                 对已请求区间内对账发现的截断/尾部缺口补抓（仍需遵守来源预算/超时/黑名单）
   --datasets <a,b,...>      数据集（默认 archive: trade_calendar,instruments,macro_obs,valuation_daily,index_membership,etf_daily,etf_holdings,index_daily,fundamentals_pit；provider: bars_daily_raw）
   --from <archive|provider> 来源（默认 archive）
   --provider <baostock>     provider 直连回填（bars_daily_raw 或 adj_factors）
   --codes / --universe <v>  逗号代码或 smoke（默认 sh600519）
   --codes-file <file>       每行一个代码（# 开头忽略）
   --start / --end <date>    provider 回填日期范围（YYYY-MM-DD，必填）
+  --as-of <date>            P0 已结束交易日（prepare 默认最近已结束开市日；run 默认日历最后一日）
   --max-requests <n>        provider 最多实际请求代码数（默认 1；超出停止并记录 stopped_reason）
   --resume                  跳过 manifest.coverage 已覆盖的 source+code+[start,end]
   --dry-run / plan          只输出计划，不写 lake、不访问上游
@@ -83,7 +92,7 @@ function appendRunLog(lakeDir, entry) {
 async function main(argv) {
   const args = parseArgs(argv || process.argv.slice(2));
   if (args.flags.help) { help(); return 0; }
-  if (!["plan", "run"].includes(args.cmd)) throw new Error(`未知子命令：${args.cmd}`);
+  if (!["plan", "run"].includes(args.cmd) && args.cmd !== "p0") throw new Error(`未知子命令：${args.cmd}`);
   const lakeDir = path.resolve(args.flags.lakeDir || lake.defaultLakeDir());
   const dataDir = path.resolve(args.flags.dataDir || path.join(lake.ROOT, "data"));
   const from = args.flags.from || "archive";
@@ -94,6 +103,50 @@ async function main(argv) {
   const manifest = lake.loadManifest(lakeDir);
   const startedAt = new Date().toISOString();
   let out;
+  if (args.cmd === "p0") {
+    const action = args.action || "status";
+    if (args.flags.provider && args.flags.provider !== "baostock") throw new Error("P0 当前只支持已启用的 baostock 开放许可来源");
+    const backfill = require("../src/quant_backfill.js");
+    if (action === "prepare") {
+      if (dryRun) throw new Error("p0 prepare 会读取上游，不支持 plan/dry-run；请直接用 p0 status/plan 查看本地状态");
+      out = await backfill.prepareP0WithProvider({ lakeDir, asOf: args.flags.asOf });
+    } else if (action === "plan") {
+      let asOf = args.flags.asOf;
+      if (!asOf) asOf = (await backfill.statusP0({ lakeDir })).target_as_of;
+      out = await backfill.planP0({ lakeDir, asOf });
+    } else if (action === "status") {
+      out = await backfill.statusP0({ lakeDir, asOf: args.flags.asOf });
+    } else if (action === "run") {
+      let asOf = args.flags.asOf;
+      if (!asOf) asOf = (await backfill.statusP0({ lakeDir })).target_as_of;
+      if (!asOf) throw new Error("没有可用 as_of；请先运行 p0 prepare 或显式传 --as-of");
+      const { BaostockProvider } = require("../src/baostock_provider.js");
+      const provider = new BaostockProvider({});
+      out = await backfill.runP0({
+        lakeDir, provider, asOf, maxRequests: args.flags.maxRequests, maxCodes: args.flags.maxCodes,
+        batchSize: Number.isInteger(args.flags.batchSize) && args.flags.batchSize > 0 ? args.flags.batchSize : 20,
+      });
+    } else if (action === "repair") {
+      let asOf = args.flags.asOf;
+      if (!asOf) throw new Error("p0 repair 必须显式提供 --as-of");
+      if (!args.flags.codes || !args.flags.start) throw new Error("p0 repair 需要 --code 与 --start（发现缺口的实际起始日）");
+      const { BaostockProvider } = require("../src/baostock_provider.js");
+      const provider = new BaostockProvider({});
+      const ranges = String(args.flags.codes).split(",").map((code) => ({ code: code.trim(), start: args.flags.start }));
+      out = await backfill.runP0({
+        lakeDir, provider, asOf, maxRequests: args.flags.maxRequests, maxCodes: args.flags.maxCodes,
+        batchSize: Number.isInteger(args.flags.batchSize) && args.flags.batchSize > 0 ? args.flags.batchSize : 20,
+        repairRanges: ranges, resumeAll: false, jobId: `p0-repair@${asOf}`,
+      });
+    } else throw new Error(`未知 p0 动作：${action}（支持 prepare/plan/run/status/repair）`);
+    out.started_at = startedAt;
+    out.finished_at = new Date().toISOString();
+    if (!dryRun && action !== "status" && action !== "plan") appendRunLog(lakeDir, { kind: "quant_sync_p0", action, ok: out.ok, as_of: out.as_of || out.as_of || null, job_id: out.job_id || null, requests_this_run: out.requests_this_run || null, stopped_reason: out.stopped_reason || null, errors: out.errors || [] });
+    if (args.flags.json) console.log(JSON.stringify(out, null, 2));
+    else if (action === "status" || action === "plan") console.log(JSON.stringify(out, null, 2));
+    else console.log(`[quant_sync] p0 ${action} ok=${out.ok} as_of=${out.as_of} requests=${out.requests_this_run ?? "—"} stopped=${out.stopped_reason || "无"}${out.errors && out.errors.length ? ` errors=${out.errors[0]}` : ""}`);
+    return out.ok ? 0 : 1;
+  }
   if (from === "archive") {
     if (datasets.includes("bars_daily_raw")) throw new Error("bars_daily_raw 不能从 archive kline 回填（复权口径不显式）；请用 --from provider --provider baostock");
     const collected = lake.collectFromArchive(dataDir, datasets);

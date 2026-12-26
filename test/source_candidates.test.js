@@ -12,7 +12,8 @@ test("public-source candidates and local derivations stay unlicensed until revie
   for (const c of cfg.candidates) {
     assert.equal(c.authorization, null);
     assert.equal(c.enabled, false);
-    assert.equal(c.license_status, "unverified");
+    if (c.id === "ashareapi_keyless") assert.equal(c.license_status, "terms_restricted");
+    else assert.equal(c.license_status, "unverified");
     assert.ok(c.review_items.length > 0);
   }
   const capNames = new Set(cfg.local_derivations.map((d) => d.capability));

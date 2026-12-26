@@ -1,9 +1,26 @@
 {
   "version": 1,
   "updated_at": "2026-12-25",
-  "policy": "仅候选登记，不是许可结论。authorization 必须保持 null、enabled 必须保持 false；未完成条款核验、licenses/<id>/ 原文留存并经用户确认前，不得实现接入、不得抓取。",
+  "policy": "仅候选/访问方式登记，不是许可结论。authorization 必须保持 null、enabled 必须保持 false；免 Key 只说明匿名可访问，不等于允许归档、派生或再分发。未完成条款核验、licenses/<id>/ 原文留存并经用户确认前，不得实现接入、不得抓取。",
   "excluded_do_not_reapply": ["eastmoney", "sina_finance", "tencent_finance", "nbs", "pbc", "sse", "szse", "tushare"],
   "candidates": [
+    {
+      "id": "ashareapi_keyless",
+      "name": "ashareapi 免费数据端点（访问参考，不接入归档）",
+      "jurisdiction": "CN",
+      "asset_scope": "市场总览、涨跌分布、交易日历、K线、行情快照、热度榜；另 4 个免费项为模型/挑战/文档/健康元数据",
+      "access": "匿名 HTTP GET；单次与每日限额由服务端控制",
+      "key_required": false,
+      "license_status": "terms_restricted",
+      "authorization": null,
+      "enabled": false,
+      "status": "reference_only_no_archive",
+      "targets": ["字段契约核对", "实时访问方式参考"],
+      "review_items": [
+        "已核对服务条款：所有档位（含免费接口）仅限个人自用/学习研究，禁止原样转售、大规模建库向第三方提供或再分发",
+        "仅登记为免 Key 访问参考；不注册 Provider、不写 data/ 或 data-lake/，也不因无 Key 自动开启采集"
+      ]
+    },
     {
       "id": "sec_edgar_xbrl",
       "name": "SEC EDGAR companyfacts / XBRL",
@@ -15,6 +32,8 @@
       "authorization": null,
       "enabled": false,
       "status": "candidate_license_review",
+      "reviewed_at": "2026-12-25",
+      "review_note": "公开访问核对时官方 webmaster-faq 返回 HTTP 403（Request Rate Threshold Exceeded）；未绕过访问限制。许可缓存/再分发范围仍未确认，不接入。",
       "targets": ["usSpot", "usKline", "US fundamentals/filings"],
       "review_items": [
         "核对 SEC fair-access、robots、限速与 User-Agent 要求",
@@ -33,6 +52,8 @@
       "authorization": null,
       "enabled": false,
       "status": "candidate_license_review",
+      "reviewed_at": "2026-12-25",
+      "review_note": "公开 OpenData 页面核对时被站点访问防护返回 HTTP 403；未绕过限制。发布延迟(时点)与再分发范围仍未确认，不接入。",
       "targets": ["futures positioning / macro supplement"],
       "review_items": [
         "核对 CFTC 公开数据条款、发布延迟与免责声明",
@@ -50,7 +71,9 @@
       "license_status": "unverified",
       "authorization": null,
       "enabled": false,
-      "status": "candidate_license_review",
+      "status": "candidate_access_limited",
+      "reviewed_at": "2026-12-25",
+      "review_note": "官方 Short Interest 页面 (Trader.aspx?id=ShortInterest) 说明数据按滚动 12 个月、每月两次发布；批量文件需订阅后经 SFTP 获取，并标注版权/免责声明。不是当前可用的免 Key 批量源，许可与访问均未满足，不接入。",
       "targets": ["US short interest", "US symbol master"],
       "review_items": [
         "核对 Nasdaq Trader 数据使用条款与再分发限制",

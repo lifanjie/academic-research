@@ -335,7 +335,7 @@ test("data API: MCP Streamable HTTP endpoint (stateless JSON response mode)", as
     assert.equal(r.status, 200);
     assert.deepEqual(r.data.result.tools.map((t) => t.name).sort(), [
       "fetch_provider_data", "fetch_realtime_data", "get_archive_status", "get_data_dictionary", "list_capabilities", "list_sources",
-      "quant_backtest", "quant_catalog", "quant_factor", "quant_fetch", "quant_research", "quant_screen", "quant_validate", "query_archive", "query_batch",
+      "quant_backtest", "quant_batch_query", "quant_catalog", "quant_factor", "quant_fetch", "quant_query", "quant_research", "quant_screen", "quant_status", "quant_validate", "query_archive", "query_batch",
     ]);
     assert.ok(r.data.result.tools.every((t) => t.annotations && t.annotations.readOnlyHint === true));
 

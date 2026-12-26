@@ -17,7 +17,7 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - **2026-12-25 实测基线**（只作漂移参照，不作实时结论）：
   - catalog 130 个能力；归档 123 个能力 / 152 文件 / 31,195 条；结构 v2 31,142、legacy 53；`errors=0`；append-only 重复快照 WARN 2,737 条（非损坏）；synthetic provider 契约 130/130 通过。
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
-  - `npm test` 569 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
+  - `npm test` 582 通过 / 0 失败 / 0 跳过；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。
   - `academic-research-api.service`：`127.0.0.1:8787`，4 worker，`--require-key`，`--rate-limit-per-minute 60000`；nginx `https://lifanjie.cn/academic-api/` → 8787。
   - `academic-research-admin.service`：`127.0.0.1:8766`，`--cookie-secure`，`EnvironmentFile=/etc/academic-research/admin.env`（root 600，密码不入库/不打印）；nginx `https://lifanjie.cn/academic-admin/` → 8766。
@@ -120,6 +120,10 @@ node tools/quant_verify.js --lake-dir data-lake --json
 node tools/quant_build.js --lake-dir data-lake --json
 node tools/quant_query.js --lake-dir data-lake --sql "SELECT COUNT(*) AS n FROM trade_calendar" --json
 node tools/quant_benchmark.js --lake-dir data-lake --runs 20 --json
+node tools/quant_sync.js p0 status --json
+node tools/quant_sync.js p0 run --as-of 2026-12-24 --batch-size 20 --max-requests 200 --json
+node tools/quant_coverage.js --as-of 2026-12-24 --summary-only
+node tools/quant_loadtest.js --lake-dir data-lake --clients 64 --duration 15 --p95-ms 1000 --json
 ```
 
 - PowerShell 下避免用 `>` 直接重定向中文 JSON（容易写 UTF-16 导致下游解析失败）；需要落盘时用 `Out-File -Encoding utf8` 或让 Node 写文件。复杂 JSON 引号可写临时脚本到 `%TEMP%`。
@@ -149,11 +153,13 @@ node tools/quant_benchmark.js --lake-dir data-lake --runs 20 --json
 | `docs/api/*` / `docs/data-dictionary.*` | 对外只读接口文档/生成的 OpenAPI 与数据字典（改契约或接口后重新生成并检查） |
 | `docs/data-sources*.md` / `docs/source-coverage.md` / `docs/source-resilience.md` | 各来源许可/字段/限制、覆盖与容灾；接入新源先读 |
 | `config/ashareapi-coverage.json` / `docs/ashareapi-pro-field-coverage.md` / `docs/coverage-gaps.md` | ashareapi 字段覆盖受控台账与自动生成报告（`npm run docs:coverage`）；mapped/derived/candidate/unavailable/platform 分类 |
-| `config/public-source-candidates.json` / `docs/public-source-candidates.md` | 免 Key 公开源候选（全部 `authorization=null`/`enabled=false`/未核验，不接入不抓取）与 7 个无真实源能力的本地派生评估；`npm run docs:candidates` / `docs:candidates:check` |
+| `config/public-source-candidates.json` / `docs/public-source-candidates.md` | 免 Key 访问参考与公开源候选（全部 `authorization=null`/`enabled=false`，不接入不抓取；访问限制与核对结果见台账）及 7 个本地派生评估；`npm run docs:candidates` / `docs:candidates:check` |
 | `docs/information-architecture.md` / `docs/data-architecture.md` | 后台信息架构与数据流、记录结构 |
 | `docs/query-efficiency-cache-strategy.md` / `docs/api/concurrency-strategy.md` | 缓存/导出/并发与验收背景 |
 | `docs/dsh-local-deployment.md` | D:\dsh 接入现状、实时源与未决限制 |
 | `docs/quant-lake.md` / `data-lake/`（gitignore） | 个人量化不可变本地历史湖：Parquet 版本 + manifest；`quant_sync/verify/build/query`；只读 SQL 快照 |
+| `docs/quant-query-api.md` / `src/quant_query_service.js` | 本地字段化量化查询、连接池、固定快照/游标/覆盖说明；HTTP/MCP 不接收任意 SQL |
+| `config/ashareapi-contract.json` / `tools/ashareapi_audit.js` | ashareapi 公共端点契约、访问分组与专业版字段核对工具；Key/响应值不入报告，免 Key 不等于数据许可 |
 | `docs/history/AGENTS-20261224-full.md` | 旧版完整 AGENTS 原件（逐源矩阵与历史阶段日志，仅供追溯） |
 | `reports/` | 本地证据、巡检快照与阶段报告（已 gitignore，不提交） |
 

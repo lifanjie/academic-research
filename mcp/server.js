@@ -148,7 +148,8 @@ function toolDefinitions() {
       annotations: { title: "数据字典", ...readOnly },
     },
     ...[
-      ["quant_catalog", "量化能力目录"], ["quant_fetch", "量化湖只读取数"],
+      ["quant_catalog", "量化能力目录"], ["quant_status", "量化快照与覆盖状态"], ["quant_query", "字段化量化湖只读查询"],
+      ["quant_fetch", "量化湖只读取数（兼容入口）"], ["quant_batch_query", "批量本地只读查询"],
       ["quant_factor", "点时因子计算"], ["quant_screen", "量化筛选"],
       ["quant_backtest", "费用显式的只读回测"], ["quant_validate", "研究验证"],
       ["quant_research", "量化研究步骤编排"],
@@ -248,7 +249,7 @@ function createMcpHandler(options) {
     if (name === "get_data_dictionary") {
       return dataDictionaryPayload({ projectRoot });
     }
-    const quantContext = { lakeDir: path.join(projectRoot, "data-lake"), projectRoot };
+    const quantContext = { lakeDir: opts.quantLakeDir ? path.resolve(opts.quantLakeDir) : path.join(projectRoot, "data-lake"), projectRoot };
     if (name === "quant_research") return runAgentResearch(args || {}, quantContext);
     if (QUANT_TOOLS.includes(name)) return runQuantTool(name, args || {}, quantContext);
     throw new DataAccessError("UNKNOWN_TOOL", `未知工具：${name}`, 400);

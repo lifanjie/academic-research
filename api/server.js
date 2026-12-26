@@ -367,6 +367,7 @@ function createDataApiServer(opts) {
     throw new Error("数据 API 只允许绑定回环地址（127.0.0.1 / localhost / ::1）");
   }
   const dataDir = path.resolve(options.dataDir || DEFAULT_DATA_DIR);
+  const quantLakeDir = path.resolve(options.quantLakeDir || process.env.ACADEMIC_QUANT_LAKE_DIR || path.join(ROOT, "data-lake"));
   const token = options.token ? String(options.token) : "";
   const requireKey = options.requireKey === true || options.requireKey === "true" || options.requireKey === 1;
   const keysFilePath = path.resolve(options.keysFile || process.env.ACADEMIC_API_KEYS_FILE || process.env.ACADEMIC_ADMIN_KEYS_FILE || path.join(ROOT, "logs", "api_keys.json"));
@@ -716,12 +717,13 @@ function createDataApiServer(opts) {
       if (!input || typeof input !== "object" || Array.isArray(input) || typeof input.tool !== "string") {
         return writeError(res, 400, "INVALID_PARAM", "请求体须包含 tool 字符串和可选 args 对象");
       }
-      const quantContext = { lakeDir: path.join(ROOT, "data-lake"), projectRoot: ROOT };
+      const quantContext = { lakeDir: quantLakeDir, projectRoot: ROOT };
       try {
         const result = input.tool === "quant_research"
           ? await runAgentResearch(input.args || {}, quantContext)
           : await runQuantTool(input.tool, input.args || {}, quantContext);
-        writeJson(res, 200, result);
+        const errorStatus = result && result.ok === false && result.meta && Number.isInteger(result.meta.status) ? result.meta.status : 400;
+        writeJson(res, result && result.ok === false ? errorStatus : 200, result);
       } catch (err) {
         const status = err && Number.isInteger(err.status) ? err.status : 400;
         writeError(res, status, err.code || "QUANT_ERROR", err.message || String(err));
