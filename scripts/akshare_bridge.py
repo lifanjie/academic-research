@@ -2994,16 +2994,11 @@ def main():
                 code = "AKSHARE_EGRESS_UNAVAILABLE"
                 message = str(exc)[:600] or "Egress Pool 暂时无可用节点"
             elif akshare_egress.is_rate_limit_exception(exc):
-                egress_client.report_last_rate_limit(
-                    f"{type(exc).__name__}: {str(exc)[:160]}"
-                )
-        emit({
-            "ok": False,
-            "error": {
-                "code": code,
-                "message": message,
-            },
-        })
+                egress_client.report_last_rate_limit(type(exc).__name__)
+        error = {"code": code, "message": message}
+        if isinstance(exc, akshare_egress.EgressPoolUnavailable) and exc.retry_after_seconds:
+            error["retry_after_seconds"] = exc.retry_after_seconds
+        emit({"ok": False, "error": error})
     return 0
 
 

@@ -21,9 +21,9 @@ import json
 import os
 import re
 import time
-import urllib.error
+import http.client
+import threading
 import urllib.parse
-import urllib.request
 from typing import Any, Callable, Mapping
 
 DEFAULT_LEASE_REQUEST = {
@@ -52,6 +52,8 @@ _CONNECTION_CLASS_MARKERS = (
 class EgressPoolUnavailable(RuntimeError):
     """The commercial egress pool could not provide a lease."""
 
+    retry_after_seconds = 0
+
 
 class _EgressClient:
     def __init__(
@@ -65,50 +67,65 @@ class _EgressClient:
         self.api_key = str(api_key)
         self.lease_request = dict(lease_request or DEFAULT_LEASE_REQUEST)
         self.timeout_s = max(0.2, min(60.0, float(timeout_ms) / 1000.0))
-        # Do not let an inherited HTTP_PROXY reroute control-plane calls back
-        # through the data path. Both are distinct networks.
-        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            base = urllib.parse.urlsplit(self.base_url)
+            if (base.scheme not in ("https", "http") or not base.hostname
+                    or base.username is not None or base.query or base.fragment):
+                raise ValueError
+            self._endpoint = (base.hostname, base.port)
+        except ValueError:
+            raise EgressPoolUnavailable("Egress Pool URL 无效") from None
+        self._prefix = base.path
+        self._transport = http.client.HTTPSConnection if base.scheme == "https" else http.client.HTTPConnection
+        self._local = threading.local()
         self.last_request: dict[str, Any] | None = None
         self.lease_count = 0
         self.report_failures = 0
 
-    def _post_json(self, path: str, payload: Mapping[str, Any]) -> tuple[int, Any]:
-        url = self.base_url + path
-        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        request = urllib.request.Request(
-            url,
-            data=data,
-            headers={
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "X-API-Key": self.api_key,
-            },
-            method="POST",
-        )
+    def close(self) -> None:
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
+            conn.close()
+            self._local.conn = None
+
+    def _post_json(self, path: str, payload: Mapping[str, Any]) -> Any:
+        # Direct pool connection only. No environment proxies, redirects or POST replay.
+        conn = getattr(self._local, "conn", None)
+        if conn is None or time.monotonic() - self._local.last_used >= 4:
+            self.close()
+            conn = self._transport(*self._endpoint, timeout=self.timeout_s)
         try:
-            with self._opener.open(request, timeout=self.timeout_s) as response:
-                body = response.read(2 * 1024 * 1024)
-                return response.status, json.loads(body.decode("utf-8")) if body else {}
-        except urllib.error.HTTPError as exc:
-            try:
-                body = json.loads(exc.read(32 * 1024).decode("utf-8"))
-            except Exception:
-                body = {}
-            return exc.code, body
+            conn.request("POST", self._prefix + path, json.dumps(payload).encode(), {
+                "Content-Type": "application/json", "Accept": "application/json",
+                "X-API-Key": self.api_key,
+            })
+            with conn.getresponse() as response:
+                if response.status != 200:
+                    error = EgressPoolUnavailable(f"Egress Pool HTTP {response.status}")
+                    delay = response.getheader("Retry-After", "").strip()
+                    if response.status in (429, 503) and re.fullmatch(r"[0-9]{1,6}", delay):
+                        error.retry_after_seconds = int(delay)
+                    raise error
+                limit = 2 * 1024 * 1024
+                declared = response.getheader("Content-Length", "").strip()
+                if declared.isdigit() and int(declared) > limit:
+                    raise ValueError("Egress Pool response too large")
+                raw = response.read(limit + 1)
+                if len(raw) > limit:
+                    raise ValueError("Egress Pool response too large")
+                result = json.loads(raw) if raw else {}
+            self._local.last_used = time.monotonic()
+            self._local.conn = conn
+            return result
+        except EgressPoolUnavailable:
+            conn.close()
+            raise
         except Exception as exc:
-            raise EgressPoolUnavailable(
-                f"Egress Pool 请求失败：{type(exc).__name__}"
-            ) from exc
+            conn.close()
+            raise EgressPoolUnavailable(f"Egress Pool 请求失败：{type(exc).__name__}") from None
 
     def lease(self) -> dict[str, Any]:
-        status, body = self._post_json("/v1/proxies/lease", self.lease_request)
-        if status != 200:
-            detail = ""
-            if isinstance(body, dict):
-                detail = str(body.get("detail") or body.get("error") or "")
-                if detail:
-                    detail = f"：{detail[:140]}"
-            raise EgressPoolUnavailable(f"Egress Pool 无可用租约（HTTP {status}）{detail}")
+        body = self._post_json("/v1/proxies/lease", self.lease_request)
         if not isinstance(body, dict):
             raise EgressPoolUnavailable("Egress Pool 租约响应不是 JSON 对象")
         node_id = body.get("node_id")
@@ -132,11 +149,8 @@ class _EgressClient:
             payload["detail"] = str(detail)[:500]
         path = "/v1/proxies/" + urllib.parse.quote(node_id, safe="") + "/report"
         try:
-            status, _ = self._post_json(path, payload)
+            self._post_json(path, payload)
         except Exception:
-            self.report_failures += 1
-            return False
-        if status != 200:
             self.report_failures += 1
             return False
         if self.last_request and self.last_request.get("node_id") == node_id:

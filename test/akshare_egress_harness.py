@@ -22,6 +22,13 @@ LEASE_SEQ = {"n": 0}
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    connections = 0
+
+    def setup(self):
+        super().setup()
+        Handler.connections += 1
+
     def log_message(self, fmt, *args):
         return
 
@@ -30,6 +37,13 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(length) or b"{}")
         RECORDS["paths"].append(self.path)
         assert self.headers.get("X-API-Key") == "unit-test-key"
+        if self.path.startswith(("/busy/", "/redirect/")):
+            self.send_response(503 if self.path.startswith("/busy/") else 302)
+            self.send_header("Retry-After", "30")
+            self.send_header("Location", "/unexpected")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.path == "/v1/proxies/lease":
             LEASE_SEQ["n"] += 1
             RECORDS["lease"].append(body)
@@ -148,6 +162,19 @@ def main():
         assert len(RECORDS["lease"]) == 4
         assert RECORDS["lease"][0]["providers"] == ["qingguo"]
         assert len(RECORDS["report"]) == 4
+        assert Handler.connections == 1
+        client.close()
+        for prefix, status, delay in [("busy", 503, 30), ("redirect", 302, 0)]:
+            probe = akshare_egress._EgressClient(
+                env["AKSHARE_EGRESS_URL"] + "/" + prefix, "unit-test-key"
+            )
+            try:
+                probe.call(lambda _: events.append("unexpected direct call"))
+                raise AssertionError("pool failure must stop the request")
+            except akshare_egress.EgressPoolUnavailable as exc:
+                assert str(exc) == f"Egress Pool HTTP {status}"
+                assert exc.retry_after_seconds == delay
+            assert len(events) == 4
         assert [r[1]["outcome"] for r in RECORDS["report"]] == ["success"] * 4
         assert "unit-test-key" not in json.dumps([r[1] for r in RECORDS["report"]])
         assert "u:p@" not in json.dumps([r[1] for r in RECORDS["report"]])

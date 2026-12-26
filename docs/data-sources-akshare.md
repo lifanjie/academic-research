@@ -618,13 +618,14 @@ AKSHARE_EGRESS_POOL_TIMEOUT_MS=5000
 - 激活后实查：`fund_flow_minute sh600519` → ok，240 行、约 1.25 秒；`fund_flow_batch sh600519,sz000001` → ok，2 行、约 1.44 秒；两次均经 Egress Pool。`/opt/academic-research/logs/akshare_rate_limit.json` mtime 未更新（没有新增全局限流冷却）。
 - 实际青果账户购买的是“固定时长动态 + 隧道转发”：`/query` 的 `data` 是 list `[{server, distinct}]`，没有 deadline；节点 `expires_at=null`、`metadata.dynamic_tunnel=true`，到期换 IP 由青果云端负责。故本账户的 `expired/expiring_soon` 为 0；300 秒普通节点冷却仍适用；`--track-expiry` 只对带 deadline 的任务 shape 强制。
 - 未启用时 `AKSHARE_EGRESS_ENABLED` 缺失/0，所有代码路径与原行为一致；`deploy/academic-research-api.service` 使用可选 `EnvironmentFile=-/etc/academic-research/egress.env`。
+- 本轮访问优化：`scripts/akshare_egress.py` 对同线程租约/回写复用 HTTP/1.1 控制连接（4 秒空闲后关闭），直连池地址且不继承 `HTTP_PROXY`；池返回 429/503 时透传 `Retry-After`，Node bridge 按租约配置隔离退避。非东财子进程会清除全部 `AKSHARE_EGRESS_*` 环境变量，避免凭据和代理开关串入其他 action。
 
 ### 15.4 测试（离线，不访问真实东财/青果）
 
 - 新增 `test/akshare_egress.test.js`：配置解析/默认 scope/禁用/非法 JSON；并用 `test/akshare_egress_harness.py` 启动本地假 Egress Pool，验证每个 HTTP 原语分别领租约、success/429/异常 outcome、顶层 rate-limit 兜底、`requests_get` helper，以及在真实 `akshare.utils.http`（1.20.81）上 `request_with_retry(fresh_session=True)` 也能被拦截并携带 proxies。
 - 新增 `test/akshare_bridge.test.js` 4 项：仅东财 action 注入 Egress 环境；egress 限流重试且不写全局冷却；旧 eastmoney 冷却不阻断 egress 重试且成功后返回；配置无效不 spawn。原 8 项未改。
 - 本轮 `npm test` **592/592 通过**（基线 585 + 7 项新增）；`node --check src/akshare_bridge.js`、`node --check src/akshare_egress.js`、`python -m py_compile scripts/akshare_egress.py scripts/akshare_bridge.py` exit 0。未改变数据归档，`node tools/academic_data_ops.js check --json` 通过（详见本轮报告）。
-- 第二轮补充：`test/akshare_bridge.test.js` 的 Egress 注入断言新增 `etf_nav_history`（并保留非东财 `index_pe` 不注入的负例）；全量 `npm test` **600 pass / 0 fail**。修复与回填记录见 `docs/plan-key-for-and-egress-20261226.md`。
+- 第二轮补充：`test/akshare_bridge.test.js` 的 Egress 注入断言新增 `etf_nav_history`（并保留非东财 `index_pe` 不注入的负例）；全量 `npm test` **606 pass / 0 fail**。本轮新增连接复用、Retry-After 退避和环境隔离测试，详见 `docs/plan-egress-client.md`。
 
 ## 13. 2026-12-17 新增股东户数备用/交叉校验通道：`akshare_shareholder_cninfo`（巨潮资讯 `stock_hold_num_cninfo`）
 

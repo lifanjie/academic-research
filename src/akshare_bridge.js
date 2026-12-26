@@ -8,6 +8,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawn } = require("child_process");
+const { createHash } = require("node:crypto");
 const { ProviderError } = require("./provider");
 const {
   resolveEgressConfig,
@@ -47,6 +48,7 @@ const EASTMONEY_ACTIONS = new Set([
 ]);
 // 相同 action+params 的在途调用共享同一个 Promise，避免并发重复请求外部来源（尤其是东财）。
 const inflight = new Map();
+const poolBackoff = new Map();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -232,11 +234,19 @@ function runAkshareBridge(request, options) {
       `AKShare Egress 配置无效：${egressConfig.configError}；本次不发起请求`
     ));
   }
-  const dedupeKey = JSON.stringify(request || {});
+  // A direct call must never satisfy a pooled request, even with identical params.
+  const poolKey = egressActive ? createHash("sha256").update(JSON.stringify([
+    egressConfig.url, egressConfig.apiKey, egressConfig.leaseRequest,
+  ])).digest("hex") : null;
+  const dedupeKey = JSON.stringify([poolKey, request || {}]);
   const existing = inflight.get(dedupeKey);
   if (existing) return existing;
 
   const task = async () => {
+    // Check inside the serial queue so already queued calls see the latest Retry-After.
+    if (poolKey && poolBackoff.get(poolKey) > Date.now()) {
+      throw new ProviderError("AKSHARE_EGRESS_UNAVAILABLE", "Egress Pool 退避中，本次不发起请求");
+    }
     mergePersistedCooldowns(stateFile);
     const blocked = blockedByCooldown(action, { ignoreEastmoney: egressActive });
     if (blocked) {
@@ -281,9 +291,9 @@ function runAkshareBridge(request, options) {
       else resolve(value);
     };
     try {
-      const childEnv = egressMode
-        ? buildEgressChildEnv(egressConfig, process.env)
-        : process.env;
+      const baseEnv = Object.fromEntries(Object.entries(process.env)
+        .filter(([name]) => !/^AKSHARE_EGRESS_/i.test(name)));
+      const childEnv = egressMode ? buildEgressChildEnv(egressConfig, baseEnv) : baseEnv;
       child = spawnImpl(python, [script], {
         windowsHide: true,
         env: Object.assign({}, childEnv, { PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" }),
@@ -342,6 +352,17 @@ function runAkshareBridge(request, options) {
       if (!payload || payload.ok !== true) {
         const error = payload && payload.error ? payload.error : {};
         const originalCode = error.code || "AKSHARE_BRIDGE_ERROR";
+        if (egressMode && originalCode === "AKSHARE_EGRESS_UNAVAILABLE") {
+          const seconds = error.retry_after_seconds;
+          if (Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 999999) {
+            const now = Date.now();
+            for (const [key, until] of poolBackoff) if (until <= now) poolBackoff.delete(key);
+            poolBackoff.set(poolKey, now + seconds * 1000);
+          }
+          // Pool HTTP 429 is independent of upstream throttling.
+          finish(new ProviderError(originalCode, "Egress Pool 暂时无法提供租约"));
+          return;
+        }
         const originalMessage = error.message || `AKShare bridge 调用失败（exit=${code}）`;
         if (detectRateLimitSignal({ code: originalCode, message: originalMessage })) {
           const scope = rateLimitScope({ code: originalCode, message: originalMessage }, request && request.action);
@@ -387,6 +408,7 @@ function resetAkshareBridgeState() {
   lastEastmoneyLaunchAt = 0;
   cooldowns.clear();
   inflight.clear();
+  poolBackoff.clear();
 }
 
 module.exports = {

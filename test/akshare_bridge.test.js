@@ -336,3 +336,50 @@ test("akshare bridge rejects invalid egress config without spawning Python", asy
     resetAkshareBridgeState();
   }
 });
+
+test("pool backoff is scoped to the lease config and checked after queuing", async () => {
+  resetAkshareBridgeState();
+  const seen = [];
+  const options = {
+    stateFile: null, minIntervalMs: 0, eastmoneyMinIntervalMs: 0,
+    egress: { url: "http://egress.test", apiKey: "test-only" },
+    spawnImpl(cmd, args, { env }) {
+      seen.push(env);
+      return fakeChild(seen.length === 1 ? { ok: false, error: {
+        code: "AKSHARE_EGRESS_UNAVAILABLE", message: "HTTP 429", retry_after_seconds: 30,
+      } } : { ok: true, rows: [] });
+    },
+  };
+  const req = { action: "fund_flow_minute" };
+  try {
+    const results = await Promise.allSettled([
+      runAkshareBridge(req, options),
+      runAkshareBridge({ action: "etf_nav_history" }, options),
+      runAkshareBridge(req, { ...options, egress: { ...options.egress, leaseRequest: { country: "US" } } }),
+    ]);
+    assert.deepEqual(results.map(r => r.reason?.code || r.status),
+      ["AKSHARE_EGRESS_UNAVAILABLE", "AKSHARE_EGRESS_UNAVAILABLE", "fulfilled"]);
+    assert.equal(seen.length, 2);
+    assert.equal(JSON.parse(seen[1].AKSHARE_EGRESS_LEASE_JSON).country, "US");
+  } finally {
+    resetAkshareBridgeState();
+  }
+});
+
+test("non-egress children do not inherit pool activation or credentials", async () => {
+  const saved = process.env;
+  process.env = { ...saved, AKSHARE_EGRESS_ENABLED: "1", AKSHARE_EGRESS_API_KEY: "test-only",
+    AKSHARE_EGRESS_ACTION_SCOPE: "eastmoney" };
+  try {
+    let childEnv;
+    await runAkshareBridge({ action: "index_pe" }, {
+      stateFile: null, minIntervalMs: 0,
+      spawnImpl(cmd, args, { env }) { childEnv = env; return fakeChild({ ok: true }); },
+    });
+    assert.equal(Object.keys(childEnv).some(k => /^AKSHARE_EGRESS_/i.test(k)), false);
+    assert.equal(process.env.AKSHARE_EGRESS_ENABLED, "1");
+  } finally {
+    process.env = saved;
+    resetAkshareBridgeState();
+  }
+});
