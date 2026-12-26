@@ -33,6 +33,13 @@ ETF、10 只 A 股与 8 只美股 + 4 个美股指数：新增 65,038 + 83,115 �
 `docs/plan-key-for-and-egress-20261226.md`、`docs/plan-history-kline-20261226.md` 与
 `docs/plan-etfnav-history-20261226.md`。
 
+生产发布工具已支持 DuckDB-only 单文件归档：`release.js deploy` 不带 `--sync-data` 时识别
+远端 `data/archive.duckdb` 并保留生产 data/logs；`deploy --sync-data` 自动合并发布前备份
+的旧 logs；`release.js sync-data` 走 DuckDB 分支（上传 sha、records 能力计数守卫、备份、
+原子替换、合并旧 logs、check/verify/smoke）；`release.js verify-data` 在 raw sha 因 smoke
+追加 logs 不一致时，用 records 逻辑摘要（不含 logs）判定并输出 `logical_records`。
+详见 `docs/plan-duckdb-release-tooling-20261226.md`。
+
 ## 主归档直接查询（2026-12-26 优化）
 
 `queryArchiveAsync` 发现 `<data-dir>/archive.duckdb` 后直接查询主归档，不再先检查

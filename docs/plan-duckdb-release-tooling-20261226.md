@@ -49,3 +49,30 @@
 
 只改发布工具代码，不改 records。生产每次发布会先完整备份 `/opt/academic-research-backup-<ts>`；
 若 deploy/sync 异常可 `release.js rollback --backup <dir>`。本机不执行 `git push`。
+
+## 验收结果（2026-12-26 22:05 +08:00）
+
+- **测试**：新增 `test/archive_digest.test.js`；`npm test` **604 pass / 0 fail**，四个 docs
+  check exit 0；本地 `check` 继续 `184,378 条 / 123 能力 / errors 0`。
+- **代码部署验证（不带 `--sync-data`）**：`node tools/release.js deploy` exit 0，commit
+  `42473b3`，bundle sha256 `5a8737e5f3181d8328fd518b0e6767ffc9e93842564e4d35b7552513a74408eb`，
+  备份 `/opt/academic-research-backup-20261226-215908`。日志显示
+  **`preserved remote data/ and logs/`**；部署后生产 records **184,378**、logs 从 **455 → 457**
+  （仅 smoke 新增 2 条 admin_audit，旧日志无减少），380 查询 verify、三项 smoke、4 worker 全通过。
+- **verify-data 新逻辑**：`node tools/release.js verify-data --json` **exit 0, ok=true**；
+  `raw_sha_match=false`（生产 smoke 追加 logs 的预期结果），但 `logical_records.ok=true`：
+  本地/生产 records 均 184,378，digest 均
+  `ce89715e7851252f86bd7bcf921b2d1703517d5dfc629474ff20a1f2062b8c08`；`content_mismatch`
+  仅 `archive.duckdb`，missing/extra 均为 0。
+- **sync-data DuckDB 分支**：`node tools/release.js sync-data --json` **exit 0, ok=true,
+  mode=duckdb**；bundle `data-sync-duckdb-20261226-220357.tar.gz`，sha256
+  `5d8ae896750a9aa915819971043830699e9e0f1c28a13e5889c7be2c0b4d1351`；数据备份
+  `/opt/academic-research-data-backup-20261226-220357`；guard
+  `remote=184378/local=184378, caps=123/123, issues=[]`；日志合并
+  `logs_inserted=4, logs_total=457`（随后 smoke 追加 2 → 459），records 仍 184,378；
+  远端 check / verify 380 / API+admin smoke 全通过；`ACADEMIC_DATASYNC_OK`。随后再跑
+  `verify-data` 仍 `ok=true`（digest 相同）。
+- 证据：`prod-deploy-tooling-only-20261226.json` / `-tail.txt`、
+  `prod-checks-after-tooling-deploy-20261226.txt`、
+  `prod-verify-data-logical-20261226.json`、`prod-sync-data-duckdb-20261226.json` / `-tail.txt`、
+  `prod-verify-data-after-syncdata-20261226.json`、`prod-checks-after-syncdata-20261226.txt`。

@@ -19,7 +19,7 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
   - `npm test` **604 通过 / 0 失败 / 0 跳过**；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。主归档导出走 DuckDB 单流（`createExportStream`）；旧 JSONL 目录仍走派生读模型流。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。
-  - 2026-12-26 21:26 +08:00 已发布 commit `4a6c4fe` 并同步 **184,378 条** DuckDB 归档（含 Egress `etf_nav_history` 修复、ETF 净值全历史与旧 logs 保留）；生产 API 4 worker、admin、prod/py/admin 冒烟通过；详见 `docs/plan-production-sync-20261226.md`。
+  - 2026-12-26 22:05 左右已发布工具链修复 commit `42473b3`（在 `4a6c4fe` 的 **184,378 条**归档基础上）；`deploy` 无 `--sync-data` 时已实证保留生产 data/logs，`sync-data` DuckDB 分支与 `verify-data` 逻辑 records 校验已实测通过；生产 API 4 worker、admin、全部 smoke 通过。详见 `docs/plan-duckdb-release-tooling-20261226.md`。
   - `academic-research-api.service`：`127.0.0.1:8787`，4 worker，`--require-key`，`--rate-limit-per-minute 60000`；nginx `https://lifanjie.cn/academic-api/` → 8787。
   - `academic-research-admin.service`：`127.0.0.1:8766`，`--cookie-secure`，`EnvironmentFile=/etc/academic-research/admin.env`（root 600，密码不入库/不打印）；nginx `https://lifanjie.cn/academic-admin/` → 8766。
   - 同机 `dashboard.service`（8008）与 `zhidaapi-site.service`（8765）不得受影响。
@@ -149,7 +149,7 @@ node tools/quant_loadtest.js --lake-dir data-lake --clients 64 --duration 15 --p
 | `src/realtime_gateway.js` / `config/realtime_policy.json` | 实时网关（open-licensed、TTL/SWR、共享缓存、并发/队列、只读不归档） |
 | `tools/academic_data_ops.js` | 运维 CLI（status/check/catalog/sources/aggregate/fetch/crosscheck/healthcheck/report） |
 | `tools/release.js` / `deploy/` / `tools/read_model.js` | 阿里云发布、回滚、冒烟、读模型/主归档校验 |
-| `src/duckdb_archive_query.js` / `tools/duckdb_query_benchmark.js` / `tools/rekey_archive_keys.js` | DuckDB 主归档只读直接 SQL 查询、性能基准与 key 受控修复 |
+| `src/duckdb_archive_query.js` / `tools/duckdb_query_benchmark.js` / `tools/rekey_archive_keys.js` / `tools/duckdb_archive_digest.js` | DuckDB 主归档只读直接 SQL 查询、性能基准、key 受控修复与 records 逻辑摘要 |
 | `agents/data-focus/` / `.dsh/skills/academic-data-focus/SKILL.md` | 本 agent 的 preset bundle、安装说明与操作 skill |
 | `docs/aliyun-production-release.md` | 生产发布、数据同步、全量历史与发布后核验清单 |
 | `docs/api/*` / `docs/data-dictionary.*` | 对外只读接口文档/生成的 OpenAPI 与数据字典（改契约或接口后重新生成并检查） |
