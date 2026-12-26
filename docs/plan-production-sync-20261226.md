@@ -49,3 +49,35 @@
 - `deploy --sync-data` 会在 `/opt/academic-research-backup-<ts>` 保留发布前完整目录；
   异常时按 `node tools/release.js rollback --backup <backup>` 回滚并复核服务。
 - 生产旧 archive 副本与本地合并前备份均保留于 `reports/evidence/` / `.cache/`。
+
+## 验收结果（2026-12-26 21:00 +08:00）
+
+- **发布**：`node tools/release.js deploy --sync-data` exit 0，commit `591218e`；bundle
+  `academic-research-0.4.0-591218e-20261226-205617.tar.gz`，sha256
+  `6310551045ddd546906c278ed79d9d5f2ae2a27f263cca0c8f0c4e037136a854`；生产备份
+  `/opt/academic-research-backup-20261226-205619`。
+- **发布内门禁**：远端 `check`: `true / errors 0 / 180,817 条 / 123 能力 / 1 文件`；
+  `read_model verify PASS checked=380 failures=0 fallbacks=0 duration_ms=78919`；
+  `prod_smoke`、`prod_admin_smoke`、`prod_python_smoke` 全 `ok=true`；API/admin 4 worker active；
+  `dashboard`、`zhidaapi-site`、`nginx` active。
+- **生产数据**：`records=180,817`、`logs=453`（admin_audit 223 / aggregation_log 230）；
+  发布前生产 411 条旧日志全部保留（`merge` 复检 `missing_before=0`）。本地与生产 records
+  双向 `EXCEPT` 均为 **0** 差异。生产 archive 现为 29,896,704 B / sha256
+  `aec0b417aef1b5f683f417c7888553d03adaf71bae26bf533f8cf5827e060a5f`。
+- **生产 API 数据核验**：indexKline total 33,684 / total_all 33,689；etfKlineHistory
+  total 3,545 / total_all 31,414；usKline (q=AAPL) total 9,999 / total_all 73,240；
+  kline (source=akshare,q=sh600519) total 1,000 / total_all 10,230，均 `duckdb/direct-sql`；
+  导出行数与 `X-Export-Rows=10000` 一致、chunked。
+- **Egress 实时验证**：在生产 API 进程环境中 `etf_nav_history` 的配置检查
+  `egress_enabled=true, scope_is_eastmoney=true, config_error=null`；真实 bridge 调用
+  `ok=true, rows=3561, source=akshare.fund_open_fund_info_em`，无错误输出。`/etc/academic-research/egress.env`
+  权限 600，API systemd 环境变量名已加载 `AKSHARE_EGRESS_*`（值不记录）。
+- **已知工具语义**：部署后 `node tools/release.js verify-data --json` exit 1 仅因
+  `content_mismatch: ["archive.duckdb"]` —— `prod_admin_smoke` 登录按设计在 DuckDB `logs`
+  表追加 2 条 admin_audit 使字节哈希变化。逻辑 records 对账 0 差异、旧日志保留核验 0 缺失，
+  不应把该字节差异误判为记录内容差异。
+- 证据：`reports/evidence/prod-deploy-round4-20261226.json`、
+  `prod-deploy-round4-20261226-tail.txt`、`prod-status-after-round4-deploy-20261226.json`、
+  `prod-postdeploy-checks-20261226.txt`、`prod-records-parity-after-deploy-20261226.json`、
+  `prod-logs-preservation-check-20261226.json`、`prod-extra-smoke-round4-20261226.json`、
+  `prod-etf-nav-egress-check-20261226.txt`、`prod-verify-data-after-round4-20261226.json`。

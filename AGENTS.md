@@ -15,10 +15,11 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - **只读访问**：`api/server.js`（HTTP REST + `POST /mcp`，默认 `127.0.0.1:8787`）、`mcp/server.js`（stdio）、`src/data_access.js`（共享核心）；生产 8787 强制 API Key（`--require-key`）。
 - **后台管理**：`admin/server.js`，localhost/生产回环 8766；强制密码、HttpOnly Cookie、CSRF、CSP、无会员管理。后台与 CLI 共用 `src/integrity.js`、`src/catalog.js`、`src/data_access.js`。
 - **2026-12-26 DuckDB 迁移基线**（只作漂移参照，不作实时结论）：
-  - catalog 130 个能力；DuckDB 归档 123 个能力 / 1 文件 / **180,817 条**（2026-12-26 两轮历史回填后）；结构 v2 180,817、legacy 0；`errors=0`；append-only 重复快照 WARN 3,274 条（非损坏）；synthetic provider 契约 130/130 通过。归档 `key` 已按 catalog 规范化为 0 个 JSON-like key（见 `docs/plan-key-for-and-egress-20261226.md` 与 `docs/plan-history-kline-20261226.md`）。
+  - catalog 130 个能力；DuckDB 归档 123 个能力 / 1 文件 / **184,378 条**（2026-12-26 多轮历史回填后）；结构 v2 184,378、legacy 0；`errors=0`；append-only 重复快照 WARN 3,334 条（非损坏）；synthetic provider 契约 130/130 通过。归档 `key` 已按 catalog 规范化为 0 个 JSON-like key（见 `docs/plan-key-for-and-egress-20261226.md`、`docs/plan-history-kline-20261226.md` 与 `docs/plan-etfnav-history-20261226.md`）。
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
   - `npm test` **603 通过 / 0 失败 / 0 跳过**；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。主归档导出走 DuckDB 单流（`createExportStream`）；旧 JSONL 目录仍走派生读模型流。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。
+  - 2026-12-26 21:00 +08:00 已发布 commit `591218e` 并同步 **180,817 条** DuckDB 归档（含 Egress `etf_nav_history` 修复与旧 logs 保留）；生产 API 4 worker、admin、prod/py/admin 冒烟通过；详见 `docs/plan-production-sync-20261226.md`。
   - `academic-research-api.service`：`127.0.0.1:8787`，4 worker，`--require-key`，`--rate-limit-per-minute 60000`；nginx `https://lifanjie.cn/academic-api/` → 8787。
   - `academic-research-admin.service`：`127.0.0.1:8766`，`--cookie-secure`，`EnvironmentFile=/etc/academic-research/admin.env`（root 600，密码不入库/不打印）；nginx `https://lifanjie.cn/academic-admin/` → 8766。
   - 同机 `dashboard.service`（8008）与 `zhidaapi-site.service`（8765）不得受影响。

@@ -26,10 +26,12 @@ node tools/academic_data_ops.js fetch quote --data-dir data-duckdb --params '{"c
 `ACADEMIC_STORAGE_BACKEND=duckdb` 与 `ACADEMIC_UPSTREAM_MODE=archive-backfill`，并传
 `--no-readmodel-rebuild`；不得把 `archive-backfill` 写入生产 systemd unit。回填后必须运行
 `check`、`read_model.js verify` 与只读 API 复核。2026-12-26 已据此回填 8 个主要指数、10 个
-ETF、10 只 A 股与 8 只美股 + 4 个美股指数：新增 65,038 + 83,115 条，共
-**180,817 条**（`indexKline` 最早 2006-06-06，`etfKlineHistory` 最早 2006-06-06，
-`kline` 约 2022-11 起，`usKline` 最早 1985-02-04），详见
-`docs/plan-key-for-and-egress-20261226.md` 与 `docs/plan-history-kline-20261226.md`。
+ETF、10 只 A 股与 8 只美股 + 4 个美股指数：新增 65,038 + 83,115 条；随后回填
+`etfNavHistory` sh510300 全历史 3,561 条，归档现为 **184,378 条**
+（`indexKline` 最早 2006-06-06，`etfKlineHistory` 最早 2006-06-06，`etfNavHistory`
+2012-05-04 起，`kline` 约 2022-11 起，`usKline` 最早 1985-02-04），详见
+`docs/plan-key-for-and-egress-20261226.md`、`docs/plan-history-kline-20261226.md` 与
+`docs/plan-etfnav-history-20261226.md`。
 
 ## 主归档直接查询（2026-12-26 优化）
 
@@ -77,7 +79,7 @@ node tools/duckdb_query_benchmark.js --data-dir data --cold-runs 3 --warm-runs 2
 `reports/evidence/duckdb-query-after-20261226.json` 与
 `reports/evidence/readmodel-primary-verify-after-20261226.json`（`reports/` 不入 git）。
 
-历史日线回填后归档为 **180,817 条 / 123 能力**，同一基准复测（1 次冷跑 + 5 次热跑）
+历史日线回填后归档为 **180,817 条 / 123 能力**（当时基准），同一基准复测（1 次冷跑 + 5 次热跑）
 全库 latest 冷查询 **425.5 ms**、热 p50 **0.09 ms**（`latest` 去重后 total=176,882）；数据
 较优化验收时增长约 5.5 倍后直接 SQL 路径仍保持毫秒级热查询。中间 97,702 条时复测为
 386.1 ms / 0.09 ms。证据为 `reports/evidence/duckdb-query-after-history-20261226.json` 与
@@ -91,7 +93,7 @@ lease 计算 total，再用 `conn.stream` 按归档顺序逐 chunk 读取（每�
 JSONL/CSV 列顺序与转义、`maxRows`、`truncated` 语义与同步导出一致。旧 JSONL 目录仍走
 原有派生读模型流式路径。
 
-2026-12-26 实测（归档 180,817 条）：`kline latest` 导出 5,000 行 **985 → 286 ms**；
+2026-12-26 基准时实测（归档 180,817 条）：`kline latest` 导出 5,000 行 **985 → 286 ms**；
 全库 latest 导出 20,000 行 **10,727 → 522 ms**；全库 latest 176,882 行（100,857,589 字节）
 单流导出 **2,139 ms**。证据：`reports/evidence/duckdb-export-baseline-20261226.json`、
 `duckdb-export-after-20261226.json`、`duckdb-export-full-after-20261226.json`。

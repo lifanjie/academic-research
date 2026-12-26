@@ -597,6 +597,9 @@
   - 新增错误码 `AKSHARE_EGRESS_CONFIG` / `AKSHARE_EGRESS_UNAVAILABLE`，便于 SourceRouter failover 和监控区分“配置错/池空”。
 - 修改 `scripts/akshare_bridge.py`：初始化时按环境安装 Egress；顶层捕获 rate-limit 时对最后租用节点补写 `upstream_rejected`；Egress 无租约不被两个 push2 直接调用的异常包装吞掉。
 - 2026-12-26 第二轮补齐：`etf_nav_history`（`fund_open_fund_info_em`，天天基金/东财接口）此前漏在 `EASTMONEY_ACTIONS` 外，eastmoney scope 下不会走 Egress；现已加入 `EASTMONEY_ACTIONS`，并新增注入测试。新浪/腾讯/同花顺/交易所等非东财 action 的 scope 不变。
+- 2026-12-26 21:10 左右生产发布 `591218e` 后，以 API 进程同一 `AKSHARE_EGRESS_*` 环境实测
+  `etf_nav_history`：`egress_enabled=true`、`scope_is_eastmoney=true`、`config_error=null`，
+  真实 bridge 调用 `ok=true, rows=3561, source=akshare.fund_open_fund_info_em`；未打印或落盘凭据。
 
 ### 15.3 生产环境变量（2026-12-26 已启用）
 
