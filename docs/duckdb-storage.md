@@ -25,9 +25,11 @@ node tools/academic_data_ops.js fetch quote --data-dir data-duckdb --params '{"c
 本地一次性历史回填（仅使用已授权的 open-licensed provider）可在单次命令环境显式设置
 `ACADEMIC_STORAGE_BACKEND=duckdb` 与 `ACADEMIC_UPSTREAM_MODE=archive-backfill`，并传
 `--no-readmodel-rebuild`；不得把 `archive-backfill` 写入生产 systemd unit。回填后必须运行
-`check`、`read_model.js verify` 与只读 API 复核。2026-12-26 已据此回填 8 个主要指数与 10 个
-ETF 的可得历史日线（新增 65,038 条；`indexKline` 最早 2006-06-06，`etfKlineHistory` 最早
-2006-06-06，最晚 2026-12-25），详见 `docs/plan-key-for-and-egress-20261226.md`。
+`check`、`read_model.js verify` 与只读 API 复核。2026-12-26 已据此回填 8 个主要指数、10 个
+ETF、10 只 A 股与 8 只美股 + 4 个美股指数：新增 65,038 + 83,115 条，共
+**180,817 条**（`indexKline` 最早 2006-06-06，`etfKlineHistory` 最早 2006-06-06，
+`kline` 约 2022-11 起，`usKline` 最早 1985-02-04），详见
+`docs/plan-key-for-and-egress-20261226.md` 与 `docs/plan-history-kline-20261226.md`。
 
 ## 主归档直接查询（2026-12-26 优化）
 
@@ -75,10 +77,11 @@ node tools/duckdb_query_benchmark.js --data-dir data --cold-runs 3 --warm-runs 2
 `reports/evidence/duckdb-query-after-20261226.json` 与
 `reports/evidence/readmodel-primary-verify-after-20261226.json`（`reports/` 不入 git）。
 
-历史日线回填后归档为 **97,702 条 / 123 能力**，同一基准复测（1 次冷跑 + 5 次热跑）
-全库 latest 冷查询 **386.1 ms**、热 p50 **0.09 ms**（`latest` 去重后 total=93,920）；数据增长
-约 3 倍后直接 SQL 路径仍保持毫秒级热查询，证据为
-`reports/evidence/duckdb-query-after-history-20261226.json`。
+历史日线回填后归档为 **180,817 条 / 123 能力**，同一基准复测（1 次冷跑 + 5 次热跑）
+全库 latest 冷查询 **425.5 ms**、热 p50 **0.09 ms**（`latest` 去重后 total=176,882）；数据
+较优化验收时增长约 5.5 倍后直接 SQL 路径仍保持毫秒级热查询。中间 97,702 条时复测为
+386.1 ms / 0.09 ms。证据为 `reports/evidence/duckdb-query-after-history-20261226.json` 与
+`reports/evidence/duckdb-query-after-kline-backfill-20261226.json`。
 
 ### 已知边界
 

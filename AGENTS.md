@@ -15,7 +15,7 @@ data-focus agent 以本文件、skill `academic-data-focus` 与 `agents/data-foc
 - **只读访问**：`api/server.js`（HTTP REST + `POST /mcp`，默认 `127.0.0.1:8787`）、`mcp/server.js`（stdio）、`src/data_access.js`（共享核心）；生产 8787 强制 API Key（`--require-key`）。
 - **后台管理**：`admin/server.js`，localhost/生产回环 8766；强制密码、HttpOnly Cookie、CSRF、CSP、无会员管理。后台与 CLI 共用 `src/integrity.js`、`src/catalog.js`、`src/data_access.js`。
 - **2026-12-26 DuckDB 迁移基线**（只作漂移参照，不作实时结论）：
-  - catalog 130 个能力；DuckDB 归档 123 个能力 / 1 文件 / **97,702 条**（2026-12-26 历史回填后）；结构 v2 97,702、legacy 0；`errors=0`；append-only 重复快照 WARN 3,144 条（非损坏）；synthetic provider 契约 130/130 通过。归档 `key` 已按 catalog 规范化为 0 个 JSON-like key（见 `docs/plan-key-for-and-egress-20261226.md`）。
+  - catalog 130 个能力；DuckDB 归档 123 个能力 / 1 文件 / **180,817 条**（2026-12-26 两轮历史回填后）；结构 v2 180,817、legacy 0；`errors=0`；append-only 重复快照 WARN 3,274 条（非损坏）；synthetic provider 契约 130/130 通过。归档 `key` 已按 catalog 规范化为 0 个 JSON-like key（见 `docs/plan-key-for-and-egress-20261226.md` 与 `docs/plan-history-kline-20261226.md`）。
   - 数据源登记 44：enabled 36 / excluded 8 / pending_authorization 0 / blocked 0（`sources --json`）。
   - `npm test` **600 通过 / 0 失败 / 0 跳过**；`npm run api:docs:check`、`npm run data:docs:check`、`npm run docs:coverage:check`、`npm run docs:candidates:check` 退出码 0。
 - **生产（仅在用户明确要求发布/同步时操作）**：`root@47.116.72.228:/opt/academic-research`（阿里云 ECS，Alibaba Cloud Linux 3，Node v22.13.1）。
